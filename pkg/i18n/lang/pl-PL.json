@@ -2,43 +2,43 @@
 	"notifications": {
 		"greeting": "Cześć %[1]s,",
 		"email_confirm": {
-			"subject": "%[1]s, potwierdź swój adres e-mail w Vikunja",
-			"subject_new": "%[1]s + Vikunja = <3",
-			"welcome": "Witaj w Vikunja!",
+			"subject": "%[1]s, potwierdź swój adres e-mail w ADHdo",
+			"subject_new": "%[1]s + ADHdo = <3",
+			"welcome": "Witaj w ADHdo!",
 			"confirm": "Aby potwierdzić swój adres e-mail, kliknij poniższy link:"
 		},
 		"email_change": {
-			"subject": "Zażądano zmiany adresu e-mail dla Twojego konta Vikunja",
+			"subject": "Zażądano zmiany adresu e-mail dla Twojego konta ADHdo",
 			"requested": "Ktoś poprosił o zmianę adresu e-mail Twojego konta na %[1]s. Obecny adres pozostanie aktywny do czasu potwierdzenia nowego.",
 			"warning": "Jeśli to nie Ty, natychmiast zmień hasło i anuluj oczekującą zmianę w ustawieniach konta."
 		},
 		"identity": {
 			"linked": {
-				"subject": "Powiązano %[1]s z Twoim kontem Vikunja",
-				"message": "Twoje konto %[1]s zostało powiązane z kontem Vikunja w dniu %[2]s. Możesz teraz logować się nim.",
+				"subject": "Powiązano %[1]s z Twoim kontem ADHdo",
+				"message": "Twoje konto %[1]s zostało powiązane z kontem ADHdo w dniu %[2]s. Możesz teraz logować się nim.",
 				"warning": "Jeśli to nie Ty, natychmiast zmień hasło, a następnie odłącz je w ustawieniach konta."
 			}
 		},
 		"password": {
 			"changed": {
-				"subject": "Twoje hasło w Vikunja zostało zmienione",
+				"subject": "Twoje hasło w ADHdo zostało zmienione",
 				"success": "Hasło Twojego konta zostało pomyślnie zmienione.",
 				"warning": "Jeśli to nie Ty, może to oznaczać, że ktoś przejął Twoje konto. W takim przypadku skontaktuj się z administratorem serwera."
 			},
 			"reset": {
-				"subject": "Zresetuj hasło w Vikunja",
+				"subject": "Zresetuj hasło w ADHdo",
 				"instructions": "Aby zresetować hasło, kliknij poniższy link:",
 				"valid_duration": "Ten link będzie ważny przez 24 godziny."
 			}
 		},
 		"totp": {
 			"invalid": {
-				"subject": "Ktoś właśnie próbował zalogować się na Twoje konto Vikunja, ale nie udało się",
+				"subject": "Ktoś właśnie próbował zalogować się na Twoje konto ADHdo, ale nie udało się",
 				"message": "Ktoś właśnie próbował zalogować się na Twoje konto, podając prawidłową nazwę użytkownika i hasło, ale nieprawidłowy kod TOTP.",
 				"warning": "**Jeśli to nie Ty, ktoś inny zna Twoje hasło. Natychmiast ustaw nowe!**"
 			},
 			"account_locked": {
-				"subject": "Wyłączyliśmy Twoje konto w Vikunja",
+				"subject": "Wyłączyliśmy Twoje konto w ADHdo",
 				"message": "Ktoś próbował zalogować się przy użyciu Twoich danych, ale nie podał prawidłowego kodu TOTP.",
 				"disabled": "Po 10 nieudanych próbach wyłączyliśmy Twoje konto i zresetowaliśmy hasło. Aby ustawić nowe, postępuj zgodnie z instrukcjami w e-mailu resetującym, który właśnie wysłaliśmy.",
 				"reset_instructions": "Jeśli e-mail z instrukcjami resetowania nie dotarł, zawsze możesz poprosić o nowy na [%[1]s](%[2]s)."
@@ -46,7 +46,7 @@
 		},
 		"login": {
 			"failed": {
-				"subject": "Ktoś właśnie próbował zalogować się na Twoje konto Vikunja, ale podał nieprawidłowe hasło",
+				"subject": "Ktoś właśnie próbował zalogować się na Twoje konto ADHdo, ale podał nieprawidłowe hasło",
 				"message": "Ktoś właśnie trzy razy z rzędu próbował zalogować się na Twoje konto z nieprawidłowym hasłem.",
 				"warning": "Jeśli to nie Ty, ktoś może próbować włamać się na Twoje konto.",
 				"enhance_security": "Aby zwiększyć bezpieczeństwo konta, ustaw silniejsze hasło lub włącz uwierzytelnianie TOTP w ustawieniach:"
@@ -58,7 +58,7 @@
 		"account": {
 			"deletion": {
 				"confirm": {
-					"subject": "Potwierdź usunięcie swojego konta Vikunja",
+					"subject": "Potwierdź usunięcie swojego konta ADHdo",
 					"request": "Zażądano usunięcia Twojego konta. Aby to potwierdzić, kliknij poniższy link:",
 					"valid_duration": "Ten link będzie ważny przez 24 godziny.",
 					"schedule_info": "Po potwierdzeniu usunięcia zaplanujemy usunięcie Twojego konta za trzy dni i do tego czasu wyślemy Ci jeszcze jeden e-mail.",
@@ -66,16 +66,16 @@
 					"changed_mind": "Jeśli usunięcie konta nie było zamierzone, po prostu zignoruj tego e-maila."
 				},
 				"scheduled": {
-					"subject_days": "Twoje konto Vikunja zostanie usunięte za %[1]s dni",
-					"subject_tomorrow": "Twoje konto Vikunja zostanie usunięte jutro",
-					"request_reminder": "Niedawno poproszono o usunięcie Twojego konta Vikunja.",
+					"subject_days": "Twoje konto ADHdo zostanie usunięte za %[1]s dni",
+					"subject_tomorrow": "Twoje konto ADHdo zostanie usunięte jutro",
+					"request_reminder": "Niedawno poproszono o usunięcie Twojego konta ADHdo.",
 					"deletion_time_days": "Usuniemy Twoje konto za %[1]s dni.",
 					"deletion_time_tomorrow": "Usuniemy Twoje konto jutro.",
 					"changed_mind": "Jeśli chcesz anulować usunięcie, kliknij poniższy link i postępuj zgodnie z instrukcjami:"
 				},
 				"completed": {
-					"subject": "Twoje konto Vikunja zostało usunięte",
-					"confirmation": "Zgodnie z prośbą usunęliśmy Twoje konto Vikunja.",
+					"subject": "Twoje konto ADHdo zostało usunięte",
+					"confirmation": "Zgodnie z prośbą usunęliśmy Twoje konto ADHdo.",
 					"permanent": "To usunięcie jest trwałe. Jeśli nie utworzono kopii zapasowej, a dane są potrzebne, skontaktuj się z administratorem."
 				}
 			}
@@ -126,25 +126,25 @@
 		},
 		"team": {
 			"member_added": {
-				"subject": "%[1]s dodał Cię do zespołu „%[2]s” w Vikunja",
-				"message": "%[1]s właśnie dodał Cię do zespołu %[2]s w Vikunja."
+				"subject": "%[1]s dodał Cię do zespołu „%[2]s” w ADHdo",
+				"message": "%[1]s właśnie dodał Cię do zespołu %[2]s w ADHdo."
 			}
 		},
 		"data_export": {
 			"ready": {
-				"subject": "Twój eksport danych Vikunja jest gotowy",
-				"message": "Twój eksport danych Vikunja jest gotowy do pobrania. Kliknij poniższy przycisk, aby go pobrać:",
+				"subject": "Twój eksport danych ADHdo jest gotowy",
+				"message": "Twój eksport danych ADHdo jest gotowy do pobrania. Kliknij poniższy przycisk, aby go pobrać:",
 				"availability": "Pobranie będzie dostępne przez najbliższe 7 dni."
 			}
 		},
 		"migration": {
 			"done": {
-				"subject": "Migracja z %[1]s do Vikunja została ukończona",
-				"imported": "Vikunja zaimportowała wszystkie listy/projekty, zadania, notatki, przypomnienia i pliki z %[1]s, do których masz dostęp.",
+				"subject": "Migracja z %[1]s do ADHdo została ukończona",
+				"imported": "ADHdo zaimportowała wszystkie listy/projekty, zadania, notatki, przypomnienia i pliki z %[1]s, do których masz dostęp.",
 				"have_fun": "Dobrej zabawy z Twoimi nowymi (starymi) projektami!"
 			},
 			"failed": {
-				"subject": "Migracja z %[1]s do Vikunja nie powiodła się",
+				"subject": "Migracja z %[1]s do ADHdo nie powiodła się",
 				"message": "Wygląda na to, że tym razem przenoszenie z %[1]s nie poszło zgodnie z planem.",
 				"retry": "Bez obaw! Spróbuj ponownie, zaczynając w ten sam sposób co wcześniej. Czasami takie problemy wynikają z usterek po stronie %[1]s, ale kolejna próba zwykle pomaga.",
 				"error": "Napotkaliśmy po drodze mały błąd: `%[2]s`.",
@@ -169,8 +169,8 @@
 			"have_nice_day": "Miłego dnia!",
 			"copy_url": "Jeśli powyższy przycisk nie działa, skopiuj poniższy adres URL i wklej go do paska adresu przeglądarki:",
 			"actions": {
-				"open_task": "Otwórz zadanie w Vikunja",
-				"open_vikunja": "Otwórz Vikunja",
+				"open_task": "Otwórz zadanie w ADHdo",
+				"open_vikunja": "Otwórz ADHdo",
 				"open_project": "Otwórz projekt",
 				"open_team": "Otwórz zespół",
 				"download": "Pobierz",
@@ -197,7 +197,7 @@
 	},
 	"feeds": {
 		"notifications": {
-			"title": "Powiadomienia Vikunja dla %[1]s"
+			"title": "Powiadomienia ADHdo dla %[1]s"
 		}
 	}
 }

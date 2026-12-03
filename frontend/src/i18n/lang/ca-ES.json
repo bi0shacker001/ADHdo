@@ -39,8 +39,8 @@
 		"addToHomeScreen": "Afegeix aquesta aplicació a la pantalla d'inici per accedir-hi més ràpidament i millorar l'experiència.",
 		"goToOverview": "Ves a la vista general",
 		"project": {
-			"importText": "Importa les teves llistes i tasques d'altres serveis a Vikunja:",
-			"import": "Importa dades a Vikunja"
+			"importText": "Importa les teves llistes i tasques d'altres serveis a ADHdo:",
+			"import": "Importa dades a ADHdo"
 		}
 	},
 	"demo": {
@@ -49,7 +49,7 @@
 		"accountWillBeDeleted": "El teu compte serà eliminat, inclosos tots els projectes, tasques i adjunts que poguessis tenir."
 	},
 	"ready": {
-		"loading": "Carregant Vikunja…",
+		"loading": "Carregant ADHdo…",
 		"errorOccured": "S'ha produït un error:",
 		"checkApiUrl": "Comprova que l'URL de l'API sigui correcta.",
 		"rateLimited": "El servidor ha rebut massa sol·licituds. Espera un moment i recarrega la pàgina.",
@@ -87,7 +87,7 @@
 			"oauthRedirectedToApp": "T'hem redirigit a l'aplicació. Ara pots tancar aquesta pestanya.",
 			"desktopTryDemo": "Prova la demostració",
 			"desktopCustomServer": "URL personalitzada del servidor",
-			"desktopCustomServerDescription": "Introdueix l'URL del teu servidor Vikunja per començar.",
+			"desktopCustomServerDescription": "Introdueix l'URL del teu servidor ADHdo per començar.",
 			"desktopWaitingForAuth": "Esperant l'autenticació…",
 			"desktopOAuthError": "L'autenticació ha fallat: {error}",
 			"logout": "Tanca la sessió",
@@ -227,7 +227,7 @@
 			},
 			"caldav": {
 				"title": "CalDAV",
-				"howTo": "Pots connectar Vikunja amb clients CalDAV per veure i gestionar totes les teves tasques des de diferents clients. Introdueix aquesta URL al teu client:",
+				"howTo": "Pots connectar ADHdo amb clients CalDAV per veure i gestionar totes les teves tasques des de diferents clients. Introdueix aquesta URL al teu client:",
 				"urlLabel": "URL de CalDAV",
 				"more": "Més informació sobre CalDAV a Vikunja",
 				"tokens": "Tokens de CalDAV",
@@ -242,7 +242,7 @@
 			},
 			"feeds": {
 				"title": "Canal Atom",
-				"howTo": "Pots subscriure't a les notificacions de Vikunja des de qualsevol lector de canals compatible amb Atom. Utilitza aquesta URL:",
+				"howTo": "Pots subscriure't a les notificacions de ADHdo des de qualsevol lector de canals compatible amb Atom. Utilitza aquesta URL:",
 				"usernameIs": "El teu nom d'usuari per al canal és: {0}",
 				"apiTokenHint": "Autentifica't amb un token d'API que tingui el permís {scope}. Crea'n un a {link}.",
 				"tokenTitle": "Canal Atom"
@@ -282,7 +282,7 @@
 			},
 			"apiTokens": {
 				"title": "Tokens de l'API",
-				"general": "Els tokens de l'API permeten utilitzar l'API de Vikunja sense credencials d'usuari.",
+				"general": "Els tokens de l'API permeten utilitzar l'API de ADHdo sense credencials d'usuari.",
 				"apiDocs": "Consulta la documentació de l'API",
 				"createAToken": "Crea un token",
 				"createToken": "Crea un token",
@@ -353,18 +353,18 @@
 					},
 					"claudeDesktop": {
 						"open": "Obre Personalitza → Connectors → Afegeix un connector personalitzat. A Team o Enterprise, un propietari l'afegeix a Configuració de l'organització → Connectors.",
-						"url": "Anomena el connector Vikunja i introdueix aquesta URL: {value}",
+						"url": "Anomena el connector ADHdo i introdueix aquesta URL: {value}",
 						"auth": "Estableix l'autenticació a Sense inici de sessió.",
 						"header": "A les capçaleres de la sol·licitud, tria authorization i enganxa aquest valor complet, incloent-hi Bearer i l'espai, i després afegeix el connector: {value}",
-						"beta": "Les capçaleres de sol·licitud estan en fase beta per a un conjunt limitat d'organitzacions. Si no veus aquesta secció, encara no es pot connectar Vikunja amb el teu compte."
+						"beta": "Les capçaleres de sol·licitud estan en fase beta per a un conjunt limitat d'organitzacions. Si no veus aquesta secció, encara no es pot connectar ADHdo amb el teu compte."
 					},
 					"mistral": {
 						"open": "A la barra lateral esquerra, obre Context → Connectors → Add Connector → Add Custom Connector.",
-						"url": "Anomena el connector Vikunja, introdueix aquesta URL i selecciona Connect: {value}",
+						"url": "Anomena el connector ADHdo, introdueix aquesta URL i selecciona Connect: {value}",
 						"token": "Tria l'autenticació HTTP Bearer i enganxa aquest token: {value}"
 					},
 					"chatgpt": {
-						"unavailable": "ChatGPT requereix OAuth per connectar-se a Vikunja. MCP OAuth encara no està suportat, per tant aquest token no es pot utilitzar a ChatGPT."
+						"unavailable": "ChatGPT requereix OAuth per connectar-se a ADHdo. MCP OAuth encara no està suportat, per tant aquest token no es pot utilitzar a ChatGPT."
 					},
 					"other": {
 						"title": "Altres",
@@ -383,7 +383,7 @@
 			"requestSuccess": "La sol·licitud s'ha completat correctament. Rebràs un correu electrònic amb més instruccions.",
 			"passwordRequired": "Introdueix la teva contrasenya.",
 			"confirmSuccess": "Has confirmat correctament la supressió del teu compte. Suprimirem el teu compte d'aquí a tres dies.",
-			"scheduled": "Suprimirem el teu compte de Vikunja el {date} ({dateSince}).",
+			"scheduled": "Suprimirem el teu compte de ADHdo el {date} ({dateSince}).",
 			"scheduledCancel": "Per cancel·lar la supressió del compte, fes clic aquí.",
 			"scheduledCancelText": "Per cancel·lar la supressió del compte, introdueix a continuació la teva contrasenya:",
 			"scheduledCancelButton": "Per cancel·lar la supressió del compte, prem el botó següent:",
@@ -391,11 +391,11 @@
 			"scheduledCancelSuccess": "No se suprimirà el compte."
 		},
 		"export": {
-			"title": "Exporta dades de Vikunja",
-			"description": "Pots sol·licitar una còpia de totes les teves dades de Vikunja. Això inclou projectes, tasques i tot allò que hi està associat. Pots importar aquestes dades a qualsevol instància de Vikunja mitjançant la funció de migració.",
+			"title": "Exporta dades de ADHdo",
+			"description": "Pots sol·licitar una còpia de totes les teves dades de ADHdo. Això inclou projectes, tasques i tot allò que hi està associat. Pots importar aquestes dades a qualsevol instància de ADHdo mitjançant la funció de migració.",
 			"descriptionPasswordRequired": "Introdueix la contrasenya per continuar:",
 			"request": "Demana una còpia de les meves dades",
-			"success": "Has sol·licitat correctament les teves dades de Vikunja! T'enviarem un correu electrònic quan estiguin a punt per baixar.",
+			"success": "Has sol·licitat correctament les teves dades de ADHdo! T'enviarem un correu electrònic quan estiguin a punt per baixar.",
 			"downloadTitle": "Baixa les dades exportades",
 			"ready": "L'exportació està a punt per baixar. Pots baixar-la fins al {0}.",
 			"requestNew": "Sol·licita una altra exportació"
@@ -480,7 +480,7 @@
 			"links": {
 				"title": "Enllaços per compartir",
 				"what": "Què és un enllaç per compartir?",
-				"explanation": "Els enllaços per compartir et permeten compartir fàcilment un projecte amb altres usuaris que no tenen un compte a Vikunja.",
+				"explanation": "Els enllaços per compartir et permeten compartir fàcilment un projecte amb altres usuaris que no tenen un compte a ADHdo.",
 				"create": "Crea un enllaç per compartir",
 				"name": "Nom (opcional)",
 				"namePlaceholder": "p. ex. Lorem Ipsum",
@@ -756,18 +756,18 @@
 	},
 	"migrate": {
 		"title": "Importa des d'altres serveis",
-		"titleService": "Importa les teves dades des de {name} a Vikunja",
+		"titleService": "Importa les teves dades des de {name} a ADHdo",
 		"description": "Fes clic al logotip d'un dels serveis de tercers següents per començar.",
-		"descriptionDo": "Vikunja importarà totes les llistes, tasques, notes, recordatoris i fitxers als quals tinguis accés.",
-		"authorize": "Per autoritzar Vikunja a accedir al teu compte de {name}, fes clic al botó següent.",
+		"descriptionDo": "ADHdo importarà totes les llistes, tasques, notes, recordatoris i fitxers als quals tinguis accés.",
+		"authorize": "Per autoritzar ADHdo a accedir al teu compte de {name}, fes clic al botó següent.",
 		"getStarted": "Primers passos",
 		"inProgress": "Importació en curs…",
 		"alreadyMigrated1": "Sembla que ja has importat les teves dades de {name} el {date}.",
 		"alreadyMigrated2": "És possible importar de nou, però podria crear duplicats. Estàs segur?",
 		"confirm": "Estic segur, comença la migració ara!",
-		"importUpload": "Per importar dades de {name} a Vikunja, fes clic al botó següent per seleccionar un fitxer.",
+		"importUpload": "Per importar dades de {name} a ADHdo, fes clic al botó següent per seleccionar un fitxer.",
 		"upload": "Puja un fitxer",
-		"migrationStartedWillReciveEmail": "Vikunja importarà ara les teves llistes/projectes, tasques, notes, recordatoris i fitxers de {service}. Com que això trigarà una estona, t'enviarem un correu electrònic quan s'hagi completat. Pots tancar aquesta finestra ara.",
+		"migrationStartedWillReciveEmail": "ADHdo importarà ara les teves llistes/projectes, tasques, notes, recordatoris i fitxers de {service}. Com que això trigarà una estona, t'enviarem un correu electrònic quan s'hagi completat. Pots tancar aquesta finestra ara.",
 		"migrationFinished": "La importació des de {service} s'ha completat. Tot el que s'ha importat ja està disponible als teus projectes.",
 		"migrationFailed": "L'importació des de {service} ha fallat: {reason}",
 		"failure": {
@@ -779,7 +779,7 @@
 		},
 		"migrationInProgress": "Actualment s'està duent a terme una migració. Espera que acabi.",
 		"credentials": {
-			"description": "Introdueix l'adreça de la teva instància de {name} i com Vikunja ha d'iniciar la sessió. Vikunja importa tots els projectes i taulers als quals tens accés; les credencials només s'utilitzen per a aquesta importació i no es guarden.",
+			"description": "Introdueix l'adreça de la teva instància de {name} i com ADHdo ha d'iniciar la sessió. ADHdo importa tots els projectes i taulers als quals tens accés; les credencials només s'utilitzen per a aquesta importació i no es guarden.",
 			"url": "URL de {name}",
 			"authMethod": "Inicia la sessió amb",
 			"apiKey": "Clau de l'API",
@@ -795,7 +795,7 @@
 			"description": "Importa tasques d'un fitxer CSV amb assignació de columnes personalitzada.",
 			"uploadDescription": "Selecciona un fitxer CSV per importar. El fitxer ha de contenir dades de tasques amb capçaleres a la primera fila.",
 			"selectFile": "Selecciona el fitxer CSV",
-			"columnMappingDescription": "Assigna cada columna del teu fitxer CSV a un atribut de tasca. Vikunja ha detectat automàticament les correspondències més probables. La previsualització següent s'actualitzarà automàticament quan modifiquis la configuració.",
+			"columnMappingDescription": "Assigna cada columna del teu fitxer CSV a un atribut de tasca. ADHdo ha detectat automàticament les correspondències més probables. La previsualització següent s'actualitzarà automàticament quan modifiquis la configuració.",
 			"parsingOptions": "Opcions d'anàlisi",
 			"delimiter": "Delimitador",
 			"dateFormat": "Format de data",
@@ -855,7 +855,7 @@
 		"imprint": "Avís legal",
 		"privacy": "Política de privadesa",
 		"closeSidebar": "Tanca la barra lateral",
-		"home": "Pàgina d'inici de Vikunja",
+		"home": "Pàgina d'inici de ADHdo",
 		"toggleChildProjects": "Mostra o amaga els subprojectes",
 		"main": "Navegació principal",
 		"savedFilters": "Filtres desats"
@@ -872,7 +872,7 @@
 		"searchPlaceholder": "Escriu per cercar…",
 		"previous": "Anterior",
 		"next": "Següent",
-		"poweredBy": "Amb tecnologia de Vikunja",
+		"poweredBy": "Amb tecnologia de ADHdo",
 		"create": "Crea",
 		"doit": "Fes-ho!",
 		"saving": "Desant…",
@@ -1052,7 +1052,7 @@
 			"canuse": "Pots utilitzar càlculs amb dates per filtrar per dates relatives.",
 			"learnhow": "Descobreix com funciona",
 			"title": "Càlcul de dates",
-			"intro": "Especifica dates relatives que Vikunja resol sobre la marxa en aplicar el filtre.",
+			"intro": "Especifica dates relatives que ADHdo resol sobre la marxa en aplicar el filtre.",
 			"expression": "Cada expressió de càlcul de dates comença amb una data àncora, que pot ser {0} o una cadena de data que acaba amb {1}. Aquesta data àncora pot anar seguida opcionalment d'una o més expressions matemàtiques.",
 			"similar": "Aquestes expressions són similars a les proporcionades per {0} i {1}.",
 			"add1Day": "Afegeix un dia",
@@ -1307,12 +1307,12 @@
 		},
 		"quickAddMagic": {
 			"hint": "Utilitza prefixos màgics per definir les dates de venciment, les persones assignades i altres propietats de la tasca.",
-			"quickEntryHint": "Utilitza prefixos màgics per a dates, etiquetes i més. Obre l'aplicació principal de Vikunja i consulta el consell emergent del camp de tasca per veure més detalls.",
+			"quickEntryHint": "Utilitza prefixos màgics per a dates, etiquetes i més. Obre l'aplicació principal de ADHdo i consulta el consell emergent del camp de tasca per veure més detalls.",
 			"title": "Quick Add Magic",
 			"intro": "En crear una tasca, pots utilitzar paraules clau especials per afegir directament atributs a la tasca acabada de crear. Això permet afegir atributs d'ús comú a les tasques molt més ràpidament.",
 			"multiple": "Pots utilitzar-ho diverses vegades.",
 			"label1": "Per afegir una etiqueta, simplement prefixa el nom de l'etiqueta amb {prefix}.",
-			"label2": "Vikunja primer comprovarà si l'etiqueta ja existeix i, si no, la crearà.",
+			"label2": "ADHdo primer comprovarà si l'etiqueta ja existeix i, si no, la crearà.",
 			"label3": "Per utilitzar espais, només cal afegir un \" o un ' al voltant del nom de l'etiqueta.",
 			"label4": "Per exemple: {prefix}\"Etiqueta amb espais\".",
 			"priority1": "Per establir la prioritat d'una tasca, afegeix un número de l'1 al 5, precedit d'un {prefix}.",
@@ -1462,12 +1462,12 @@
 		"views": "Vistes"
 	},
 	"apiConfig": {
-		"url": "URL de Vikunja",
+		"url": "URL de ADHdo",
 		"urlPlaceholder": "p. ex. https://localhost:3456",
 		"change": "canvia",
-		"use": "Utilitzant la instal·lació de Vikunja a {0}",
-		"error": "No s'ha pogut trobar ni utilitzar la instal·lació de Vikunja a \"{domain}\". Comprova que l'URL tingui el format correcte i que hi puguis accedir directament, i torna-ho a provar.",
-		"success": "Utilitzant la instal·lació de Vikunja a \"{domain}\".",
+		"use": "Utilitzant la instal·lació de ADHdo a {0}",
+		"error": "No s'ha pogut trobar ni utilitzar la instal·lació de ADHdo a \"{domain}\". Comprova que l'URL tingui el format correcte i que hi puguis accedir directament, i torna-ho a provar.",
+		"success": "Utilitzant la instal·lació de ADHdo a \"{domain}\".",
 		"urlRequired": "Cal una URL."
 	},
 	"loadingError": {
@@ -1490,7 +1490,7 @@
 	},
 	"quickActions": {
 		"title": "Cerca i accions ràpides",
-		"notLoggedIn": "Inicia primer la sessió a la finestra principal de Vikunja.",
+		"notLoggedIn": "Inicia primer la sessió a la finestra principal de ADHdo.",
 		"commands": "Ordres",
 		"placeholder": "Escriu una ordre o cerca…",
 		"tasks": "Tasques",
@@ -1634,8 +1634,8 @@
 		"14201": "Planka ha rebutjat les credencials proporcionades. Verifica l'URL i la clau d'API o el nom d'usuari i la contrasenya.",
 		"14202": "El compte de Planka requereix un pas d'inici de sessió addicional (codi de dos factors o acceptació dels termes). Inicia la sessió a Planka al navegador una sola vegada, o utilitza una clau d'API en lloc del nom d'usuari i la contrasenya.",
 		"14203": "Cal una URL de Planka i, o bé una clau d'API, o bé un nom d'usuari i una contrasenya.",
-		"14204": "No s'ha pogut accedir a l'API de Planka a l'URL indicada. Verifica l'URL i que Vikunja pugui accedir a la instància.",
-		"14205": "L'URL Planka apunta a una adreça de xarxa privada o local, que Vikunja bloqueja per defecte. Un administrador la pot permetre establint outgoingrequests.allownonroutableips a true.",
+		"14204": "No s'ha pogut accedir a l'API de Planka a l'URL indicada. Verifica l'URL i que ADHdo pugui accedir a la instància.",
+		"14205": "L'URL Planka apunta a una adreça de xarxa privada o local, que ADHdo bloqueja per defecte. Un administrador la pot permetre establint outgoingrequests.allownonroutableips a true.",
 		"error": "Error",
 		"success": "Èxit",
 		"0001": "No tens permís per fer això."

@@ -39,8 +39,8 @@
 		"addToHomeScreen": "Dodaj tę aplikację do ekranu głównego, aby uzyskać szybszy dostęp i lepsze wrażenia.",
 		"goToOverview": "Przejdź do podsumowania",
 		"project": {
-			"importText": "Importuj swoje projekty i zadania z innych usług do Vikunja:",
-			"import": "Zaimportuj swoje dane do Vikunja"
+			"importText": "Importuj swoje projekty i zadania z innych usług do ADHdo:",
+			"import": "Zaimportuj swoje dane do ADHdo"
 		}
 	},
 	"demo": {
@@ -49,7 +49,7 @@
 		"accountWillBeDeleted": "Twoje konto zostanie usunięte, wraz ze wszystkimi projektami, zadaniami i załącznikami, które możesz utworzyć."
 	},
 	"ready": {
-		"loading": "Vikunja się ładuje…",
+		"loading": "ADHdo się ładuje…",
 		"errorOccured": "Wystąpił błąd:",
 		"checkApiUrl": "Sprawdź, czy adres URL interfejsu API jest poprawny.",
 		"rateLimited": "Serwer otrzymał zbyt wiele żądań. Odczekaj chwilę i odśwież stronę.",
@@ -87,7 +87,7 @@
 			"oauthRedirectedToApp": "Przekierowano Cię do aplikacji. Możesz zamknąć tę kartę.",
 			"desktopTryDemo": "Wypróbuj demo",
 			"desktopCustomServer": "Własny adres URL serwera",
-			"desktopCustomServerDescription": "Aby rozpocząć, wprowadź adres URL swojego serwera Vikunja.",
+			"desktopCustomServerDescription": "Aby rozpocząć, wprowadź adres URL swojego serwera ADHdo.",
 			"desktopWaitingForAuth": "Oczekiwanie na uwierzytelnienie…",
 			"desktopOAuthError": "Uwierzytelnianie nie powiodło się: {error}",
 			"logout": "Wyloguj",
@@ -240,7 +240,7 @@
 				"unlinkSuccess": "Konto zostało pomyślnie odłączone.",
 				"confirmTitle": "Powiąż {provider} ze swoim kontem",
 				"confirmAccount": "Konto do powiązania:",
-				"confirmText": "Wprowadź hasło, aby powiązać konto {provider} ze swoim kontem Vikunja. Następnie będzie można logować się dowolnym z nich.",
+				"confirmText": "Wprowadź hasło, aby powiązać konto {provider} ze swoim kontem ADHdo. Następnie będzie można logować się dowolnym z nich.",
 				"confirm": "Powiąż konto",
 				"noSession": "Aby powiązać konto, musisz być zalogowany. Zaloguj się hasłem i rozpocznij ponownie z poziomu ustawień.",
 				"backToLinkedAccounts": "Wróć do powiązanych kont"
@@ -262,7 +262,7 @@
 			},
 			"feeds": {
 				"title": "Kanał Atom",
-				"howTo": "Możesz subskrybować powiadomienia Vikunja w dowolnym czytniku kanałów zgodnym z Atom. Użyj tego adresu URL:",
+				"howTo": "Możesz subskrybować powiadomienia ADHdo w dowolnym czytniku kanałów zgodnym z Atom. Użyj tego adresu URL:",
 				"usernameIs": "Twoja nazwa użytkownika dla kanału to: {0}",
 				"apiTokenHint": "Uwierzytelnij się tokenem API z uprawnieniem {scope}. Utwórz go w {link}.",
 				"tokenTitle": "Kanał Atom"
@@ -302,7 +302,7 @@
 			},
 			"apiTokens": {
 				"title": "Tokeny API",
-				"general": "Tokeny API pozwalają korzystać z API Vikunja bez danych uwierzytelniających użytkownika.",
+				"general": "Tokeny API pozwalają korzystać z API ADHdo bez danych uwierzytelniających użytkownika.",
 				"apiDocs": "Sprawdź dokumentację API",
 				"createAToken": "Utwórz token",
 				"createToken": "Utwórz token",
@@ -373,14 +373,14 @@
 					},
 					"claudeDesktop": {
 						"open": "Otwórz Customize → Connectors → Add custom connector. W planie Team lub Enterprise właściciel dodaje go w Organization settings → Connectors.",
-						"url": "Nazwij konektor Vikunja i wprowadź ten adres URL: {value}",
+						"url": "Nazwij konektor ADHdo i wprowadź ten adres URL: {value}",
 						"auth": "Ustaw Authentication na No sign-in.",
 						"header": "W sekcji Request headers wybierz authorization i wklej całą tę wartość, wraz z Bearer i ze spacją, a następnie dodaj konektor: {value}",
 						"beta": "Request headers są w wersji beta dla ograniczonego zestawu organizacji. Jeśli ta sekcja jest niedostępna, łączenie Vikunji nie jest jeszcze możliwe na Twoim koncie."
 					},
 					"mistral": {
 						"open": "Na lewym pasku bocznym otwórz Context → Connectors → Add Connector → Add Custom Connector.",
-						"url": "Nazwij konektor Vikunja, wprowadź ten adres URL i wybierz Connect: {value}",
+						"url": "Nazwij konektor ADHdo, wprowadź ten adres URL i wybierz Connect: {value}",
 						"token": "Wybierz uwierzytelnianie HTTP Bearer i wklej ten token: {value}"
 					},
 					"chatgpt": {
@@ -395,7 +395,7 @@
 			}
 		},
 		"deletion": {
-			"title": "Usuń swoje konto Vikunja",
+			"title": "Usuń swoje konto ADHdo",
 			"text1": "Usunięcie Twojego konta jest trwałe i nie można tego cofnąć. Usuniemy wszystkie Twoje projekty, zadania i wszystko, co z nimi powiązane.",
 			"text2": "Aby kontynuować, wprowadź swoje hasło. Otrzymasz wiadomość e-mail z dalszymi instrukcjami.",
 			"text3": "Aby kontynuować, naciśnij poniższy przycisk. Otrzymasz e-mail z dalszymi instrukcjami.",
@@ -403,7 +403,7 @@
 			"requestSuccess": "Żądanie powiodło się. Otrzymasz wiadomość e-mail z dalszymi instrukcjami.",
 			"passwordRequired": "Wprowadź hasło.",
 			"confirmSuccess": "Pomyślnie potwierdziłeś usunięcie swojego konta. Za trzy dni usuniemy Twoje konto.",
-			"scheduled": "Twoje konto Vikunja zostanie usunięte w dniu {date} ({dateSince}).",
+			"scheduled": "Twoje konto ADHdo zostanie usunięte w dniu {date} ({dateSince}).",
 			"scheduledCancel": "Aby anulować usunięcie konta, kliknij tutaj.",
 			"scheduledCancelText": "Aby anulować usunięcie konta, wprowadź poniżej swoje hasło:",
 			"scheduledCancelButton": "Aby anulować usunięcie konta, naciśnij przycisk poniżej:",
@@ -411,12 +411,12 @@
 			"scheduledCancelSuccess": "Nie usuniemy Twojego konta."
 		},
 		"export": {
-			"title": "Eksportuj swoje dane Vikunja",
-			"description": "Możesz zażądać kopii wszystkich swoich danych Vikunja. Obejmuje to sekcje projekty, zadania i wszystko, co z nimi powiązane. Możesz zaimportować te dane do dowolnej instancji Vikunja za pomocą funkcji migracji.",
+			"title": "Eksportuj swoje dane ADHdo",
+			"description": "Możesz zażądać kopii wszystkich swoich danych ADHdo. Obejmuje to sekcje projekty, zadania i wszystko, co z nimi powiązane. Możesz zaimportować te dane do dowolnej instancji ADHdo za pomocą funkcji migracji.",
 			"descriptionPasswordRequired": "Wprowadź hasło, aby kontynuować:",
-			"request": "Generuj kopię moich danych Vikunja",
-			"success": "Pomyślnie zażądałeś danych Vikunja! Wyślemy Ci e-mail, gdy będą gotowe do pobrania.",
-			"downloadTitle": "Pobierz wyeksportowane dane Vikunja",
+			"request": "Generuj kopię moich danych ADHdo",
+			"success": "Pomyślnie zażądałeś danych ADHdo! Wyślemy Ci e-mail, gdy będą gotowe do pobrania.",
+			"downloadTitle": "Pobierz wyeksportowane dane ADHdo",
 			"ready": "Twój eksport jest gotowy do pobrania. Możesz go pobrać do {0}.",
 			"requestNew": "Zamów kolejny eksport"
 		}
@@ -509,7 +509,7 @@
 			"links": {
 				"title": "Udostępnij linki",
 				"what": "Co to jest udostępnianie linków?",
-				"explanation": "Udostępnianie linków umożliwia łatwe udostępnianie projektów innym użytkownikom, którzy nie mają konta na Vikunja.",
+				"explanation": "Udostępnianie linków umożliwia łatwe udostępnianie projektów innym użytkownikom, którzy nie mają konta na ADHdo.",
 				"create": "Utwórz nowy link do udostępnienia",
 				"name": "Nazwa: (opcjonalnie)",
 				"namePlaceholder": "np. Lorem Ipsum",
@@ -807,18 +807,18 @@
 	},
 	"migrate": {
 		"title": "Importuj z innych usług",
-		"titleService": "Zaimportuj swoje dane z {name} do Vikunja",
+		"titleService": "Zaimportuj swoje dane z {name} do ADHdo",
 		"description": "Aby rozpocząć, kliknij logo jednej z usług zewnętrznych.",
-		"descriptionDo": "Vikunja zaimportuje wszystkie listy, zadania, notatki, przypomnienia i pliki, do których masz dostęp.",
-		"authorize": "Aby zezwolić Vikunja na dostęp do Twojego konta {name}, kliknij przycisk poniżej.",
+		"descriptionDo": "ADHdo zaimportuje wszystkie listy, zadania, notatki, przypomnienia i pliki, do których masz dostęp.",
+		"authorize": "Aby zezwolić ADHdo na dostęp do Twojego konta {name}, kliknij przycisk poniżej.",
 		"getStarted": "Rozpocznij",
 		"inProgress": "Trwa importowanie…",
 		"alreadyMigrated1": "Wygląda na to, że zaimportowałeś już swoje komponenty z {name} w dniu {date}.",
 		"alreadyMigrated2": "Ponowne importowanie jest możliwe, ale proces ten utworzy duplikaty. Jesteś pewny?",
 		"confirm": "Jestem pewien, proszę rozpocząć migrację!",
-		"importUpload": "Aby zaimportować dane z {name} do Vikunja, kliknij przycisk poniżej, aby wybrać plik.",
+		"importUpload": "Aby zaimportować dane z {name} do ADHdo, kliknij przycisk poniżej, aby wybrać plik.",
 		"upload": "Prześlij plik",
-		"migrationStartedWillReciveEmail": "Vikunja zaimportuje teraz twoje listy/projekty, zadania, notatki, przypomnienia i pliki z {service}. Ponieważ zajmuje to trochę czasu, wyślemy Ci wiadomość e-mail, gdy skończymy. Możesz teraz zamknąć to okno.",
+		"migrationStartedWillReciveEmail": "ADHdo zaimportuje teraz twoje listy/projekty, zadania, notatki, przypomnienia i pliki z {service}. Ponieważ zajmuje to trochę czasu, wyślemy Ci wiadomość e-mail, gdy skończymy. Możesz teraz zamknąć to okno.",
 		"migrationFinished": "Import z {service} zakończył się. Wszystko, co zaimportowano, jest już dostępne w Twoich projektach.",
 		"migrationFailed": "Import z {service} nie powiódł się: {reason}",
 		"failure": {
@@ -830,7 +830,7 @@
 		},
 		"migrationInProgress": "Migracja jest w toku. Poczekaj, aż zostanie zakończona.",
 		"credentials": {
-			"description": "Podaj adres swojej instancji {name} i sposób logowania dla Vikunji. Vikunja importuje wszystkie projekty i tablice, do których masz dostęp; dane logowania są używane tylko na potrzeby tego importu i nie są przechowywane.",
+			"description": "Podaj adres swojej instancji {name} i sposób logowania dla Vikunji. ADHdo importuje wszystkie projekty i tablice, do których masz dostęp; dane logowania są używane tylko na potrzeby tego importu i nie są przechowywane.",
 			"url": "Adres URL {name}",
 			"authMethod": "Zaloguj się przez",
 			"apiKey": "Klucz API",
@@ -846,7 +846,7 @@
 			"description": "Importuj zadania z pliku CSV z własnym mapowaniem kolumn.",
 			"uploadDescription": "Wybierz plik CSV do importu. Plik powinien zawierać dane zadań z nagłówkami w pierwszym wierszu.",
 			"selectFile": "Wybierz plik CSV",
-			"columnMappingDescription": "Przypisz każdą kolumnę pliku CSV do atrybutu zadania. Vikunja automatycznie wykryła najbardziej prawdopodobne przypisania. Podgląd poniżej zaktualizuje się automatycznie po zmianie ustawień.",
+			"columnMappingDescription": "Przypisz każdą kolumnę pliku CSV do atrybutu zadania. ADHdo automatycznie wykryła najbardziej prawdopodobne przypisania. Podgląd poniżej zaktualizuje się automatycznie po zmianie ustawień.",
 			"parsingOptions": "Opcje przetwarzania",
 			"delimiter": "Separator",
 			"dateFormat": "Format daty",
@@ -906,7 +906,7 @@
 		"imprint": "Odcisk",
 		"privacy": "Polityka prywatności",
 		"closeSidebar": "Zamknij pasek boczny",
-		"home": "Strona główna Vikunja",
+		"home": "Strona główna ADHdo",
 		"toggleChildProjects": "Przełącz podprojekty",
 		"main": "Nawigacja główna",
 		"savedFilters": "Zapisane filtry"
@@ -923,7 +923,7 @@
 		"searchPlaceholder": "Wpisz, aby wyszukać…",
 		"previous": "Poprzedni",
 		"next": "Następny",
-		"poweredBy": "Wspierane przez Vikunja",
+		"poweredBy": "Wspierane przez ADHdo",
 		"create": "Utwórz",
 		"doit": "Zrób to!",
 		"saving": "Zapisywanie…",
@@ -1130,7 +1130,7 @@
 			"canuse": "Możesz użyć kalkulacji dat do względnego filtrowania dat.",
 			"learnhow": "Sprawdź jak to działa",
 			"title": "Kalkulacja daty",
-			"intro": "Określ względne daty, które są pobierane na bieżąco przez Vikunja podczas stosowania filtra.",
+			"intro": "Określ względne daty, które są pobierane na bieżąco przez ADHdo podczas stosowania filtra.",
 			"expression": "Każde wyrażenie kalkulacji daty rozpoczyna się datą zakotwiczenia, którą może być {0} lub wyrażeniem daty zakończonym {1}. Po tej dacie zakotwiczenia opcjonalnie może następować jedno lub więcej wyrażeń matematycznych.",
 			"similar": "Te wyrażenia są podobne do tych dostarczonych przez {0} i {1}.",
 			"add1Day": "Dodaj jeden dzień",
@@ -1409,12 +1409,12 @@
 		},
 		"quickAddMagic": {
 			"hint": "Użyj magicznych prefiksów, aby zdefiniować terminy, osoby przypisane i inne właściwości zadania.",
-			"quickEntryHint": "Używaj magicznych prefiksów do dat, etykiet i nie tylko. Otwórz główną aplikację Vikunja i sprawdź podpowiedź przy polu zadania, aby dowiedzieć się więcej.",
+			"quickEntryHint": "Używaj magicznych prefiksów do dat, etykiet i nie tylko. Otwórz główną aplikację ADHdo i sprawdź podpowiedź przy polu zadania, aby dowiedzieć się więcej.",
 			"title": "Quick Add Magic",
 			"intro": "Podczas tworzenia zadania możesz użyć specjalnych słów kluczowych, aby bezpośrednio dodać atrybuty do nowo utworzonego zadania. Pozwala to na znacznie szybsze dodawanie powszechnie używanych atrybutów do zadań.",
 			"multiple": "Możesz użyć tego wielokrotnie.",
 			"label1": "Aby dodać etykietę, po prostu poprzedź nazwę etykiety przedrostkiem {prefix}.",
-			"label2": "Vikunja najpierw sprawdzi, czy etykieta już istnieje, a jeśli nie, utworzy ją.",
+			"label2": "ADHdo najpierw sprawdzi, czy etykieta już istnieje, a jeśli nie, utworzy ją.",
 			"label3": "Aby użyć spacji, po prostu dodaj \" lub ' wokół nazwy etykiety.",
 			"label4": "Na przykład: {prefix}\"Etykieta ze spacjami\".",
 			"priority1": "Aby ustawić priorytet zadania, dodaj liczbę 1-5 poprzedzoną {prefix}.",
@@ -1551,7 +1551,7 @@
 		}
 	},
 	"update": {
-		"available": "Dostępna jest nowa wersja Vikunja.",
+		"available": "Dostępna jest nowa wersja ADHdo.",
 		"do": "Odśwież"
 	},
 	"menu": {
@@ -1572,7 +1572,7 @@
 		"urlPlaceholder": "np. https://localhost:3456",
 		"change": "zmień",
 		"use": "Użyj instalacji Vikunji z {0}",
-		"error": "Nie można znaleźć ani użyć instalacji Vikunja w \"{domain}\". Sprawdź, czy adres URL ma poprawny format i możesz go uzyskać bezpośrednio i spróbować ponownie.",
+		"error": "Nie można znaleźć ani użyć instalacji ADHdo w \"{domain}\". Sprawdź, czy adres URL ma poprawny format i możesz go uzyskać bezpośrednio i spróbować ponownie.",
 		"success": "Używasz instalacji Vikunji z \"{domain}\".",
 		"urlRequired": "URL jest wymagany."
 	},
@@ -1596,7 +1596,7 @@
 	},
 	"quickActions": {
 		"title": "Wyszukiwanie i szybkie akcje",
-		"notLoggedIn": "Najpierw zaloguj się w głównym oknie Vikunja.",
+		"notLoggedIn": "Najpierw zaloguj się w głównym oknie ADHdo.",
 		"commands": "Polecenia",
 		"placeholder": "Wpisz polecenie lub wyszukiwaną frazę…",
 		"hint": "Możesz użyć {project}, aby ograniczyć wyszukiwanie do projektu. Połącz {project} lub {label} (etykiety) z frazą wyszukiwania, aby znaleźć zadanie z tymi etykietami lub w tym projekcie. Użyj {assignee}, aby wyszukiwać tylko zespoły. Wyszukanie liczby znajdzie zadanie o tym numerze — zarówno ten wyświetlany na zadaniu, jak i ten z jego adresu URL.",
@@ -1749,9 +1749,9 @@
 		"14201": "Planka odrzuciła podane dane logowania. Sprawdź adres URL i klucz API lub nazwę użytkownika i hasło.",
 		"14202": "Konto Planka wymaga dodatkowego kroku logowania (kod dwuskładnikowy lub akceptacja regulaminu). Zaloguj się raz do Planka w przeglądarce lub użyj klucza API zamiast nazwy użytkownika i hasła.",
 		"14203": "Wymagany jest adres URL Planka oraz klucz API lub nazwa użytkownika i hasło.",
-		"14204": "Nie udało się połączyć z API Planka pod podanym adresem URL. Sprawdź adres i upewnij się, że Vikunja może połączyć się z instancją.",
-		"14205": "Adres URL Planka wskazuje na prywatny lub lokalny adres sieciowy, który Vikunja domyślnie blokuje. Administrator może go zezwolić, ustawiając outgoingrequests.allownonroutableips na true.",
-		"15002": "To konto u dostawcy tożsamości jest już powiązane z innym kontem Vikunja.",
+		"14204": "Nie udało się połączyć z API Planka pod podanym adresem URL. Sprawdź adres i upewnij się, że ADHdo może połączyć się z instancją.",
+		"14205": "Adres URL Planka wskazuje na prywatny lub lokalny adres sieciowy, który ADHdo domyślnie blokuje. Administrator może go zezwolić, ustawiając outgoingrequests.allownonroutableips na true.",
+		"15002": "To konto u dostawcy tożsamości jest już powiązane z innym kontem ADHdo.",
 		"15003": "Masz już powiązane konto tego dostawcy. Najpierw je odłącz.",
 		"15004": "To powiązane konto nie istnieje.",
 		"error": "Błąd",

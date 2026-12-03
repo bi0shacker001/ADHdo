@@ -1,7 +1,7 @@
 {
   "name": "vikunja-desktop",
   "version": "v0.1.0",
-  "description": "Vikunja's frontend as a standalone desktop application.",
+  "description": "ADHdo's frontend as a standalone desktop application.",
   "main": "main.js",
   "repository": "https://code.vikunja.io/desktop",
   "license": "GPL-3.0-or-later",
@@ -23,11 +23,11 @@
       "**/*",
       "preload-quick-entry.js"
     ],
-    "productName": "Vikunja Desktop",
+    "productName": "ADHdo Desktop",
     "artifactName": "${productName}-${version}.${ext}",
     "icon": "build/icon.icns",
     "protocols": {
-      "name": "Vikunja Desktop",
+      "name": "ADHdo Desktop",
       "schemes": ["vikunja-desktop"]
     },
     "linux": {

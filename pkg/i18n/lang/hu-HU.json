@@ -3,42 +3,42 @@
 		"greeting": "Üdv, %[1]s!",
 		"email_confirm": {
 			"subject": "%[1]s, kérlek, erősítsd meg a Vikunjában megadott email címed",
-			"subject_new": "%[1]s + Vikunja = <3",
-			"welcome": "Üdvözöl a Vikunja!",
+			"subject_new": "%[1]s + ADHdo = <3",
+			"welcome": "Üdvözöl a ADHdo!",
 			"confirm": "Az email címed megerősítéséhez kattints a linkre:"
 		},
 		"email_change": {
-			"subject": "E-mail cím módosítást kértek a Vikunja fiókodhoz",
+			"subject": "E-mail cím módosítást kértek a ADHdo fiókodhoz",
 			"requested": "Valaki kérte, hogy a fiókod e-mail-címét a következőre módosítsuk: %[1]s. A jelenlegi címed addig marad aktív, amíg az újat meg nem erősítik.",
 			"warning": "Ha nem Te kezdeményezted, azonnal változtasd meg a jelszavad és vond vissza a függőben lévő módosítást a fiókbeállításokban!"
 		},
 		"identity": {
 			"linked": {
-				"subject": "%[1]s kapcsolva lett Vikunja fiókodhoz.",
-				"message": "%[1]s fiókod kapcsolva lett Vikunja fiókodhoz, %[2]s. Már azzal is bejelentkezhetsz.",
+				"subject": "%[1]s kapcsolva lett ADHdo fiókodhoz.",
+				"message": "%[1]s fiókod kapcsolva lett ADHdo fiókodhoz, %[2]s. Már azzal is bejelentkezhetsz.",
 				"warning": "Ha nem te voltál, azonnal változtass jelszót, majd kapcsold szét a fiókod beállításainál!"
 			}
 		},
 		"password": {
 			"changed": {
-				"subject": "A Vikunja-jelszavad módosult",
+				"subject": "A ADHdo-jelszavad módosult",
 				"success": "A fiókjelszavad sikeresen módosult.",
 				"warning": "Ha nem te voltál, az azt jelenti hogy valaki hozzáfért a fiókodhoz. Ebben az esetben keresd meg a rendszergazdát."
 			},
 			"reset": {
-				"subject": "Vikunja jelszavad visszaállítása",
+				"subject": "ADHdo jelszavad visszaállítása",
 				"instructions": "A jelszó átírásához kattints az alábbi linkre:",
 				"valid_duration": "A link 24 óráig lesz érvényes."
 			}
 		},
 		"totp": {
 			"invalid": {
-				"subject": "Valaki megpróbált belépni a Vikunja fiókodba, sikertelenül",
-				"message": "Valaki megpróbált belépni a Vikunja fiókodba helyes felhasználónévvel és jelszóval, de érvénytelen 2FA kóddal.",
+				"subject": "Valaki megpróbált belépni a ADHdo fiókodba, sikertelenül",
+				"message": "Valaki megpróbált belépni a ADHdo fiókodba helyes felhasználónévvel és jelszóval, de érvénytelen 2FA kóddal.",
 				"warning": "**Ha nem te voltál, valaki tudja a jelszavad! Azonnal változtasd meg! **"
 			},
 			"account_locked": {
-				"subject": "Letiltottuk Vikunja fiókodat",
+				"subject": "Letiltottuk ADHdo fiókodat",
 				"message": "Valaki megpróbált bejelentkezni a Te hitelesítő adataiddal, de nem adott meg érvényes 2FA kódot.",
 				"disabled": "10 sikertelen próbálkozás után letiltottuk a fiókodat és alaphelyzetbe állítottuk a jelszavadat. Új jelszó beállításához kövesd az imént elküldött jelszó-visszaállító e-mailben található utasításokat!",
 				"reset_instructions": "Ha nem kaptál e-mailt a visszaállítási utasításokkal, bármikor kérhetsz újat itt: [%[1]s](%[2]s)."
@@ -46,7 +46,7 @@
 		},
 		"login": {
 			"failed": {
-				"subject": "Valaki megpróbált bejelentkezni a Vikunja-fiókodba, de nem adott meg helyes jelszót",
+				"subject": "Valaki megpróbált bejelentkezni a ADHdo-fiókodba, de nem adott meg helyes jelszót",
 				"message": "Valaki most megpróbált bejelentkezni a fiókodba és három egymást követő alkalommal hibás jelszót adott meg.",
 				"warning": "Ha nem Te voltál az, akkor lehet, hogy valaki más próbált betörni a fiókodba.",
 				"enhance_security": "A fiókod biztonságának növelése érdekében érdemes erősebb jelszót beállítanod, vagy a beállításokban engedélyezned a 2FA hitelesítést:"
@@ -58,7 +58,7 @@
 		"account": {
 			"deletion": {
 				"confirm": {
-					"subject": "Kérlek, erősítsd meg Vikunja-fiókod törlését!",
+					"subject": "Kérlek, erősítsd meg ADHdo-fiókod törlését!",
 					"request": "Fiókod törlését kérted. Ennek megerősítéséhez kattints az alábbi linkre:",
 					"valid_duration": "A link 24 óráig lesz érvényes.",
 					"schedule_info": "Miután megerősíted a törlést, három napon belül ütemezzük a fiókod törlését és addig egy újabb e-mailt küldünk neked.",
@@ -66,16 +66,16 @@
 					"changed_mind": "Ha nem te kérted a törlést, vagy azóta meggondoltad magad, tekintsd ezt tárgytalannak!"
 				},
 				"scheduled": {
-					"subject_days": "A Vikunja fiókod %[1]s nap múlva törlődik",
-					"subject_tomorrow": "A Vikunja fiókod holnap törlődik",
-					"request_reminder": "Nemrég kérted Vikunja fiókod törlését.",
+					"subject_days": "A ADHdo fiókod %[1]s nap múlva törlődik",
+					"subject_tomorrow": "A ADHdo fiókod holnap törlődik",
+					"request_reminder": "Nemrég kérted ADHdo fiókod törlését.",
 					"deletion_time_days": "%[1]s nap múlva töröljük a fiókodat.",
 					"deletion_time_tomorrow": "Holnap töröljük a fiókodat.",
 					"changed_mind": "Ha meggondoltad magad, csak kattints az alábbi linkre a törlés lemondásához és kövesd az ott található utasításokat:"
 				},
 				"completed": {
-					"subject": "A Vikunja-fiókod töröltük",
-					"confirmation": "Kérésednek megfelelően töröltük a Vikunja-fiókod.",
+					"subject": "A ADHdo-fiókod töröltük",
+					"confirmation": "Kérésednek megfelelően töröltük a ADHdo-fiókod.",
 					"permanent": "Ez a törlés végleges. Ha nem készítettél biztonsági másolatot és szükséged van az adataidra, fordulj a rendszergazdához."
 				}
 			}
@@ -126,7 +126,7 @@
 		},
 		"team": {
 			"member_added": {
-				"subject": "%[1]s hozzáadott \"%[2]s\" Vikunja csoporthoz",
+				"subject": "%[1]s hozzáadott \"%[2]s\" ADHdo csoporthoz",
 				"message": "%[1]s hozzáadott téged %[2]s csoporthoz a Vikunján."
 			}
 		},
@@ -140,7 +140,7 @@
 		"migration": {
 			"done": {
 				"subject": "%[1]s migrációd Vikunjára elkészült",
-				"imported": "A Vikunja importált minden listát/projektet, feladatot, jegyzetet, emlékeztetőt és fájlt, amihez hozzáférésed volt, %[1]s forrásból.",
+				"imported": "A ADHdo importált minden listát/projektet, feladatot, jegyzetet, emlékeztetőt és fájlt, amihez hozzáférésed volt, %[1]s forrásból.",
 				"have_fun": "Élvezd az új (régi) projektjeidet!"
 			},
 			"failed": {
@@ -170,7 +170,7 @@
 			"copy_url": "Ha a gomb nem működne, a lenti URL-t és másold be a böngésződ címsorába:",
 			"actions": {
 				"open_task": "Feladat megnyitása Vikunjában",
-				"open_vikunja": "Vikunja megnyitása",
+				"open_vikunja": "ADHdo megnyitása",
 				"open_project": "Projekt megnyitása",
 				"open_team": "Csapat megnyitása",
 				"download": "Letöltés",
@@ -197,7 +197,7 @@
 	},
 	"feeds": {
 		"notifications": {
-			"title": "Vikunja értesítések: %[1]s"
+			"title": "ADHdo értesítések: %[1]s"
 		}
 	}
 }
