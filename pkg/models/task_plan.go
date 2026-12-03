@@ -1,0 +1,216 @@
+// Vikunja is a to-do list application to facilitate your life.
+// Copyright 2018-present Vikunja and contributors. All rights reserved.
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+package models
+
+import (
+	"cmp"
+	"slices"
+	"time"
+
+	"code.vikunja.io/api/pkg/web"
+	"xorm.io/builder"
+	"xorm.io/xorm"
+)
+
+// TaskPlanItem is a single recommendation for the current task, including for recurring tasks.
+type TaskPlanItem struct {
+	ID            int64      `json:"id"`
+	ProjectID     int64      `json:"project_id"`
+	Title         string     `json:"title"`
+	Effort        int        `json:"effort"`
+	Deadline      *time.Time `json:"deadline,omitempty"`
+	RecommendedAt time.Time  `json:"recommended_at"`
+	SkipUntil     time.Time  `json:"skip_until" doc:"Send this value as the task's recommend_after to skip its current recommendation."`
+}
+
+type TaskPlan struct {
+	Selected  []TaskPlanItem `json:"selected"`
+	Conflicts []TaskPlanItem `json:"conflicts" doc:"Tasks whose deadline conflicts with their recommendation date or today's available effort."`
+	Unfit     []TaskPlanItem `json:"unfit" doc:"Ready tasks that exceed the remaining effort budget and have no deadline conflict."`
+	Used      int64          `json:"used"`
+}
+
+func ReadTaskPlan(s *xorm.Session, a web.Auth, now time.Time, budget int64) (TaskPlan, error) {
+	accessible, err := accessibleProjectIDsCond(s, a, "tasks.project_id")
+	if err != nil {
+		return TaskPlan{}, err
+	}
+	var tasks []*Task
+	err = s.Table("tasks").Select("tasks.*").
+		Join("INNER", "projects", "projects.id = tasks.project_id").
+		Where(accessible).
+		And(taskNotDeletedCond("tasks")).
+		And(builder.IsNull{"projects.deleted_at"}).
+		And(builder.Eq{"tasks.done": false, "projects.is_archived": false}).
+		And(builder.Gt{"tasks.effort": 0}).
+		Find(&tasks)
+	if err != nil {
+		return TaskPlan{}, err
+	}
+
+	// Use the same permission-filtered relations as the task API. Trash does not
+	// make a task a decomposed parent, and hidden cross-project children stay hidden.
+	if len(tasks) > 0 {
+		ids := make([]int64, 0, len(tasks))
+		byID := make(map[int64]*Task, len(tasks))
+		for _, task := range tasks {
+			task.RelatedTasks = make(RelatedTaskMap)
+			ids = append(ids, task.ID)
+			byID[task.ID] = task
+		}
+		if err := addRelatedTasksToTasks(s, ids, byID, a); err != nil {
+			return TaskPlan{}, err
+		}
+	}
+	return buildTaskPlan(tasks, now, budget), nil
+}
+
+func buildTaskPlan(tasks []*Task, now time.Time, budget int64) TaskPlan {
+	tomorrow := time.Date(now.Year(), now.Month(), now.Day()+1, 0, 0, 0, 0, now.Location())
+	plan := TaskPlan{
+		Selected:  []TaskPlanItem{},
+		Conflicts: []TaskPlanItem{},
+		Unfit:     []TaskPlanItem{},
+	}
+	candidates := make([]*Task, 0, len(tasks))
+	for _, task := range tasks {
+		hasSteps := slices.ContainsFunc(task.RelatedTasks[RelationKindSubtask], func(step *Task) bool {
+			return step.DeletedAt.IsZero()
+		})
+		if !task.Done && task.Effort != nil && *task.Effort > 0 && !hasSteps {
+			candidates = append(candidates, task)
+		}
+	}
+	slices.SortFunc(candidates, func(a, b *Task) int {
+		aDueToday, bDueToday := deadlineBefore(a, tomorrow), deadlineBefore(b, tomorrow)
+		if aDueToday != bDueToday {
+			if aDueToday {
+				return -1
+			}
+			return 1
+		}
+		if aDueToday {
+			if order := a.DueDate.Compare(b.DueDate); order != 0 {
+				return order
+			}
+		}
+		if order := cmp.Compare(b.Priority, a.Priority); order != 0 {
+			return order
+		}
+		if order := a.DoneAt.Compare(b.DoneAt); order != 0 {
+			return order
+		}
+		if order := cmp.Compare(*a.Effort, *b.Effort); order != 0 {
+			return order
+		}
+		return cmp.Compare(a.ID, b.ID)
+	})
+
+	for _, task := range candidates {
+		ready := taskRecommendation(task)
+		item := TaskPlanItem{
+			ID: task.ID, ProjectID: task.ProjectID, Title: task.Title, Effort: *task.Effort,
+			RecommendedAt: ready, SkipUntil: nextRecommendation(task, now, tomorrow),
+		}
+		dueToday := deadlineBefore(task, tomorrow)
+		if !task.DueDate.IsZero() {
+			item.Deadline = &task.DueDate
+		}
+		switch {
+		case item.Deadline != nil && ready.After(*item.Deadline):
+			plan.Conflicts = append(plan.Conflicts, item)
+		case ready.After(now):
+			continue
+		case int64(item.Effort) <= budget-plan.Used:
+			plan.Used += int64(item.Effort)
+			plan.Selected = append(plan.Selected, item)
+		case dueToday:
+			plan.Conflicts = append(plan.Conflicts, item)
+		default:
+			plan.Unfit = append(plan.Unfit, item)
+		}
+	}
+	return plan
+}
+
+func deadlineBefore(task *Task, limit time.Time) bool {
+	return !task.DueDate.IsZero() && task.DueDate.Before(limit)
+}
+
+func taskRecommendation(task *Task) time.Time {
+	ready := task.Created
+	switch {
+	case !task.StartDate.IsZero():
+		ready = task.StartDate
+	case task.isRepeating() && task.RepeatMode != TaskRepeatModeFromCurrentDate && !task.DueDate.IsZero():
+		ready = task.DueDate
+	}
+	if task.isRepeating() && !task.DoneAt.IsZero() {
+		ready = laterDate(ready, nextRecommendation(task, task.DoneAt, ready))
+	}
+	if task.RecommendAfter != nil {
+		ready = laterDate(ready, *task.RecommendAfter)
+	}
+	return ready
+}
+
+func nextRecommendation(task *Task, after, fallback time.Time) time.Time {
+	if !task.isRepeating() {
+		return fallback
+	}
+	interval := time.Duration(task.RepeatAfter) * time.Second
+	if task.RepeatMode == TaskRepeatModeFromCurrentDate {
+		return after.Add(interval)
+	}
+	anchor := task.StartDate
+	if anchor.IsZero() {
+		anchor = task.DueDate
+	}
+	if anchor.IsZero() {
+		anchor = task.Created
+	}
+	if anchor.After(after) {
+		return anchor
+	}
+	if task.RepeatMode == TaskRepeatModeMonth {
+		return nextPlanMonth(anchor, after)
+	}
+	return addRepeatIntervalToTime(after, anchor, interval)
+}
+
+func laterDate(a, b time.Time) time.Time {
+	if a.After(b) {
+		return a
+	}
+	return b
+}
+
+// nextPlanMonth preserves the anchor's day whenever possible and skips missed months in constant time.
+func nextPlanMonth(anchor, after time.Time) time.Time {
+	after = after.In(anchor.Location())
+	month := after.Month()
+	next := planDateInMonth(anchor, after.Year(), month)
+	if !next.After(after) {
+		next = planDateInMonth(anchor, after.Year(), month+1)
+	}
+	return next
+}
+
+func planDateInMonth(anchor time.Time, year int, month time.Month) time.Time {
+	lastDay := time.Date(year, month+1, 0, 0, 0, 0, 0, anchor.Location()).Day()
+	return time.Date(year, month, min(anchor.Day(), lastDay), anchor.Hour(), anchor.Minute(), anchor.Second(), anchor.Nanosecond(), anchor.Location())
+}

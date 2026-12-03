@@ -72,6 +72,9 @@ func validateTaskForCreation(t *Task) error {
 		return ErrTaskCannotBeEmpty{}
 	}
 
+	if err := t.validateEffort(); err != nil {
+		return err
+	}
 	return validateRepeatAfter(t.RepeatAfter)
 }
 
@@ -128,6 +131,11 @@ type Task struct {
 	HexColor string `xorm:"varchar(6) null" json:"hex_color" valid:"hexcolor" maxLength:"7" doc:"The task color as a hex string without the leading '#'."`
 	// Determines how far a task is left from being done
 	PercentDone float64 `xorm:"DOUBLE null" json:"percent_done" doc:"How far the task is from done, between 0 and 1."`
+
+	// Effort is the optional estimate in points. Zero explicitly clears the estimate on write.
+	Effort *int `xorm:"INT null" json:"effort" required:"false" nullable:"true" minimum:"0" maximum:"20" doc:"Estimated effort in whole points (1–20). Null means unset. Send 0 to clear; omission preserves the estimate on update."`
+	// RecommendAfter defers recommendations without changing task dates or completion history.
+	RecommendAfter *time.Time `xorm:"DATETIME null" json:"recommend_after" required:"false" nullable:"true" doc:"Earliest time to recommend the task. Send the zero timestamp to clear; omission preserves the date on update."`
 
 	// The task identifier, based on the project identifier and the task's index
 	Identifier string `xorm:"-" json:"identifier" readOnly:"true" doc:"The textual task identifier, derived from the project identifier and the task index (e.g. \"PROJ-12\")."`
@@ -1180,6 +1188,7 @@ func createTasksInViews(s *xorm.Session, projectID int64, tasks []*Task, a web.A
 			return ErrInvalidTaskInBulkCreation{Index: i, Err: err}
 		}
 
+		t.normalizePlanningFields()
 		t.ProjectID = projectID
 		t.ID = 0
 		if !preserveIndexes {
@@ -1478,6 +1487,7 @@ func (t *Task) updateSingleTaskInViews(s *xorm.Session, a web.Auth, fields []str
 		for _, c := range colsToUpdate {
 			allowed[c] = true
 		}
+		allowed["effort"], allowed["recommend_after"] = true, true
 		// Not task columns; written separately below.
 		relationFields := map[string]bool{
 			"assignees":   true,
@@ -1549,6 +1559,27 @@ func (t *Task) updateSingleTaskInViews(s *xorm.Session, a web.Auth, fields []str
 	}
 	if err := t.validateAreaUpdate(s, &ot); err != nil {
 		return err
+	}
+
+	writeEffort := (len(fields) == 0 && t.Effort != nil) || fieldSet["effort"]
+	writeRecommendation := (len(fields) == 0 && t.RecommendAfter != nil) || fieldSet["recommend_after"]
+	if !writeEffort {
+		t.Effort = ot.Effort
+	}
+	if !writeRecommendation {
+		t.RecommendAfter = ot.RecommendAfter
+	}
+	if err := t.validateEffort(); err != nil {
+		return err
+	}
+	t.normalizePlanningFields()
+	if len(fields) == 0 {
+		if writeEffort {
+			colsToUpdate = append(colsToUpdate, "effort")
+		}
+		if writeRecommendation {
+			colsToUpdate = append(colsToUpdate, "recommend_after")
+		}
 	}
 
 	if err := validateTaskLimits(t, &ot); err != nil {
@@ -1811,8 +1842,11 @@ func (t *Task) updateSingleTaskInViews(s *xorm.Session, a web.Auth, fields []str
 		ot.CoverImageAttachmentID = 0
 	}
 
+	ot.Effort = t.Effort
+	ot.RecommendAfter = t.RecommendAfter
 	_, err = s.ID(t.ID).
 		Cols(colsToUpdate...).
+		Nullable("effort", "recommend_after").
 		Update(&ot)
 	*t = ot
 	if err != nil {
@@ -2034,42 +2068,54 @@ func setTaskDatesDefault(oldTask, newTask *Task) {
 	newTask.Done = false
 }
 
-func setTaskDatesMonthRepeat(oldTask, newTask *Task) {
+func setTaskDatesMonthRepeat(oldTask, newTask *Task, now time.Time) {
+	advance := addOneMonthToDate
+	if oldTask.Effort != nil {
+		anchor := oldTask.StartDate
+		if anchor.IsZero() {
+			anchor = oldTask.DueDate
+		}
+		months := 1
+		if !anchor.IsZero() && !anchor.After(now) {
+			next := nextPlanMonth(anchor, now)
+			months = (next.Year()-anchor.Year())*12 + int(next.Month()-anchor.Month())
+		}
+		advance = func(date time.Time) time.Time {
+			return planDateInMonth(date, date.Year(), date.Month()+time.Month(max(1, months)))
+		}
+	}
 	if !oldTask.DueDate.IsZero() {
-		newTask.DueDate = addOneMonthToDate(oldTask.DueDate)
+		newTask.DueDate = advance(oldTask.DueDate)
 	}
 
 	newTask.Reminders = oldTask.Reminders
 	if len(oldTask.Reminders) > 0 {
 		for in, r := range oldTask.Reminders {
-			newTask.Reminders[in].Reminder = addOneMonthToDate(r.Reminder)
+			newTask.Reminders[in].Reminder = advance(r.Reminder)
 		}
 	}
 
 	if !oldTask.StartDate.IsZero() && !oldTask.EndDate.IsZero() {
 		diff := oldTask.EndDate.Sub(oldTask.StartDate)
-		newTask.StartDate = addOneMonthToDate(oldTask.StartDate)
+		newTask.StartDate = advance(oldTask.StartDate)
 		newTask.EndDate = newTask.StartDate.Add(diff)
 	} else {
 		if !oldTask.StartDate.IsZero() {
-			newTask.StartDate = addOneMonthToDate(oldTask.StartDate)
+			newTask.StartDate = advance(oldTask.StartDate)
 		}
 
 		if !oldTask.EndDate.IsZero() {
-			newTask.EndDate = addOneMonthToDate(oldTask.EndDate)
+			newTask.EndDate = advance(oldTask.EndDate)
 		}
 	}
 
 	newTask.Done = false
 }
 
-func setTaskDatesFromCurrentDateRepeat(oldTask, newTask *Task) {
+func setTaskDatesFromCurrentDateRepeat(oldTask, newTask *Task, now time.Time) {
 	if oldTask.RepeatAfter == 0 {
 		return
 	}
-
-	// Current time in an extra variable to base all calculations on the same time
-	now := time.Now()
 
 	repeatDuration := time.Duration(oldTask.RepeatAfter) * time.Second
 
@@ -2166,11 +2212,12 @@ func updateDone(oldTask *Task, newTask *Task) (updateDoneAt bool) {
 	doneStatusChanged := oldTask.Done != newTask.Done
 
 	if !oldTask.Done && newTask.Done {
+		now := time.Now()
 		switch oldTask.RepeatMode {
 		case TaskRepeatModeMonth:
-			setTaskDatesMonthRepeat(oldTask, newTask)
+			setTaskDatesMonthRepeat(oldTask, newTask, now)
 		case TaskRepeatModeFromCurrentDate:
-			setTaskDatesFromCurrentDateRepeat(oldTask, newTask)
+			setTaskDatesFromCurrentDateRepeat(oldTask, newTask, now)
 		case TaskRepeatModeDefault:
 			setTaskDatesDefault(oldTask, newTask)
 		}
@@ -2180,7 +2227,7 @@ func updateDone(oldTask *Task, newTask *Task) (updateDoneAt bool) {
 			newTask.Description = resetDescriptionChecklist(newTask.Description)
 		}
 
-		newTask.DoneAt = time.Now()
+		newTask.DoneAt = now
 	}
 
 	// When unmarking a task as done, reset the timestamp

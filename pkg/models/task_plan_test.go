@@ -1,0 +1,91 @@
+// Vikunja is a to-do list application to facilitate your life.
+// Copyright 2018-present Vikunja and contributors. All rights reserved.
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+package models
+
+import (
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/require"
+)
+
+func TestBuildTaskPlan(t *testing.T) {
+	now := time.Date(2026, time.December, 3, 12, 0, 0, 0, time.UTC)
+	older := now.AddDate(0, 0, -3)
+	dueToday := now.Add(3 * time.Hour)
+	tomorrow := now.AddDate(0, 0, 1)
+	tasks := []*Task{
+		{ID: 10, Effort: Ptr(20), DueDate: dueToday},
+		{ID: 30, Effort: Ptr(15), DoneAt: older},
+		{ID: 31, Effort: Ptr(15), DoneAt: older},
+		{ID: 11, Effort: Ptr(20), DueDate: dueToday, RecommendAfter: &tomorrow},
+		{ID: 42, Effort: Ptr(1)},
+		{ID: 41, Effort: Ptr(1)},
+		{ID: 43, Effort: Ptr(1), Done: true},
+		{ID: 44},
+		{ID: 45, Effort: Ptr(1), RecommendAfter: &tomorrow},
+		{ID: 46, Effort: Ptr(20), RelatedTasks: RelatedTaskMap{
+			RelationKindSubtask: []*Task{{ID: 41}},
+		}},
+	}
+	plan := buildTaskPlan(tasks, now, 23)
+	require.Equal(t, int64(22), plan.Used)
+	require.Len(t, plan.Selected, 3)
+	require.Equal(t, int64(10), plan.Selected[0].ID)
+	require.Equal(t, int64(41), plan.Selected[1].ID)
+	require.Equal(t, int64(42), plan.Selected[2].ID)
+	require.Len(t, plan.Conflicts, 1)
+	require.Equal(t, int64(11), plan.Conflicts[0].ID)
+	require.Equal(t, tomorrow, plan.Conflicts[0].RecommendedAt)
+	require.Equal(t, &dueToday, plan.Conflicts[0].Deadline)
+	require.Len(t, plan.Unfit, 2)
+	require.Equal(t, int64(30), plan.Unfit[0].ID)
+
+	plan = buildTaskPlan(tasks, now, 0)
+	require.Empty(t, plan.Selected)
+	require.Len(t, plan.Conflicts, 2)
+}
+
+func TestTaskPlanRecurrence(t *testing.T) {
+	now := time.Date(2026, time.December, 3, 12, 0, 0, 0, time.UTC)
+	created := now.Add(-74 * time.Hour)
+	lastDone := now.Add(-3 * time.Hour)
+	base := Task{ID: 1, Effort: Ptr(2), Created: created, DoneAt: lastDone, RepeatAfter: 24 * 3600}
+	chore := base
+	chore.RepeatMode = TaskRepeatModeFromCurrentDate
+	require.Equal(t, now.Add(21*time.Hour), taskRecommendation(&chore))
+	require.Empty(t, buildTaskPlan([]*Task{&chore}, now, 10).Selected)
+	require.Equal(t, now.Add(24*time.Hour), nextRecommendation(&chore, now, now))
+
+	fixed := base
+	require.Equal(t, now.Add(-2*time.Hour), taskRecommendation(&fixed))
+	plan := buildTaskPlan([]*Task{&fixed}, now, 10)
+	require.Len(t, plan.Selected, 1)
+	require.Equal(t, now.Add(22*time.Hour), plan.Selected[0].SkipUntil)
+	fixed.RecommendAfter = &plan.Selected[0].SkipUntil
+	require.Empty(t, buildTaskPlan([]*Task{&fixed}, now, 10).Selected)
+	require.Equal(t, lastDone, fixed.DoneAt)
+
+	monthly := Task{
+		Effort: Ptr(1), RepeatMode: TaskRepeatModeMonth,
+		DueDate: time.Date(2026, time.January, 31, 12, 0, 0, 0, time.UTC),
+	}
+	next := &Task{Done: true}
+	setTaskDatesMonthRepeat(&monthly, next, now)
+	require.False(t, next.Done)
+	require.Equal(t, time.Date(2026, time.December, 31, 12, 0, 0, 0, time.UTC), next.DueDate)
+}

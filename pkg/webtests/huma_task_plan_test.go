@@ -1,0 +1,90 @@
+// Vikunja is a to-do list application to facilitate your life.
+// Copyright 2018-present Vikunja and contributors. All rights reserved.
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+package webtests
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"testing"
+
+	"code.vikunja.io/api/pkg/models"
+
+	"github.com/stretchr/testify/require"
+)
+
+func TestTaskPlanV2(t *testing.T) {
+	e, err := setupTestEnv()
+	require.NoError(t, err)
+	token := humaTokenFor(t, &testuser1)
+	projectPath := "/api/v2/projects/1/tasks"
+	const planPath = "/api/v2/task-plan?budget=25&timezone=UTC"
+
+	for _, invalid := range []string{"21", "-1", "1.5"} {
+		rec := humaRequest(t, e, http.MethodPost, projectPath, fmt.Sprintf(`{"title":"invalid","effort":%s}`, invalid), token, "")
+		require.Equal(t, http.StatusUnprocessableEntity, rec.Code, "%s", rec.Body.String())
+	}
+
+	rec := humaRequest(t, e, http.MethodPost, projectPath, `{"title":"Effort test","effort":1}`, token, "")
+	require.Equal(t, http.StatusCreated, rec.Code, "%s", rec.Body.String())
+	var task models.Task
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &task))
+	require.NotNil(t, task.Effort)
+	require.Equal(t, 1, *task.Effort)
+	taskPath := fmt.Sprintf("/api/v2/tasks/%d", task.ID)
+
+	rec = humaRequest(t, e, http.MethodPatch, taskPath, `[{"op":"add","path":"/effort","value":20}]`, token, "application/json-patch+json")
+	require.Equal(t, http.StatusOK, rec.Code, "%s", rec.Body.String())
+	rec = humaRequest(t, e, http.MethodGet, taskPath, "", token, "")
+	require.Equal(t, http.StatusOK, rec.Code, "%s", rec.Body.String())
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &task))
+	require.NotNil(t, task.Effort)
+	require.Equal(t, 20, *task.Effort)
+
+	rec = humaRequest(t, e, http.MethodPut, taskPath, `{"title":"Effort test renamed"}`, token, "")
+	require.Equal(t, http.StatusOK, rec.Code, "%s", rec.Body.String())
+
+	readPlan := func(authToken string) models.TaskPlan {
+		t.Helper()
+		rec := humaRequest(t, e, http.MethodGet, planPath, "", authToken, "")
+		require.Equal(t, http.StatusOK, rec.Code, "%s", rec.Body.String())
+		var plan models.TaskPlan
+		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &plan))
+		return plan
+	}
+	plan := readPlan(token)
+	require.Len(t, plan.Selected, 1)
+	require.Equal(t, task.ID, plan.Selected[0].ID)
+	require.Equal(t, int64(20), plan.Used)
+	require.Empty(t, readPlan(humaTokenFor(t, &testuser15)).Selected)
+
+	skip := fmt.Sprintf(`[{"op":"add","path":"/recommend_after","value":%q}]`, plan.Selected[0].SkipUntil.Format("2006-01-02T15:04:05Z07:00"))
+	rec = humaRequest(t, e, http.MethodPatch, taskPath, skip, token, "application/json-patch+json")
+	require.Equal(t, http.StatusOK, rec.Code, "%s", rec.Body.String())
+	require.Empty(t, readPlan(token).Selected)
+
+	rec = humaRequest(t, e, http.MethodPatch, taskPath, `[{"op":"add","path":"/effort","value":0}]`, token, "application/json-patch+json")
+	require.Equal(t, http.StatusOK, rec.Code, "%s", rec.Body.String())
+	rec = humaRequest(t, e, http.MethodGet, taskPath, "", token, "")
+	require.Equal(t, http.StatusOK, rec.Code, "%s", rec.Body.String())
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &task))
+	require.Nil(t, task.Effort)
+	require.NotNil(t, task.RecommendAfter)
+	require.False(t, task.Done)
+	require.True(t, task.DoneAt.IsZero())
+	require.True(t, task.DueDate.IsZero())
+}

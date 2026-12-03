@@ -1185,6 +1185,26 @@
     }
   },
   "task": {
+    "plan": {
+      "title": "Plan today",
+      "availableFrom": "Recommended from {date}",
+      "effort": "Effort points",
+      "unset": "No estimate",
+      "budget": "Available effort points",
+      "submit": "Suggest tasks",
+      "loadError": "Couldn't load the plan. Try again.",
+      "used": "{used} of {budget} available points",
+      "empty": "No tasks fit the current plan.",
+      "points": "1 point | {count} points",
+      "deadline": "Due {date}",
+      "complete": "Complete",
+      "skip": "Skip",
+      "more": "More suggestions ({count})",
+      "conflicts": "Deadline conflicts ({count})",
+      "unfit": "Over the remaining budget ({count})",
+      "recommendAfter": "Recommend from",
+      "clearRecommendation": "Clear recommendation date"
+    },
     "new": "Create a task",
     "createSuccess": "The task was successfully created.",
     "bulkCreateUnexpectedResponse": "The server returned an unexpected number of created tasks.",

@@ -25,6 +25,7 @@ import {
 	type Bucket,
 } from '@/client/generated'
 import {assertClientRequestContext, captureClientRequestContext} from '@/client/requestContext'
+import type {PlanningTask} from './taskPlan'
 import {contextMutationOptions} from './contextMutation'
 import {normalizeTask, taskKeys, type PaginatedTaskResponse, type TaskResponse} from './tasks'
 import {bucketKeys, kanbanKeys, normalizeBucket, type BoardData} from './kanban'
@@ -65,8 +66,8 @@ const writableFields = [
 
 export type TaskType = 'ordinary' | 'household_chore' | 'self_care'
 
-export type TypedTask = Task & {task_type?: TaskType}
-type TypedTaskWritable = TaskWritable & Pick<TypedTask, 'task_type'>
+export type TypedTask = PlanningTask & {task_type?: TaskType}
+type TypedTaskWritable = TaskWritable & Pick<TypedTask, 'task_type' | 'effort' | 'recommend_after'>
 
 export function taskWriteBody(task: TypedTask): TypedTaskWritable {
 	const body: TypedTaskWritable = Object.fromEntries(
@@ -74,6 +75,8 @@ export function taskWriteBody(task: TypedTask): TypedTaskWritable {
 			.filter(field => task[field] !== undefined)
 			.map(field => [field, task[field]]),
 	)
+	if (task.effort != null) body.effort = task.effort
+	if (task.recommend_after != null) body.recommend_after = task.recommend_after
 	if (body.title !== undefined) body.title = body.title.trim()
 	if (body.hex_color !== undefined) body.hex_color = colorFromHex(body.hex_color)
 	for (const field of ['due_date', 'start_date', 'end_date'] as const) {

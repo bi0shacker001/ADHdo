@@ -35,6 +35,7 @@
 				:show-even-number-of-projects="true"
 			/>
 		</div>
+		<TaskPlan v-if="projectList.hasProjects" />
 		<ShowTasks
 			v-if="projectList.hasProjects"
 			:key="showTasksKey"
@@ -54,6 +55,7 @@ import Message from '@/components/misc/Message.vue'
 import ShowTasks from '@/views/tasks/ShowTasks.vue'
 import ProjectCardGrid from '@/components/project/partials/ProjectCardGrid.vue'
 import AddTask from '@/components/tasks/AddTask.vue'
+import TaskPlan from '@/components/home/TaskPlan.vue'
 import ImportHint from '@/components/home/ImportHint.vue'
 
 import {getHistory} from '@/modules/projectHistory'

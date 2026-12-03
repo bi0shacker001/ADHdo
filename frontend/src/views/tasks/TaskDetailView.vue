@@ -369,6 +369,40 @@
 						</TaskPropertyRow>
 
 						<TaskPropertyRow
+							name="effort"
+							icon="bolt"
+							:label="$t('task.plan.effort')"
+							:is-set="task.effort != null"
+							:can-write="canWrite"
+						>
+							<TaskEffortInput
+								:model-value="task.effort"
+								:disabled="!canWrite || taskMutating"
+								@update:modelValue="setEffort"
+							/>
+						</TaskPropertyRow>
+
+						<TaskPropertyRow
+							v-if="task.effort != null || task.recommend_after"
+							name="recommend-after"
+							icon="calendar"
+							:label="$t('task.plan.recommendAfter')"
+							:is-set="!!task.recommend_after"
+							:can-write="canWrite"
+							:remove-label="$t('task.plan.clearRecommendation')"
+							@remove="setRecommendationDate(null)"
+						>
+							<Datepicker
+								:model-value="parseDateOrNull(task.recommend_after)"
+								aria-labelledby="task-property-recommend-after-label"
+								:empty-label="$t('misc.notSet')"
+								:choose-date-label="$t('task.plan.recommendAfter')"
+								:disabled="!canWrite || taskMutating"
+								@update:modelValue="setRecommendationDate"
+							/>
+						</TaskPropertyRow>
+
+						<TaskPropertyRow
 							name="percent-done"
 							icon="percent"
 							:label="$t('task.attributes.percentDone')"
@@ -540,6 +574,7 @@
 </template>
 
 <script lang="ts" setup>
+import TaskEffortInput from '@/components/tasks/partials/TaskEffortInput.vue'
 import {parseDateOrNull} from '@/helpers/parseDateOrNull'
 import {ref, reactive, computed, watch, nextTick, onBeforeUnmount, onMounted, useTemplateRef, type ComponentPublicInstance} from 'vue'
 import {useRouter, useRoute, type RouteLocation, onBeforeRouteLeave} from 'vue-router'
@@ -1117,7 +1152,9 @@ async function saveTask(
 		currentTask.end_date = currentTask.due_date
 	}
 
-	seedTask(mergeTask(task.value, await updateTask.mutateAsync({...currentTask, id: currentTask.id!})))
+	// Planner settings are saved independently so ordinary edits do not replay an old estimate.
+	const {effort: _effort, recommend_after: _recommendAfter, ...changes} = currentTask
+	seedTask(mergeTask(task.value, await updateTask.mutateAsync({...changes, id: currentTask.id!})))
 	revealSectionsWithData()
 
 	let actions: MessageAction[] = []
@@ -1236,6 +1273,15 @@ async function duplicateCurrentTask() {
 			params: {id: duplicatedTask.id},
 		})
 	}
+}
+
+function setEffort(effort: number | null) {
+	updateTask.mutate({id: task.value.id, effort: effort ?? 0})
+}
+
+function setRecommendationDate(value: Date | string | null) {
+	const recommendAfter = parseDateOrNull(value)?.toISOString() ?? '0001-01-01T00:00:00Z'
+	updateTask.mutate({id: task.value.id, recommend_after: recommendAfter})
 }
 
 async function setPriority(priority: number) {
