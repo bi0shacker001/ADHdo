@@ -49,6 +49,8 @@ type Project struct {
 	// The hex color of this project
 	HexColor string `xorm:"varchar(6) null" json:"hex_color" valid:"hexcolor" maxLength:"7" doc:"The hex color of this project, without the leading #."`
 
+	AreaVisibility string `xorm:"varchar(16) not null default ''" json:"area_visibility,omitempty" enum:"project,private" doc:"Marks a top-level project as a functional area. Set on creation: project uses native sharing; private prohibits sharing. Omit for an ordinary project."`
+
 	OwnerID         int64    `xorm:"bigint INDEX not null" json:"-"`
 	ParentProjectID *int64   `xorm:"bigint INDEX null" json:"parent_project_id" doc:"The id of the parent project, or 0 for a top-level project. Always present in responses. Omit it on a write to leave the parent unchanged; sending an explicit 0 detaches the project to the top level and requires admin permission."`
 	ParentProject   *Project `xorm:"-" json:"-"`
@@ -1084,6 +1086,19 @@ func CreateProject(s *xorm.Session, project *Project, auth web.Auth, createBackl
 		return err
 	}
 
+	if err := project.validateAreaCreation(doer.IsBot()); err != nil {
+		return err
+	}
+	if parentID := project.parentID(); parentID > 0 {
+		parent, err := GetProjectSimpleByID(s, parentID)
+		if err != nil {
+			return err
+		}
+		if parent.isPrivateArea() {
+			return InvalidFieldErrorWithMessage([]string{"parent_project_id"}, "Private areas cannot contain subprojects")
+		}
+	}
+
 	project.ID = 0
 	project.BackgroundFileID = 0
 	project.BackgroundBlurHash = ""
@@ -1261,6 +1276,9 @@ func checkProjectParentBeforeUpdate(s *xorm.Session, project, storedProject *Pro
 		// Attaching under a new parent additionally requires Admin on
 		// that parent; detaching to the top level (0) has no new parent.
 		if parent != nil {
+			if parent.isPrivateArea() {
+				return InvalidFieldErrorWithMessage([]string{"parent_project_id"}, "Private areas cannot contain subprojects")
+			}
 			canAdminNewParent, err := parent.IsAdmin(s, auth)
 			if err != nil {
 				return err
@@ -1291,6 +1309,14 @@ func UpdateProject(s *xorm.Session, project *Project, auth web.Auth, updateProje
 	storedProject, err := GetProjectSimpleByID(s, project.ID)
 	if err != nil {
 		return err
+	}
+
+	if project.AreaVisibility != "" && project.AreaVisibility != storedProject.AreaVisibility {
+		return InvalidFieldErrorWithMessage([]string{"area_visibility"}, "Area visibility is set at creation")
+	}
+	project.AreaVisibility = storedProject.AreaVisibility
+	if project.AreaVisibility != "" && effectiveParentID(project, storedProject) != 0 {
+		return InvalidFieldErrorWithMessage([]string{"parent_project_id"}, "Functional areas must be top-level projects")
 	}
 
 	// Only on change: a collision caused by a later share must not block unrelated edits.

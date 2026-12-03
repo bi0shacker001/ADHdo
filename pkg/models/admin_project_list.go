@@ -41,6 +41,10 @@ func ReassignProjectOwner(s *xorm.Session, doer *user.User, projectID, newOwnerI
 		return nil, err
 	}
 
+	if p.isPrivateArea() {
+		return nil, ErrGenericForbidden{}
+	}
+
 	newOwner, err := user.GetUserByID(s, newOwnerID)
 	if err != nil {
 		return nil, err

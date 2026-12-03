@@ -97,6 +97,8 @@ type Task struct {
 	Title string `xorm:"TEXT not null" json:"title" valid:"minstringlength(1)" minLength:"1" doc:"The task title. This is what you'll see in the project."`
 	// The task description.
 	Description string `xorm:"longtext null" json:"description"`
+	TaskType string `xorm:"varchar(24) not null default 'ordinary'" json:"task_type,omitempty" enum:"ordinary,household_chore,self_care" doc:"Task behavior independent of functional area. Self-care requires a private area. Omit on create for ordinary or on update to preserve the current type."`
+
 	// The project this task belongs to.
 	// Must precede done/due_date: xorm orders composite index columns by struct field order.
 	ProjectID int64 `xorm:"bigint INDEX not null unique(tasks_project_index) index(project_done_due_date)" json:"project_id" param:"project" doc:"The id of the project this task belongs to. On create it is taken from the URL; on update, setting it to a different project moves the task (requires write access to the target project)."`
@@ -1191,6 +1193,15 @@ func createTasksInViews(s *xorm.Session, projectID int64, tasks []*Task, a web.A
 		return err
 	}
 
+	for i, task := range tasks {
+		if task.TaskType == "" {
+			task.TaskType = TaskTypeOrdinary
+		}
+		if err := task.validateTypeForProject(p); err != nil {
+			return ErrInvalidTaskInBulkCreation{Index: i, Err: err}
+		}
+	}
+
 	createdBy, err := GetUserOrLinkShareUser(s, a)
 	if err != nil {
 		return err
@@ -1457,6 +1468,7 @@ func (t *Task) updateSingleTaskInViews(s *xorm.Session, a web.Auth, fields []str
 		"bucket_id",
 		"repeat_mode",
 		"cover_image_attachment_id",
+		"task_type",
 	}
 
 	// Validate fields if provided
@@ -1530,6 +1542,13 @@ func (t *Task) updateSingleTaskInViews(s *xorm.Session, a web.Auth, fields []str
 		if !fieldSet["reminders"] {
 			t.Reminders = ot.Reminders
 		}
+	}
+
+	if t.TaskType == "" || (len(fields) > 0 && !fieldSet["task_type"]) {
+		t.TaskType = ot.TaskType
+	}
+	if err := t.validateAreaUpdate(s, &ot); err != nil {
+		return err
 	}
 
 	if err := validateTaskLimits(t, &ot); err != nil {

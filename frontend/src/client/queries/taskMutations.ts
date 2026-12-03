@@ -63,8 +63,13 @@ const writableFields = [
 	'cover_image_attachment_id',
 ] as const satisfies readonly (keyof TaskWritable)[]
 
-export function taskWriteBody(task: Task): TaskWritable {
-	const body: TaskWritable = Object.fromEntries(
+export type TaskType = 'ordinary' | 'household_chore' | 'self_care'
+
+export type TypedTask = Task & {task_type?: TaskType}
+type TypedTaskWritable = TaskWritable & Pick<TypedTask, 'task_type'>
+
+export function taskWriteBody(task: TypedTask): TypedTaskWritable {
+	const body: TypedTaskWritable = Object.fromEntries(
 		writableFields
 			.filter(field => task[field] !== undefined)
 			.map(field => [field, task[field]]),
@@ -78,10 +83,11 @@ export function taskWriteBody(task: Task): TaskWritable {
 		...reminder,
 		reminder: reminder.reminder === '' ? API_ZERO_DATE : reminder.reminder,
 	}))
+	if (task.task_type !== undefined) body.task_type = task.task_type
 	return body
 }
 
-function taskPatchBody(task: Task): JsonPatchOp[] {
+function taskPatchBody(task: TypedTask): JsonPatchOp[] {
 	return Object.entries(taskWriteBody(task)).map(([field, value]) => ({op: 'add', path: `/${field}`, value}))
 }
 
@@ -148,7 +154,7 @@ function cachedViewBuckets(client: QueryClient, project: number, view: number) {
 
 export function createTaskMutationOptions() {
 	return contextMutationOptions({
-		mutationFn: async (task: Task & Required<Pick<Task, 'project_id'>>) => (await tasksCreate({
+		mutationFn: async (task: TypedTask & Required<Pick<Task, 'project_id'>>) => (await tasksCreate({
 			path: {project: task.project_id},
 			body: taskWriteBody(task),
 		})).data,
@@ -159,7 +165,7 @@ export function createTaskMutationOptions() {
 
 export function updateTaskMutationOptions(optimistic = false) {
 	return contextMutationOptions({
-		mutationFn: async (task: Task & Required<Pick<Task, 'id'>>) => (await patchTasksRead({
+		mutationFn: async (task: TypedTask & Required<Pick<Task, 'id'>>) => (await patchTasksRead({
 			path: {task: task.id},
 			body: taskPatchBody(task),
 		})).data,
@@ -185,7 +191,7 @@ export function deleteTaskMutationOptions() {
 
 export function bulkCreateTasksMutationOptions() {
 	return contextMutationOptions({
-		mutationFn: async (input: Task[]) => {
+		mutationFn: async (input: TypedTask[]) => {
 			const context = captureClientRequestContext()
 			const tasks: (Task | null)[] = Array(input.length).fill(null)
 			let error: unknown = null

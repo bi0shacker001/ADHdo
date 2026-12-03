@@ -1,4 +1,18 @@
 {
+  "functionalArea": {
+    "title": "Functional areas",
+    "create": "New functional area",
+    "kind": "Project or area",
+    "project": "Project",
+    "shared": "Functional area with project sharing",
+    "private": "Private functional area",
+    "privateLabel": "Private",
+    "placeholder": "Household",
+    "taskType": "Task type",
+    "ordinary": "Ordinary task",
+    "household_chore": "Household chore",
+    "self_care": "Self-care"
+  },
   "home": {
     "welcomeNight": "Good Night {username}!",
     "welcomeNightOwl": "Hello, night owl {username}",

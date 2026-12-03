@@ -39,6 +39,10 @@ func (p *Project) CanWrite(s *xorm.Session, a web.Auth) (bool, error) {
 		return false, err
 	}
 
+	if originalProject.privateAreaDenies(a) {
+		return false, nil
+	}
+
 	if isInstanceAdmin(s, a) {
 		return true, nil
 	}
@@ -136,7 +140,7 @@ func checkReadPermissionsForProjects(s *xorm.Session, a web.Auth, projectIDs []i
 	if isInstanceAdmin(s, a) {
 		for _, projectID := range projectIDsWithRow {
 			permissions[projectID] = &projectReadPermission{
-				canRead:       true,
+				canRead:       !projects[projectID].privateAreaDenies(a),
 				maxPermission: int(PermissionAdmin),
 				project:       projects[projectID],
 			}
@@ -147,7 +151,7 @@ func checkReadPermissionsForProjects(s *xorm.Session, a web.Auth, projectIDs []i
 	if shareAuth, is := a.(*LinkSharing); is {
 		for _, projectID := range projectIDsWithRow {
 			permissions[projectID] = &projectReadPermission{
-				canRead: projectID == shareAuth.ProjectID &&
+				canRead: !projects[projectID].isPrivateArea() && projectID == shareAuth.ProjectID &&
 					(shareAuth.Permission == PermissionRead || shareAuth.Permission == PermissionWrite || shareAuth.Permission == PermissionAdmin),
 				maxPermission: int(shareAuth.Permission),
 				project:       projects[projectID],
@@ -163,7 +167,7 @@ func checkReadPermissionsForProjects(s *xorm.Session, a web.Auth, projectIDs []i
 
 	for _, projectID := range projectIDsWithRow {
 		permission := &projectReadPermission{project: projects[projectID]}
-		if pp, has := projectPermissions[projectID]; has {
+		if pp, has := projectPermissions[projectID]; has && !permission.project.privateAreaDenies(a) {
 			permission.canRead = true
 			permission.maxPermission = int(pp)
 		}
@@ -206,6 +210,9 @@ func (p *Project) CanRead(s *xorm.Session, a web.Auth) (bool, int, error) {
 	}
 
 	if permission.project != nil {
+		if permission.project.privateAreaDenies(a) {
+			return false, 0, ErrProjectDoesNotExist{ID: p.ID}
+		}
 		*p = *permission.project
 	}
 
@@ -233,6 +240,10 @@ func (p *Project) CanUpdate(s *xorm.Session, a web.Auth) (canUpdate bool, err er
 	ol, err := GetProjectSimpleByID(s, p.ID)
 	if err != nil {
 		return false, err
+	}
+
+	if ol.privateAreaDenies(a) {
+		return false, nil
 	}
 
 	if isInstanceAdmin(s, a) {
@@ -304,6 +315,10 @@ func (p *Project) IsAdmin(s *xorm.Session, a web.Auth) (bool, error) {
 	originalProject, err := GetProjectSimpleByID(s, p.ID)
 	if err != nil {
 		return false, err
+	}
+
+	if originalProject.privateAreaDenies(a) {
+		return false, nil
 	}
 
 	if isInstanceAdmin(s, a) {

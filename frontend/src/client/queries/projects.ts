@@ -25,6 +25,8 @@ import {setSubscription} from './subscriptionRequests'
 import {taskKeys} from './tasks'
 import {isProjectInTrashError} from './trashErrors'
 
+export type AreaVisibility = 'project' | 'private'
+
 export type ProjectResponse = Omit<Project,
 	'id' |
 	'title' |
@@ -47,6 +49,7 @@ export type ProjectResponse = Omit<Project,
 	parent_project_id: number
 	position: number
 	views: ProjectView[]
+	area_visibility?: AreaVisibility
 }
 
 export type ProjectListResult = {
@@ -289,8 +292,9 @@ export const toastError = () => false
 
 export function createProjectMutationOptions() {
 	return contextMutationOptions({
-		mutationFn: async (project: ProjectWritable) => {
-			const {data} = await projectsCreate({body: projectBody(project)})
+		mutationFn: async (project: ProjectWritable & {area_visibility?: AreaVisibility}) => {
+			const body = {...projectBody(project), area_visibility: project.area_visibility}
+			const {data} = await projectsCreate({body})
 			return normalizeProject({...data, max_permission: PERMISSIONS.ADMIN})
 		},
 		onSuccess: (created, _input, client) => {

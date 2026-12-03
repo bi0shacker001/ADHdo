@@ -289,9 +289,32 @@
 					</div>
 
 					<dl
-						v-if="canWrite || hasAnyProperty"
+						v-if="canWrite || hasAnyProperty || taskType !== 'ordinary'"
 						class="property-list"
 					>
+						<TaskPropertyRow
+							name="taskType"
+							icon="tasks"
+							:label="$t('functionalArea.taskType')"
+							:is-set="true"
+							:can-write="canWrite"
+						>
+							<select
+								v-if="canWrite"
+								class="input"
+								:aria-label="$t('functionalArea.taskType')"
+								:value="taskType"
+								:disabled="taskBusy"
+								@change="saveTaskType"
+							>
+								<option value="ordinary">{{ $t('functionalArea.ordinary') }}</option>
+								<option value="household_chore">{{ $t('functionalArea.household_chore') }}</option>
+								<option v-if="project?.area_visibility === 'private'" value="self_care">
+									{{ $t('functionalArea.self_care') }}
+								</option>
+							</select>
+							<span v-else>{{ $t('functionalArea.' + taskType) }}</span>
+						</TaskPropertyRow>
 						<TaskPropertyRow
 							name="assignees"
 							icon="users"
@@ -528,7 +551,6 @@ import {useTask} from '@/composables/useTask'
 import {getHexColor} from '@/helpers/task'
 import {createTaskDraft, mergeTask, parseRepeatAfter} from '@/helpers/task'
 
-import type {Task as ITask} from '@/client/generated'
 import type {ProjectResponse} from '@/client/queries/projects'
 
 import {PRIORITIES} from '@/constants/priorities'
@@ -583,6 +605,8 @@ import {
 	useFavoriteTaskMutation,
 	useDuplicateTaskMutation,
 	useMarkTaskReadMutation,
+	type TaskType,
+	type TypedTask as ITask,
 } from '@/client/queries/taskMutations'
 import {useProjects} from '@/composables/useProjects'
 import {useAuthStore} from '@/stores/auth'
@@ -761,6 +785,24 @@ const taskColor = ref('')
 const visible = ref(false)
 
 const project = computed(() => projectList.projects[task.value.project_id ?? 0])
+const taskType = computed(() => (task.value as ITask).task_type ?? 'ordinary')
+
+async function saveTaskType(event: Event) {
+	const select = event.target as HTMLSelectElement
+	const id = task.value.id
+	if (id === undefined || !canWrite.value) {
+		return
+	}
+	const type = select.value as TaskType
+	try {
+		const updated = await updateTask.mutateAsync({id, task_type: type})
+		if (task.value.id === id) {
+			seedTask(mergeTask(task.value, updated))
+		}
+	} finally {
+		select.value = taskType.value
+	}
+}
 
 const projectRoute = computed(() => ({
 	name: 'project.index',

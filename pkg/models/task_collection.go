@@ -119,7 +119,8 @@ func validateTaskField(fieldName string) error {
 		taskPropertyAssignees,
 		taskPropertyLabels,
 		taskPropertyReminders,
-		taskPropertyCreatedBy:
+		taskPropertyCreatedBy,
+		"task_type":
 		return nil
 	}
 

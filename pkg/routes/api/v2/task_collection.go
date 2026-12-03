@@ -27,7 +27,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 )
 
-const taskListFilterDoc = "Filtering, sorting and search apply to every variant. See https://vikunja.io/docs/filters for the filter language."
+const taskListFilterDoc = "Filtering, sorting and search apply to every variant. Filter task_type by ordinary, household_chore, or self_care. See https://vikunja.io/docs/filters for the filter language."
 
 type taskListBody struct {
 	Body Paginated[*models.Task]

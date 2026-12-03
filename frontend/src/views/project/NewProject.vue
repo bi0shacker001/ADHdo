@@ -11,7 +11,7 @@
 			:label="$t('project.title')"
 			:disabled="isSubmitting"
 			:loading="isSubmitting"
-			:placeholder="$t('project.create.titlePlaceholder')"
+			:placeholder="areaVisibility ? $t('functionalArea.placeholder') : $t('project.create.titlePlaceholder')"
 			type="text"
 			name="projectTitle"
 			:error="showError && project.title === '' ? $t('project.create.addTitleRequired') : null"
@@ -19,7 +19,17 @@
 			@keyup.esc="goBack()"
 		/>
 		<FormField
-			v-if="projectList.hasProjects"
+			v-if="!props.parentProjectId"
+			:label="$t('functionalArea.kind')"
+		>
+			<FormSelect v-model="areaVisibility" :aria-label="$t('functionalArea.kind')">
+				<option value="">{{ $t('functionalArea.project') }}</option>
+				<option value="project">{{ $t('functionalArea.shared') }}</option>
+				<option value="private">{{ $t('functionalArea.private') }}</option>
+			</FormSelect>
+		</FormField>
+		<FormField
+			v-if="projectList.hasProjects && !areaVisibility"
 			:label="$t('project.parent')"
 		>
 			<ProjectSearch v-model="parentProject" />
@@ -38,12 +48,13 @@ import {useRouter} from 'vue-router'
 import CreateEdit from '@/components/misc/CreateEdit.vue'
 import ColorPicker from '@/components/input/ColorPicker.vue'
 import FormField from '@/components/input/FormField.vue'
+import FormSelect from '@/components/input/FormSelect.vue'
 
 import {useTitle} from '@/composables/useTitle'
 import {useProjects} from '@/composables/useProjects'
 import {useGoBack} from '@/composables/useGoBack'
 import ProjectSearch from '@/components/tasks/partials/ProjectSearch.vue'
-import {createProjectDraft, useCreateProjectMutation, type ProjectResponse} from '@/client/queries/projects'
+import {createProjectDraft, useCreateProjectMutation, type AreaVisibility, type ProjectResponse} from '@/client/queries/projects'
 
 const props = defineProps<{
 	parentProjectId?: number,
@@ -57,6 +68,7 @@ const createMutation = useCreateProjectMutation()
 useTitle(() => t('project.create.header'))
 
 const showError = ref(false)
+const areaVisibility = ref<AreaVisibility | ''>(router.currentRoute.value.query.area === '1' ? 'project' : '')
 const project = reactive(createProjectDraft())
 const projectList = useProjects()
 const parentProject = ref<ProjectResponse | null>(null)
@@ -86,7 +98,11 @@ async function createProject() {
 	}
 
 	try {
-		const created = await createMutation.mutateAsync(project)
+		const created = await createMutation.mutateAsync({
+			...project,
+			parent_project_id: areaVisibility.value ? 0 : project.parent_project_id,
+			area_visibility: areaVisibility.value || undefined,
+		})
 		await router.push({name: 'project.index', params: {projectId: created.id}})
 	} finally {
 		isSubmitting.value = false

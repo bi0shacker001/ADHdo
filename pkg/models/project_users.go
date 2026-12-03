@@ -88,6 +88,10 @@ func (lu *ProjectUser) Create(s *xorm.Session, a web.Auth) (err error) {
 		return
 	}
 
+	if l.isPrivateArea() {
+		return ErrGenericForbidden{}
+	}
+
 	// Check if the user exists
 	u, err := user.GetUserByUsername(s, lu.Username)
 	if err != nil {

@@ -53,7 +53,11 @@ func (t *Task) CanRead(s *xorm.Session, a web.Auth) (canRead bool, maxPermission
 
 	// A user can read a task if it has access to the project
 	l := &Project{ID: t.ProjectID}
-	return l.CanRead(s, a)
+	canRead, maxPermission, err = l.CanRead(s, a)
+	if IsErrProjectDoesNotExist(err) {
+		return false, 0, ErrTaskDoesNotExist{ID: t.ID}
+	}
+	return
 }
 
 // CanWrite checks if a user has write access to a task

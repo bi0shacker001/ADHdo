@@ -46,6 +46,18 @@
 				</XButton>
 			</p>
 		</div>
+		<FormSelect
+			v-if="currentArea"
+			v-model="selectedTaskType"
+			:aria-label="$t('functionalArea.taskType')"
+			:disabled="loading"
+		>
+			<option value="ordinary">{{ $t('functionalArea.ordinary') }}</option>
+			<option value="household_chore">{{ $t('functionalArea.household_chore') }}</option>
+			<option v-if="currentArea.area_visibility === 'private'" value="self_care">
+				{{ $t('functionalArea.self_care') }}
+			</option>
+		</FormSelect>
 		<Expandable :open="errorMessage !== ''">
 			<p
 				v-if="errorMessage !== ''"
@@ -59,8 +71,8 @@
 
 <script setup lang="ts">
 import {assertClientRequestContext, captureClientRequestContext} from '@/client/requestContext'
-import {useCreateTaskRelationMutation} from '@/client/queries/taskMutations'
-import {computed, ref} from 'vue'
+import {useCreateTaskRelationMutation, type TaskType} from '@/client/queries/taskMutations'
+import {computed, ref, watch} from 'vue'
 import {useI18n} from 'vue-i18n'
 import {useElementHover} from '@vueuse/core'
 import {useRouter} from 'vue-router'
@@ -69,6 +81,8 @@ import {RELATION_KIND} from '@/types/IRelationKind'
 import type {Task as ITask} from '@/client/generated'
 
 import Expandable from '@/components/base/Expandable.vue'
+import FormSelect from '@/components/input/FormSelect.vue'
+import {useProjects} from '@/composables/useProjects'
 import QuickAddMagic from '@/components/tasks/partials/QuickAddMagic.vue'
 import {parseSubtasksViaIndention, type TaskWithParent} from '@/helpers/parseSubtasksViaIndention'
 import {getLabelsFromPrefix} from '@/modules/quickAddMagic'
@@ -102,6 +116,16 @@ const {createNewTasksBulk, findProjectId, ensureLabelsExist, isLoading: loading}
 const showLoading = useDelayedLoading(loading)
 const createRelationMutation = useCreateTaskRelationMutation()
 const router = useRouter()
+const projectList = useProjects()
+const currentProjectId = computed(() => Number(router.currentRoute.value.params.projectId ?? authStore.settings.default_project_id))
+const currentArea = computed(() => {
+	const project = projectList.projects[currentProjectId.value]
+	return project?.area_visibility ? project : undefined
+})
+const selectedTaskType = ref<TaskType>('ordinary')
+watch(currentProjectId, () => {
+	selectedTaskType.value = 'ordinary'
+})
 
 // enable only if we don't have a modal
 // onStartTyping(() => {
@@ -151,10 +175,8 @@ async function addTask() {
 	// Skipped labels (e.g. link shares may not create them) don't block task creation; just tell the user.
 	reportSkippedLabels(skipped)
 
-	let currentProjectId = authStore.settings.default_project_id
-	if (typeof router.currentRoute.value.params.projectId !== 'undefined') {
-		currentProjectId = Number(router.currentRoute.value.params.projectId)
-	}
+	const taskType = currentArea.value ? selectedTaskType.value : undefined
+	const privateProjectId = currentArea.value?.area_visibility === 'private' ? currentArea.value.id : undefined
 
 	try {
 		newTaskTitle.value = ''
@@ -163,9 +185,11 @@ async function addTask() {
 			.filter(({title}) => title !== '')
 			.map(async ({title, project}) => ({
 				title,
-				project_id: (project !== null
+				task_type: taskType,
+				project_id: privateProjectId ?? ((project !== null
 					? await findProjectId({project, projectId: 0})
-					: currentProjectId) || authStore.settings.default_project_id || 0,
+					: currentProjectId.value) || authStore.settings.default_project_id || 0),
+				keepProject: privateProjectId !== undefined,
 			})))
 
 		// Input like a lone bullet passes the empty check but parses to nothing.
