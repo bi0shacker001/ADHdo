@@ -22,6 +22,7 @@ jobs:
           mkdir -p frontend/dist
           touch frontend/dist/index.html
           go tool mage generate:frontend-client
+          git diff --exit-code -- frontend/src/client/generated
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: adhdo-api-client-${{ github.sha }}
@@ -32,7 +33,7 @@ jobs:
           VIKUNJA_DATABASE_TYPE: sqlite
           VIKUNJA_DATABASE_PATH: memory
         run: |
-          go test ./pkg/migration ./pkg/models ./pkg/webtests -run 'Test.*(Breakdown|TaskPlan|FunctionalArea|20261203)'
+          go test ./pkg/migration ./pkg/models ./pkg/webtests -run 'Test.*(Breakdown|TaskPlan|FunctionalArea|TaskPlanningFields)'
           pnpm --dir frontend exec vitest run src/views/tasks/TaskBreakdown.test.ts src/views/tasks/TaskDetailView.test.ts
           pnpm --dir frontend run typecheck
       - name: Build local test image
@@ -43,7 +44,7 @@ jobs:
           docker run --detach --name adhdo-ci --publish 127.0.0.1:3456:3456             --mount type=volume,source=adhdo-ci-data,target=/db             --env VIKUNJA_SERVICE_PUBLICURL=http://127.0.0.1:3456/             --env VIKUNJA_DATABASE_TYPE=sqlite             "adhdo-review:$GITHUB_SHA"
           trap 'docker logs adhdo-ci; docker rm -f adhdo-ci; docker volume rm adhdo-ci-data' EXIT
           curl --fail --retry 30 --retry-connrefused --retry-delay 2 http://127.0.0.1:3456/api/v1/info
-          curl --fail --silent http://127.0.0.1:3456/ | grep -F '<title>ADHdo</title>'
+          python3 .github/adhdo-http-smoke.py http://127.0.0.1:3456/
       - name: Save image for local Docker
         run: docker save "adhdo-review:$GITHUB_SHA" | gzip -1 > adhdo-image.tar.gz
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

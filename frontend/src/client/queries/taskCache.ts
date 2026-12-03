@@ -10,12 +10,13 @@ import {
 } from './tasks'
 import {kanbanKeys, type BoardData} from './kanban'
 import {totalPagesFor} from './pagination'
-import {taskBreakdownKey} from './taskBreakdown'
 import {taskPlanKey} from './taskPlan'
 import {getCachedProject} from './projects'
 
 // Applies `update` to every cached copy of task `id` (detail, lists, boards, nested relations),
 // so a mutation response patches all mounted views without refetching them.
+export const taskBreakdownKey = ['task-breakdown'] as const
+
 export function mapTaskEverywhere(
 	client: QueryClient,
 	id: number,

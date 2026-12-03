@@ -23,6 +23,7 @@ import (
 	"code.vikunja.io/api/pkg/db"
 
 	"github.com/stretchr/testify/require"
+	"xorm.io/xorm/schemas"
 )
 
 type taskBeforePlanning struct {
@@ -52,11 +53,23 @@ func TestTaskPlanningFieldsMigration(t *testing.T) {
 	require.NoError(t, x.Sync2(table))
 	_, err = x.Insert(&taskBeforePlanning{ID: 7, ProjectID: 3, Title: "Existing task"})
 	require.NoError(t, err)
-	before := tableMetas20261105092228(t, x)["tasks"]
+	taskTable := func() *schemas.Table {
+		t.Helper()
+		tables, err := x.DBMetas()
+		require.NoError(t, err)
+		for _, meta := range tables {
+			if meta.Name == "tasks" {
+				return meta
+			}
+		}
+		t.Fatal("tasks table not found")
+		return nil
+	}
+	before := taskTable()
 
 	require.NoError(t, migrateTaskPlanningFields(x))
 
-	after := tableMetas20261105092228(t, x)["tasks"]
+	after := taskTable()
 	require.Equal(t, before.Indexes, after.Indexes)
 	for _, column := range before.ColumnsSeq() {
 		require.NotNil(t, after.GetColumn(column))

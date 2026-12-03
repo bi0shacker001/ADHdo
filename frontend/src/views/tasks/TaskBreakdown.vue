@@ -109,7 +109,7 @@
 				<p v-if="hasLongStep">
 					{{ t('task.breakdown.longStep', {limit: MAX_STEP_TITLE}) }}
 				</p>
-				<p v-if="validStepEffort === null">
+				<p v-if="hasInvalidEffort">
 					{{ t('task.breakdown.invalidStepEffort') }}
 				</p>
 				<template v-if="readyStep">
@@ -190,11 +190,12 @@ const estimate = computed(() => estimateBreakdownEffort(
 	new Set([...stepsFromDescription(props.description), ...stepsFromScope(scope.value)]).size,
 ))
 const hasLongStep = computed(() => steps.value.some(step => [...step.title.trim()].length > MAX_STEP_TITLE))
+const hasInvalidEffort = computed(() => steps.value.some(step => {
+	const effort = effortFor(step.effort)
+	return effort === null || !Number.isInteger(effort) || effort < MIN_EFFORT || effort > MAX_EFFORT
+}))
 const readyStep = computed(() => {
-	if (hasLongStep.value || steps.value.some(step => {
-		const effort = effortFor(step.effort)
-		return !step.title.trim() || effort === null || !Number.isInteger(effort) || effort < MIN_EFFORT || effort > MAX_EFFORT
-	})) {
+	if (hasLongStep.value || hasInvalidEffort.value || steps.value.some(step => !step.title.trim())) {
 		return ''
 	}
 	return steps.value[0]?.title.trim()

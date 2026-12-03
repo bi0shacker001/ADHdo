@@ -1,6 +1,5 @@
 import {queryOptions} from '@tanstack/vue-query'
-import {client} from '@/client/generated/client.gen'
-import type {Task} from '@/client/generated'
+import {taskPlanRead, type Task} from '@/client/generated'
 
 export type PlanningTask = Task & {
 	effort?: number | null
@@ -30,11 +29,10 @@ export function taskPlanQuery(budget: number | null, timezone: string) {
 	return queryOptions({
 		queryKey: [...taskPlanKey, budget, timezone],
 		enabled: budget !== null,
-		queryFn: async ({signal}) => (await client.get<{200: TaskPlan}, unknown, true>({
-			url: '/task-plan',
-			query: {budget, timezone},
-			signal,
-			throwOnError: true,
-		})).data,
+		queryFn: async ({signal}) => {
+			if (budget === null) throw new Error('Set an effort budget before requesting a task plan.')
+			const {data} = await taskPlanRead({query: {budget, timezone}, signal})
+			return data as TaskPlan
+		},
 	})
 }

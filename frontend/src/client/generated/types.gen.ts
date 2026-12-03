@@ -842,6 +842,17 @@ export type InviteLinkTeam = {
     name?: string;
 };
 
+export type Item = {
+    /**
+     * Estimated effort for this step.
+     */
+    effort?: number;
+    /**
+     * Actionable step title.
+     */
+    title?: string;
+};
+
 export type JsonPatchOp = {
     /**
      * JSON Pointer for the source of a move or copy
@@ -1726,6 +1737,10 @@ export type Project = {
      */
     readonly $schema?: string;
     /**
+     * Marks a top-level project as a functional area. Set on creation: project uses native sharing; private prohibits sharing. Omit for an ordinary project.
+     */
+    area_visibility?: 'project' | 'private';
+    /**
      * A small BlurHash preview of the project background, shown until the real background loads. See https://blurha.sh/.
      */
     readonly background_blur_hash?: string;
@@ -1854,6 +1869,10 @@ export type ProjectReadBody = {
      * A URL to the JSON Schema for this object.
      */
     readonly $schema?: string;
+    /**
+     * Marks a top-level project as a functional area. Set on creation: project uses native sharing; private prohibits sharing. Omit for an ordinary project.
+     */
+    area_visibility?: 'project' | 'private';
     /**
      * A small BlurHash preview of the project background, shown until the real background loads. See https://blurha.sh/.
      */
@@ -2436,6 +2455,10 @@ export type Task = {
      */
     readonly done_at?: string;
     due_date?: string;
+    /**
+     * Estimated effort in whole points (1–20). Null means unset. Send 0 to clear; omission preserves the estimate on update.
+     */
+    effort?: number | null;
     end_date?: string;
     /**
      * The task color as a hex string without the leading '#'.
@@ -2489,6 +2512,10 @@ export type Task = {
         [key: string]: Array<User> | null;
     };
     /**
+     * Earliest time to recommend the task. Send the zero timestamp to clear; omission preserves the date on update.
+     */
+    recommend_after?: string | null;
+    /**
      * Related tasks grouped by relation kind. Read-only here; use the task-relation endpoints to change relations.
      */
     readonly related_tasks?: {
@@ -2509,6 +2536,10 @@ export type Task = {
      */
     readonly subscription?: Subscription;
     /**
+     * Task behavior independent of functional area. Self-care requires a private area. Omit on create for ordinary or on update to preserve the current type.
+     */
+    task_type?: 'ordinary' | 'household_chore' | 'self_care';
+    /**
      * The number of time entries on this task. Only present when requested via the time_entries_count expand option.
      */
     readonly time_entries_count?: number;
@@ -2520,6 +2551,17 @@ export type Task = {
      * When this task was last updated. Set by the server; ignored on write.
      */
     readonly updated?: string;
+};
+
+export type TaskBreakdownCreateRequest = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * Steps in dependency order.
+     */
+    steps?: Array<Item> | null;
 };
 
 export type TaskAssginee = {
@@ -2558,6 +2600,21 @@ export type TaskAttachment = {
      * The id of the task this attachment belongs to. Taken from the URL, not the body.
      */
     readonly task_id?: number;
+};
+
+export type TaskBreakdownSummary = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * Current sum of visible leaf estimates.
+     */
+    effort?: number;
+    /**
+     * Whether the task has visible, non-trashed subtasks.
+     */
+    has_steps?: boolean;
 };
 
 export type TaskBucket = {
@@ -2692,6 +2749,36 @@ export type TaskDuplicate = {
     readonly duplicated_task?: Task;
 };
 
+export type TaskPlan = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * Tasks whose deadline conflicts with their recommendation date or today's available effort.
+     */
+    conflicts?: Array<TaskPlanItem> | null;
+    selected?: Array<TaskPlanItem> | null;
+    /**
+     * Ready tasks that exceed the remaining effort budget and have no deadline conflict.
+     */
+    unfit?: Array<TaskPlanItem> | null;
+    used?: number;
+};
+
+export type TaskPlanItem = {
+    deadline?: string;
+    effort?: number;
+    id?: number;
+    project_id?: number;
+    recommended_at?: string;
+    /**
+     * Send this value as the task's recommend_after to skip its current recommendation.
+     */
+    skip_until?: string;
+    title?: string;
+};
+
 export type TaskPosition = {
     /**
      * A URL to the JSON Schema for this object.
@@ -2778,6 +2865,10 @@ export type TaskReadOneBody = {
      */
     readonly done_at?: string;
     due_date?: string;
+    /**
+     * Estimated effort in whole points (1–20). Null means unset. Send 0 to clear; omission preserves the estimate on update.
+     */
+    effort?: number | null;
     end_date?: string;
     /**
      * The task color as a hex string without the leading '#'.
@@ -2835,6 +2926,10 @@ export type TaskReadOneBody = {
         [key: string]: Array<User> | null;
     };
     /**
+     * Earliest time to recommend the task. Send the zero timestamp to clear; omission preserves the date on update.
+     */
+    recommend_after?: string | null;
+    /**
      * Related tasks grouped by relation kind. Read-only here; use the task-relation endpoints to change relations.
      */
     readonly related_tasks?: {
@@ -2854,6 +2949,10 @@ export type TaskReadOneBody = {
      * The requesting user's subscription to this task. Read-only here; use the subscription endpoints to change it. Only present when reading a single task.
      */
     readonly subscription?: Subscription;
+    /**
+     * Task behavior independent of functional area. Self-care requires a private area. Omit on create for ordinary or on update to preserve the current type.
+     */
+    task_type?: 'ordinary' | 'household_chore' | 'self_care';
     /**
      * The number of time entries on this task. Only present when requested via the time_entries_count expand option.
      */
@@ -3350,6 +3449,10 @@ export type TrashCount = {
 
 export type TrashedProject = {
     /**
+     * Marks a top-level project as a functional area. Set on creation: project uses native sharing; private prohibits sharing. Omit for an ordinary project.
+     */
+    area_visibility?: 'project' | 'private';
+    /**
      * A small BlurHash preview of the project background, shown until the real background loads. See https://blurha.sh/.
      */
     readonly background_blur_hash?: string;
@@ -3510,6 +3613,10 @@ export type TrashedTask = {
      */
     readonly done_at?: string;
     due_date?: string;
+    /**
+     * Estimated effort in whole points (1–20). Null means unset. Send 0 to clear; omission preserves the estimate on update.
+     */
+    effort?: number | null;
     end_date?: string;
     /**
      * The task color as a hex string without the leading '#'.
@@ -3563,6 +3670,10 @@ export type TrashedTask = {
         [key: string]: Array<User> | null;
     };
     /**
+     * Earliest time to recommend the task. Send the zero timestamp to clear; omission preserves the date on update.
+     */
+    recommend_after?: string | null;
+    /**
      * Related tasks grouped by relation kind. Read-only here; use the task-relation endpoints to change relations.
      */
     readonly related_tasks?: {
@@ -3582,6 +3693,10 @@ export type TrashedTask = {
      * The requesting user's subscription to this task. Read-only here; use the subscription endpoints to change it. Only present when reading a single task.
      */
     readonly subscription?: Subscription;
+    /**
+     * Task behavior independent of functional area. Self-care requires a private area. Omit on create for ordinary or on update to preserve the current type.
+     */
+    task_type?: 'ordinary' | 'household_chore' | 'self_care';
     /**
      * The number of time entries on this task. Only present when requested via the time_entries_count expand option.
      */
@@ -4981,6 +5096,10 @@ export type PreviewResultWritable = {
 
 export type ProjectWritable = {
     /**
+     * Marks a top-level project as a functional area. Set on creation: project uses native sharing; private prohibits sharing. Omit for an ordinary project.
+     */
+    area_visibility?: 'project' | 'private';
+    /**
      * The description of the project.
      */
     description?: string;
@@ -5045,6 +5164,10 @@ export type ProjectDuplicateWritable = {
 };
 
 export type ProjectReadBodyWritable = {
+    /**
+     * Marks a top-level project as a functional area. Set on creation: project uses native sharing; private prohibits sharing. Omit for an ordinary project.
+     */
+    area_visibility?: 'project' | 'private';
     /**
      * The description of the project.
      */
@@ -5246,6 +5369,10 @@ export type TaskWritable = {
     description?: string;
     done?: boolean;
     due_date?: string;
+    /**
+     * Estimated effort in whole points (1–20). Null means unset. Send 0 to clear; omission preserves the estimate on update.
+     */
+    effort?: number | null;
     end_date?: string;
     /**
      * The task color as a hex string without the leading '#'.
@@ -5264,6 +5391,10 @@ export type TaskWritable = {
      * The id of the project this task belongs to. On create it is taken from the URL; on update, setting it to a different project moves the task (requires write access to the target project).
      */
     project_id?: number;
+    /**
+     * Earliest time to recommend the task. Send the zero timestamp to clear; omission preserves the date on update.
+     */
+    recommend_after?: string | null;
     reminders?: Array<TaskReminder> | null;
     /**
      * The interval in seconds this task repeats. When set, marking the task done re-opens it and bumps its reminders and due date by this amount.
@@ -5275,9 +5406,20 @@ export type TaskWritable = {
     repeat_mode?: number;
     start_date?: string;
     /**
+     * Task behavior independent of functional area. Self-care requires a private area. Omit on create for ordinary or on update to preserve the current type.
+     */
+    task_type?: 'ordinary' | 'household_chore' | 'self_care';
+    /**
      * The task title. This is what you'll see in the project.
      */
     title?: string;
+};
+
+export type TaskBreakdownCreateRequestWritable = {
+    /**
+     * Steps in dependency order.
+     */
+    steps?: Array<Item> | null;
 };
 
 export type TaskAssgineeWritable = {
@@ -5289,6 +5431,17 @@ export type TaskAssgineeWritable = {
 
 export type TaskAttachmentWritable = {
     [key: string]: never;
+};
+
+export type TaskBreakdownSummaryWritable = {
+    /**
+     * Current sum of visible leaf estimates.
+     */
+    effort?: number;
+    /**
+     * Whether the task has visible, non-trashed subtasks.
+     */
+    has_steps?: boolean;
 };
 
 export type TaskBucketWritable = {
@@ -5324,6 +5477,19 @@ export type TaskDuplicateWritable = {
     [key: string]: never;
 };
 
+export type TaskPlanWritable = {
+    /**
+     * Tasks whose deadline conflicts with their recommendation date or today's available effort.
+     */
+    conflicts?: Array<TaskPlanItem> | null;
+    selected?: Array<TaskPlanItem> | null;
+    /**
+     * Ready tasks that exceed the remaining effort budget and have no deadline conflict.
+     */
+    unfit?: Array<TaskPlanItem> | null;
+    used?: number;
+};
+
 export type TaskPositionWritable = {
     /**
      * The task's sort position within the view, as a float so a task can be placed between any two others. To drop a task between two neighbours, set this to their midpoint. Values below the minimum spacing trigger a server-side recalculation of all positions in the view, so the stored value may differ from what you sent.
@@ -5347,6 +5513,10 @@ export type TaskReadOneBodyWritable = {
     description?: string;
     done?: boolean;
     due_date?: string;
+    /**
+     * Estimated effort in whole points (1–20). Null means unset. Send 0 to clear; omission preserves the estimate on update.
+     */
+    effort?: number | null;
     end_date?: string;
     /**
      * The task color as a hex string without the leading '#'.
@@ -5365,6 +5535,10 @@ export type TaskReadOneBodyWritable = {
      * The id of the project this task belongs to. On create it is taken from the URL; on update, setting it to a different project moves the task (requires write access to the target project).
      */
     project_id?: number;
+    /**
+     * Earliest time to recommend the task. Send the zero timestamp to clear; omission preserves the date on update.
+     */
+    recommend_after?: string | null;
     reminders?: Array<TaskReminder> | null;
     /**
      * The interval in seconds this task repeats. When set, marking the task done re-opens it and bumps its reminders and due date by this amount.
@@ -5375,6 +5549,10 @@ export type TaskReadOneBodyWritable = {
      */
     repeat_mode?: number;
     start_date?: string;
+    /**
+     * Task behavior independent of functional area. Self-care requires a private area. Omit on create for ordinary or on update to preserve the current type.
+     */
+    task_type?: 'ordinary' | 'household_chore' | 'self_care';
     /**
      * The task title. This is what you'll see in the project.
      */
@@ -5559,6 +5737,10 @@ export type TotpEnrollBodyBodyWritable = {
 
 export type TrashedProjectWritable = {
     /**
+     * Marks a top-level project as a functional area. Set on creation: project uses native sharing; private prohibits sharing. Omit for an ordinary project.
+     */
+    area_visibility?: 'project' | 'private';
+    /**
      * The description of the project.
      */
     description?: string;
@@ -5604,6 +5786,10 @@ export type TrashedTaskWritable = {
     description?: string;
     done?: boolean;
     due_date?: string;
+    /**
+     * Estimated effort in whole points (1–20). Null means unset. Send 0 to clear; omission preserves the estimate on update.
+     */
+    effort?: number | null;
     end_date?: string;
     /**
      * The task color as a hex string without the leading '#'.
@@ -5622,6 +5808,10 @@ export type TrashedTaskWritable = {
      * The id of the project this task belongs to. On create it is taken from the URL; on update, setting it to a different project moves the task (requires write access to the target project).
      */
     project_id?: number;
+    /**
+     * Earliest time to recommend the task. Send the zero timestamp to clear; omission preserves the date on update.
+     */
+    recommend_after?: string | null;
     reminders?: Array<TaskReminder> | null;
     /**
      * The interval in seconds this task repeats. When set, marking the task done re-opens it and bumps its reminders and due date by this amount.
@@ -5632,6 +5822,10 @@ export type TrashedTaskWritable = {
      */
     repeat_mode?: number;
     start_date?: string;
+    /**
+     * Task behavior independent of functional area. Self-care requires a private area. Omit on create for ordinary or on update to preserve the current type.
+     */
+    task_type?: 'ordinary' | 'household_chore' | 'self_care';
     /**
      * The task title. This is what you'll see in the project.
      */
@@ -10013,6 +10207,40 @@ export type SubscriptionsCreateResponses = {
 
 export type SubscriptionsCreateResponse = SubscriptionsCreateResponses[keyof SubscriptionsCreateResponses];
 
+export type TaskPlanReadData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Total available effort points.
+         */
+        budget: number;
+        /**
+         * An IANA timezone name.
+         */
+        timezone?: string;
+    };
+    url: '/task-plan';
+};
+
+export type TaskPlanReadErrors = {
+    /**
+     * Error
+     */
+    default: VikunjaErrorModel;
+};
+
+export type TaskPlanReadError = TaskPlanReadErrors[keyof TaskPlanReadErrors];
+
+export type TaskPlanReadResponses = {
+    /**
+     * OK
+     */
+    200: TaskPlan;
+};
+
+export type TaskPlanReadResponse = TaskPlanReadResponses[keyof TaskPlanReadResponses];
+
 export type TasksListData = {
     body?: never;
     path?: never;
@@ -10696,6 +10924,66 @@ export type TaskAttachmentsPreviewResponses = {
 };
 
 export type TaskAttachmentsPreviewResponse = TaskAttachmentsPreviewResponses[keyof TaskAttachmentsPreviewResponses];
+
+export type TaskBreakdownReadData = {
+    body?: never;
+    path: {
+        /**
+         * Numeric parent task ID.
+         */
+        task: number;
+    };
+    query?: never;
+    url: '/tasks/{task}/breakdown';
+};
+
+export type TaskBreakdownReadErrors = {
+    /**
+     * Error
+     */
+    default: VikunjaErrorModel;
+};
+
+export type TaskBreakdownReadError = TaskBreakdownReadErrors[keyof TaskBreakdownReadErrors];
+
+export type TaskBreakdownReadResponses = {
+    /**
+     * OK
+     */
+    200: TaskBreakdownSummary;
+};
+
+export type TaskBreakdownReadResponse = TaskBreakdownReadResponses[keyof TaskBreakdownReadResponses];
+
+export type TaskBreakdownCreateData = {
+    body: TaskBreakdownCreateRequestWritable;
+    path: {
+        /**
+         * Numeric parent task ID.
+         */
+        task: number;
+    };
+    query?: never;
+    url: '/tasks/{task}/breakdown';
+};
+
+export type TaskBreakdownCreateErrors = {
+    /**
+     * Error
+     */
+    default: VikunjaErrorModel;
+};
+
+export type TaskBreakdownCreateError = TaskBreakdownCreateErrors[keyof TaskBreakdownCreateErrors];
+
+export type TaskBreakdownCreateResponses = {
+    /**
+     * Created
+     */
+    201: TaskBreakdownSummary;
+};
+
+export type TaskBreakdownCreateResponse = TaskBreakdownCreateResponses[keyof TaskBreakdownCreateResponses];
 
 export type TaskCommentsListData = {
     body?: never;
