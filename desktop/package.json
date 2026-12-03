@@ -23,7 +23,7 @@
       "**/*",
       "preload-quick-entry.js"
     ],
-    "productName": "Vikunja Desktop",
+    "productName": "ADHdo Desktop",
     "artifactName": "${productName}-${version}.${ext}",
     "icon": "build/icon.icns",
     "protocols": {
