@@ -32,6 +32,9 @@
 			>
 				{{ t('task.breakdown.suggest') }}
 			</XButton>
+			<p v-if="steps.length">
+				{{ t('task.breakdown.scale') }}
+			</p>
 			<ol v-if="steps.length">
 				<li
 					v-for="(step, index) in steps"
@@ -43,15 +46,25 @@
 						:aria-label="t('task.breakdown.step', {number: index + 1})"
 					>
 					<input
-						v-if="taskId"
-						v-model.number="step.effort"
+						v-model="step.conditions"
+						class="input"
+						:aria-label="t('task.breakdown.conditionsForStep', {number: index + 1})"
+						:placeholder="t('task.breakdown.conditionsHint')"
+					>
+					<input
+						:value="step.override ?? stepEstimates[index]?.effort ?? ''"
 						class="input"
 						type="number"
 						:min="MIN_EFFORT"
 						:max="MAX_EFFORT"
+						step="1"
 						:aria-label="t('task.breakdown.effortForStep', {number: index + 1})"
-						:placeholder="String(validStepEffort ?? '')"
+						@input="setStepEffort(step, $event)"
+						@blur="restoreStepSuggestion(step)"
 					>
+					<p v-if="step.title.trim()">
+						{{ stepEstimateNote(index) }}
+					</p>
 					<XButton
 						variant="secondary"
 						:disabled="index === 0"
@@ -77,17 +90,6 @@
 				{{ t('task.breakdown.add') }}
 			</XButton>
 			<div>
-				<label>
-					{{ t('task.breakdown.stepEffort') }}
-					<input
-						v-model.number="stepEffort"
-						class="input"
-						type="number"
-						:min="MIN_EFFORT"
-						:max="MAX_EFFORT"
-						step="1"
-					>
-				</label>
 				<XButton
 					variant="secondary"
 					@click="estimateVisible = true"
@@ -96,8 +98,13 @@
 				</XButton>
 				<div v-if="estimateVisible">
 					<p>
-						{{ t('task.breakdown.estimateResult', {effort: estimate.effort, confidence: t(`task.breakdown.${estimate.confidence}`)}) }}
-						{{ t('task.breakdown.assumptions', {steps: estimate.stepCount, points: estimate.detailPoints}) }}
+						<template v-if="estimate.effort === null">
+							{{ t('task.breakdown.originalOverDay') }}
+						</template>
+						<template v-else>
+							{{ t('task.breakdown.estimateResult', {effort: estimate.effort, confidence: t(`task.breakdown.${estimate.confidence}`)}) }}
+							{{ t('task.breakdown.assumptions', {steps: estimate.stepCount, points: estimate.detailPoints}) }}
+						</template>
 						{{ estimate.missingContext ? t('task.breakdown.missingContext') : t('task.breakdown.unknowns') }}
 					</p>
 				</div>
@@ -116,7 +123,7 @@
 					<p>{{ t('task.breakdown.parentEffort', {effort: parentEffort}) }}</p>
 					<p>
 						<strong>{{ t('task.breakdown.ready') }}</strong>
-						{{ t('task.breakdown.readyStep', {step: readyStep, effort: effortFor(steps[0]?.effort)}) }}
+						{{ t('task.breakdown.readyStep', {step: readyStep, effort: stepEfforts[0]}) }}
 					</p>
 				</template>
 			</div>
@@ -147,8 +154,8 @@ import {useI18n} from 'vue-i18n'
 
 import XButton from '@/components/input/Button.vue'
 import {
-	DEFAULT_STEP_EFFORT,
 	estimateBreakdownEffort,
+	estimateStepDifficulty,
 	MAX_BREAKDOWN_STEPS,
 	MAX_EFFORT,
 	MAX_STEP_TITLE,
@@ -167,42 +174,67 @@ const open = ref(false)
 const openButton = ref<InstanceType<typeof XButton> | null>(null)
 const scopeInput = ref<HTMLTextAreaElement | null>(null)
 const scope = ref('')
-const steps = ref<{id: number, title: string, effort?: number | ''}[]>([])
-const stepEffort = ref<number | ''>(DEFAULT_STEP_EFFORT)
+interface DraftStep {
+	id: number
+	title: string
+	conditions: string
+	override: number | '' | null
+}
+
+const steps = ref<DraftStep[]>([])
 const estimateVisible = ref(false)
 const capacityReached = ref(false)
 let nextStepId = 0
 
-const validStepEffort = computed(() => {
-	const effort = stepEffort.value
-	return typeof effort === 'number' && Number.isInteger(effort)
-		&& effort >= MIN_EFFORT && effort <= MAX_EFFORT ? effort : null
-})
-function effortFor(override?: number | '') {
-	return override === '' || override === undefined ? validStepEffort.value : override
-}
-
-const parentEffort = computed(() => steps.value.reduce((total, step) => total + (effortFor(step.effort) ?? 0), 0))
+const stepEstimates = computed(() => steps.value.map(step => estimateStepDifficulty(step.title, step.conditions)))
+const stepEfforts = computed(() => stepEstimates.value.map((estimate, index) => steps.value[index]?.override ?? estimate.effort))
+const hasInvalidEffort = computed(() => stepEfforts.value.some(effort =>
+	typeof effort !== 'number' || !Number.isInteger(effort) || effort < MIN_EFFORT || effort > MAX_EFFORT,
+))
+const parentEffort = computed(() => stepEfforts.value.reduce<number>((total, effort) => total + (typeof effort === 'number' ? effort : 0), 0))
 const estimate = computed(() => estimateBreakdownEffort(
 	props.title,
 	props.description,
-	scope.value,
-	new Set([...stepsFromDescription(props.description), ...stepsFromScope(scope.value)]).size,
+	'',
+	new Set(stepsFromDescription(props.description)).size,
 ))
 const hasLongStep = computed(() => steps.value.some(step => [...step.title.trim()].length > MAX_STEP_TITLE))
-const hasInvalidEffort = computed(() => steps.value.some(step => {
-	const effort = effortFor(step.effort)
-	return effort === null || !Number.isInteger(effort) || effort < MIN_EFFORT || effort > MAX_EFFORT
-}))
 const readyStep = computed(() => {
-	if (hasLongStep.value || hasInvalidEffort.value || steps.value.some(step => !step.title.trim())) {
+	if (hasInvalidEffort.value || hasLongStep.value || steps.value.some(step => !step.title.trim())) {
 		return ''
 	}
 	return steps.value[0]?.title.trim()
 })
 
 function addStep(title: string) {
-	steps.value.push({id: nextStepId++, title})
+	steps.value.push({id: nextStepId++, title, conditions: '', override: null})
+}
+
+function setStepEffort(step: DraftStep, event: Event) {
+	const input = event.target as HTMLInputElement
+	step.override = input.value === '' ? '' : input.valueAsNumber
+}
+
+function restoreStepSuggestion(step: DraftStep) {
+	if (step.override === '') {
+		step.override = null
+	}
+}
+
+function stepEstimateNote(index: number) {
+	const estimate = stepEstimates.value[index]
+	if (estimate?.effort === null) {
+		return t('task.breakdown.stepOverDay')
+	}
+	if (estimate?.effort === MAX_EFFORT) {
+		return t('task.breakdown.stepFullDay')
+	}
+	if (!estimate?.signals.length) {
+		return t('task.breakdown.stepUnclear')
+	}
+	return t('task.breakdown.stepAssumptions', {
+		signals: estimate.signals.map(signal => t(`task.breakdown.stepSignals.${signal}`)).join(', '),
+	})
 }
 
 function moveUp(index: number) {
@@ -239,7 +271,7 @@ async function save() {
 	try {
 		await mutateAsync({
 			task: props.taskId,
-			steps: steps.value.map(step => ({title: step.title.trim(), effort: effortFor(step.effort)!})),
+			steps: steps.value.map((step, index) => ({title: step.title.trim(), effort: Number(stepEfforts.value[index])})),
 		})
 	} catch {
 		return // The task mutation surfaces the error and preserves the draft.
@@ -251,7 +283,6 @@ async function cancel() {
 	open.value = false
 	scope.value = ''
 	steps.value = []
-	stepEffort.value = DEFAULT_STEP_EFFORT
 	estimateVisible.value = false
 	capacityReached.value = false
 	await nextTick()

@@ -2,9 +2,12 @@ import {htmlToPreviewText} from '@/helpers/htmlToPreviewText'
 
 export const MIN_EFFORT = 1
 export const MAX_EFFORT = 20
-export const DEFAULT_STEP_EFFORT = 2
 export const MAX_BREAKDOWN_STEPS = 100
 export const MAX_STEP_TITLE = 1000
+
+// The top of the scale is how long the task takes at the person's sustained good-day pace.
+const MORE_THAN_GOOD_DAY = /\b(?:more than (?:a|one) (?:full |good )?day|(?:two|three|[2-9]) (?:full |good )?days|multiple days|several days|multi[- ]day)\b/i
+const ENTIRE_GOOD_DAY = /\b(?:entire|whole|full) (?:good )?day\b/i
 
 const EXPLICIT_STEP = /^\s*(?:[-*•]\s+|\d+[.)]\s+|\[ \]\s+)(.+)$/
 
@@ -30,15 +33,44 @@ export function stepsFromDescription(description: string): string[] {
 
 export function estimateBreakdownEffort(title: string, description: string, scope: string, stepCount: number) {
 	const descriptionText = htmlToPreviewText(description).trim()
-	const words = [title, descriptionText, scope].join(' ').trim().split(/\s+/).filter(Boolean).length
+	const text = [title, descriptionText, scope].join(' ')
+	const words = text.trim().split(/\s+/).filter(Boolean).length
 	const hasDetails = Boolean(descriptionText || scope.trim())
 	// Visible scope is a weak signal. Extra text or listed actions increase the estimate.
 	const detailPoints = Math.min(4, Math.floor(words / 20))
+	const suggestedEffort = ENTIRE_GOOD_DAY.test(text) ? MAX_EFFORT : 2 + stepCount * 2 + detailPoints
 	return {
-		effort: Math.min(MAX_EFFORT, 2 + stepCount * 2 + detailPoints),
+		effort: MORE_THAN_GOOD_DAY.test(text) || suggestedEffort > MAX_EFFORT ? null : suggestedEffort,
 		confidence: stepCount >= 2 ? 'medium' : 'low',
 		missingContext: !hasDetails,
 		detailPoints,
 		stepCount,
 	} as const
+}
+
+// These signals approximate the time one step takes at a sustained good-day pace.
+const STEP_DIFFICULTY_SIGNALS = {
+	quick: /\b(?:quick|spot[- ]clean|wipe|dust|tidy)\b/i,
+	multiple: /\b(?:all|every|several|both|multiple)\b|\b(?:[2-9]|[1-9][0-9]+)\s+\p{L}/iu,
+	detailed: /\b(?:scrub|deep[- ]clean|degrease|disinfect|sort|repair|assemble)\b/i,
+	difficult: /\b(?:heavy|stuck|cluttered|crowded|hard to reach|move furniture|greasy|dried[- ]on)\b/i,
+}
+
+export function estimateStepDifficulty(title: string, conditions: string) {
+	const text = [title, conditions].join(' ')
+	const signals = Object.entries(STEP_DIFFICULTY_SIGNALS)
+		.filter(([, pattern]) => pattern.test(text))
+		.map(([signal]) => signal)
+	const approximateEffort = 3
+		- Number(signals.includes('quick'))
+		+ 2 * Number(signals.includes('multiple'))
+		+ 3 * Number(signals.includes('detailed'))
+		+ 4 * Number(signals.includes('difficult'))
+
+	return {
+		effort: MORE_THAN_GOOD_DAY.test(text)
+			? null
+			: ENTIRE_GOOD_DAY.test(text) ? MAX_EFFORT : Math.max(MIN_EFFORT, approximateEffort),
+		signals,
+	}
 }

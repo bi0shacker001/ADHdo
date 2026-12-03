@@ -30,9 +30,9 @@ import (
 func TestCreateTaskBreakdown(t *testing.T) {
 	const parentID = 4
 	owner := &user.User{ID: 1}
-	plan := TaskBreakdownPlan{StepEffort: 5, Steps: []string{"  Gather receipts  ", "Sort receipts", "File receipts", "Check payment", "Submit return"}}
+	plan := TaskBreakdownPlan{Steps: []string{"  Gather receipts  ", "Sort receipts", "File receipts", "Check payment", "Submit return"}, Efforts: []int{2, 3, 4, 5, 6}}
 
-	t.Run("creates equal effort subtasks and one unblocked first step", func(t *testing.T) {
+	t.Run("creates independently scored subtasks and one unblocked first step", func(t *testing.T) {
 		db.LoadAndAssertFixtures(t)
 		s := db.NewSession()
 		defer s.Close()
@@ -43,7 +43,7 @@ func TestCreateTaskBreakdown(t *testing.T) {
 		})
 		require.NoError(t, err)
 		require.Len(t, tasks, 5)
-		assert.Equal(t, []int{5, 5, 5, 5, 5}, efforts)
+		assert.Equal(t, []int{2, 3, 4, 5, 6}, efforts)
 		assert.Equal(t, "Gather receipts", tasks[0].Title)
 		require.NoError(t, s.Commit())
 		events.CleanupPending(s)
@@ -99,10 +99,11 @@ func TestCreateTaskBreakdown(t *testing.T) {
 		name string
 		plan TaskBreakdownPlan
 	}{
-		{"zero effort", TaskBreakdownPlan{StepEffort: 0, Steps: plan.Steps}},
-		{"effort above 20", TaskBreakdownPlan{StepEffort: 21, Steps: plan.Steps}},
-		{"no steps", TaskBreakdownPlan{StepEffort: 5}},
-		{"blank step", TaskBreakdownPlan{StepEffort: 1, Steps: []string{"  "}}},
+		{"zero effort", TaskBreakdownPlan{Steps: []string{"A", "B"}, Efforts: []int{2, 0}}},
+		{"effort above 20", TaskBreakdownPlan{Steps: []string{"A", "B"}, Efforts: []int{2, 21}}},
+		{"no steps", TaskBreakdownPlan{}},
+		{"missing estimate", TaskBreakdownPlan{Steps: []string{"A", "B"}, Efforts: []int{2}}},
+		{"blank step", TaskBreakdownPlan{Steps: []string{"  "}, Efforts: []int{1}}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			db.LoadAndAssertFixtures(t)
@@ -129,8 +130,8 @@ func TestTaskBreakdownEffort(t *testing.T) {
 	defer s.Close()
 	defer events.CleanupPending(s)
 
-	plan := TaskBreakdownPlan{StepEffort: 5, Steps: []string{"A", "B", "C", "D"}}
-	efforts := map[string]int{"task #4 low prio": 12}
+	plan := TaskBreakdownPlan{Steps: []string{"A", "B", "C", "D", "E", "F", "G"}, Efforts: []int{2, 3, 4, 5, 6, 7, 8}}
+	efforts := map[string]int{"task #4 low prio": 5}
 	assign := func(task *Task, effort int) { efforts[task.Title] = effort }
 	readEffort := func(task *Task) int { return efforts[task.Title] }
 
@@ -139,19 +140,19 @@ func TestTaskBreakdownEffort(t *testing.T) {
 	total, isGroup, err := TaskBreakdownEffort(s, owner, parentID, readEffort)
 	require.NoError(t, err)
 	assert.True(t, isGroup)
-	assert.EqualValues(t, 20, total)
+	assert.EqualValues(t, 35, total)
 
 	_, err = CreateTaskBreakdown(s, owner, children[0].ID, TaskBreakdownPlan{
-		StepEffort: 5,
-		Steps:      []string{"A1", "A2"},
+		Steps:   []string{"A1", "A2"},
+		Efforts: []int{3, 4},
 	}, assign)
 	require.NoError(t, err)
 	total, _, err = TaskBreakdownEffort(s, owner, parentID, readEffort)
 	require.NoError(t, err)
-	assert.EqualValues(t, 25, total)
+	assert.EqualValues(t, 40, total)
 
 	efforts["A1"] = 6
 	total, _, err = TaskBreakdownEffort(s, owner, parentID, readEffort)
 	require.NoError(t, err)
-	assert.EqualValues(t, 26, total)
+	assert.EqualValues(t, 43, total)
 }
