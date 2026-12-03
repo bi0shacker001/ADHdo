@@ -326,7 +326,7 @@ describe('TaskDetailView property sidebar', () => {
 		expect(wrapper.find('.property-labels').exists()).toBe(false)
 		expect(wrapper.find('.property-priority').exists()).toBe(false)
 		expect(wrapper.find('.sidebar-toolbar').exists()).toBe(false)
-		expect(wrapper.findComponent(TaskBreakdown).exists()).toBe(false)
+		expect(wrapper.findComponent(TaskBreakdown).props('canWrite')).toBe(false)
 	})
 
 	it.each([

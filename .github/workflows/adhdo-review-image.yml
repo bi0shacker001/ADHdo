@@ -1,0 +1,53 @@
+name: ADHdo local test image
+
+on:
+  push:
+    branches: [review/adhdo-integration]
+
+permissions:
+  contents: read
+
+jobs:
+  local-test-image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-go
+      - uses: ./.github/actions/setup-frontend
+      - name: Generate API client
+        run: |
+          mkdir -p frontend/dist
+          touch frontend/dist/index.html
+          go tool mage generate:frontend-client
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: adhdo-api-client-${{ github.sha }}
+          path: frontend/src/client/generated/
+          retention-days: 3
+      - name: Verify hosted features
+        env:
+          VIKUNJA_DATABASE_TYPE: sqlite
+          VIKUNJA_DATABASE_PATH: memory
+        run: |
+          go test ./pkg/migration ./pkg/models ./pkg/webtests -run 'Test.*(Breakdown|TaskPlan|FunctionalArea|20261203)'
+          pnpm --dir frontend exec vitest run src/views/tasks/TaskBreakdown.test.ts src/views/tasks/TaskDetailView.test.ts
+          pnpm --dir frontend run typecheck
+      - name: Build local test image
+        run: docker build --tag "adhdo-review:$GITHUB_SHA" .
+      - name: Smoke test the hosted image
+        run: |
+          docker volume create adhdo-ci-data
+          docker run --detach --name adhdo-ci --publish 127.0.0.1:3456:3456             --mount type=volume,source=adhdo-ci-data,target=/db             --env VIKUNJA_SERVICE_PUBLICURL=http://127.0.0.1:3456/             --env VIKUNJA_DATABASE_TYPE=sqlite             "adhdo-review:$GITHUB_SHA"
+          trap 'docker logs adhdo-ci; docker rm -f adhdo-ci; docker volume rm adhdo-ci-data' EXIT
+          curl --fail --retry 30 --retry-connrefused --retry-delay 2 http://127.0.0.1:3456/api/v1/info
+          curl --fail --silent http://127.0.0.1:3456/ | grep -F '<title>ADHdo</title>'
+      - name: Save image for local Docker
+        run: docker save "adhdo-review:$GITHUB_SHA" | gzip -1 > adhdo-image.tar.gz
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: adhdo-image-${{ github.sha }}
+          path: adhdo-image.tar.gz
+          retention-days: 3

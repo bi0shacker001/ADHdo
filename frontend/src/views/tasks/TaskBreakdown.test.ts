@@ -1,5 +1,6 @@
 import {enableAutoUnmount, mount} from '@vue/test-utils'
 import {afterEach, describe, expect, it} from 'vitest'
+import {VueQueryPlugin} from '@tanstack/vue-query'
 import {createI18n} from 'vue-i18n'
 
 import en from '@/i18n/lang/en.json'
@@ -24,7 +25,7 @@ describe('inline breakdown draft', () => {
 	function screen(description = '') {
 		const wrapper = mount(TaskBreakdown, {
 			props: {title: 'Taxes', description},
-			global: {plugins: [createI18n({legacy: false, locale: 'en', messages: {en}})]},
+			global: {plugins: [VueQueryPlugin, createI18n({legacy: false, locale: 'en', messages: {en}})]},
 		})
 		return {
 			wrapper,

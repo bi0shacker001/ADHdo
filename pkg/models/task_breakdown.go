@@ -30,15 +30,25 @@ const maxBreakdownEffort = 20
 type TaskBreakdownPlan struct {
 	StepEffort int
 	Steps      []string
+	Efforts    []int
 }
 
 func (plan TaskBreakdownPlan) tasks() ([]*Task, error) {
-	if plan.StepEffort < 1 || plan.StepEffort > maxBreakdownEffort {
+	if len(plan.Efforts) == 0 && (plan.StepEffort < 1 || plan.StepEffort > maxBreakdownEffort) {
 		return nil, InvalidFieldErrorWithMessage([]string{"step_effort"}, "Choose a whole number from 1 to 20 per step.")
 	}
 	count := len(plan.Steps)
 	if count < 1 || count > MaxTasksPerBulkCreation {
 		return nil, InvalidFieldErrorWithMessage([]string{"steps"}, fmt.Sprintf("Include between 1 and %d steps.", MaxTasksPerBulkCreation))
+	}
+
+	if len(plan.Efforts) != 0 && len(plan.Efforts) != count {
+		return nil, InvalidFieldErrorWithMessage([]string{"efforts"}, "Provide one effort for each step.")
+	}
+	for _, effort := range plan.Efforts {
+		if effort < 1 || effort > maxBreakdownEffort {
+			return nil, InvalidFieldErrorWithMessage([]string{"efforts"}, "Choose a whole number from 1 to 20 per step.")
+		}
 	}
 
 	tasks := make([]*Task, 0, count)
@@ -88,8 +98,13 @@ func CreateTaskBreakdown(s *xorm.Session, a web.Auth, parentID int64, plan TaskB
 		return nil, InvalidFieldErrorWithMessage([]string{"parent"}, "This task already has subtasks.")
 	}
 
-	for _, task := range tasks {
-		assignEffort(task, plan.StepEffort)
+	for index, task := range tasks {
+		task.TaskType = locked[parentID].TaskType
+		effort := plan.StepEffort
+		if len(plan.Efforts) > 0 {
+			effort = plan.Efforts[index]
+		}
+		assignEffort(task, effort)
 	}
 	if err := createTasksInViews(s, locked[parentID].ProjectID, tasks, a, true, true, false, views); err != nil {
 		return nil, err

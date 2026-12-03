@@ -1207,6 +1207,8 @@
     },
     "breakdown": {
       "open": "Too big",
+      "save": "Save steps",
+      "effortForStep": "Effort for step {number}",
       "scope": "Scope or context (optional)",
       "scopeHint": "Add constraints or list known actions, one per bullet.",
       "suggest": "Suggest steps",

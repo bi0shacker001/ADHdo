@@ -91,7 +91,10 @@ func buildTaskPlan(tasks []*Task, now time.Time, budget int64) TaskPlan {
 		hasSteps := slices.ContainsFunc(task.RelatedTasks[RelationKindSubtask], func(step *Task) bool {
 			return step.DeletedAt.IsZero()
 		})
-		if !task.Done && task.Effort != nil && *task.Effort > 0 && !hasSteps {
+		blocked := slices.ContainsFunc(task.RelatedTasks[RelationKindBlocked], func(predecessor *Task) bool {
+			return predecessor.DeletedAt.IsZero() && !predecessor.Done
+		})
+		if !task.Done && task.Effort != nil && *task.Effort > 0 && !hasSteps && !blocked {
 			candidates = append(candidates, task)
 		}
 	}

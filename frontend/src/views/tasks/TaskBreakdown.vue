@@ -1,14 +1,17 @@
 <template>
 	<section>
+		<p v-if="summary?.has_steps">
+			{{ t('task.breakdown.parentEffort', {effort: summary.effort}) }}
+		</p>
 		<XButton
-			v-if="!open"
+			v-if="!open && !summary?.has_steps && canWrite"
 			ref="openButton"
 			variant="secondary"
 			@click="start"
 		>
 			{{ t('task.breakdown.open') }}
 		</XButton>
-		<template v-else>
+		<template v-else-if="open">
 			<h2 class="task-section-title">
 				{{ t('task.breakdown.open') }}
 			</h2>
@@ -38,6 +41,16 @@
 						v-model="step.title"
 						class="input"
 						:aria-label="t('task.breakdown.step', {number: index + 1})"
+					>
+					<input
+						v-if="taskId"
+						v-model.number="step.effort"
+						class="input"
+						type="number"
+						:min="MIN_EFFORT"
+						:max="MAX_EFFORT"
+						:aria-label="t('task.breakdown.effortForStep', {number: index + 1})"
+						:placeholder="String(validStepEffort ?? '')"
 					>
 					<XButton
 						variant="secondary"
@@ -103,13 +116,21 @@
 					<p>{{ t('task.breakdown.parentEffort', {effort: parentEffort}) }}</p>
 					<p>
 						<strong>{{ t('task.breakdown.ready') }}</strong>
-						{{ t('task.breakdown.readyStep', {step: readyStep, effort: validStepEffort}) }}
+						{{ t('task.breakdown.readyStep', {step: readyStep, effort: effortFor(steps[0]?.effort)}) }}
 					</p>
 				</template>
 			</div>
-			<p>{{ t('task.breakdown.previewOnly') }}</p>
+			<XButton
+				v-if="taskId"
+				:disabled="!readyStep || !canWrite || saving"
+				:loading="saving"
+				@click="save"
+			>
+				{{ t('task.breakdown.save') }}
+			</XButton>
 			<XButton
 				variant="secondary"
+				:disabled="saving"
 				@click="cancel"
 			>
 				{{ t('misc.cancel') }}
@@ -120,6 +141,8 @@
 
 <script setup lang="ts">
 import {computed, nextTick, ref} from 'vue'
+import {useMutation, useQuery} from '@tanstack/vue-query'
+import {saveTaskBreakdownOptions, taskBreakdownQuery} from '@/client/queries/taskBreakdown'
 import {useI18n} from 'vue-i18n'
 
 import XButton from '@/components/input/Button.vue'
@@ -134,13 +157,17 @@ import {
 	stepsFromScope,
 } from './taskBreakdown'
 
-const props = defineProps<{title: string, description: string}>()
+const props = withDefaults(defineProps<{title: string, description: string, taskId?: number, canWrite?: boolean}>(), {
+	canWrite: true,
+})
+const {data: summary} = useQuery(computed(() => taskBreakdownQuery(props.taskId ?? 0, !!props.taskId)))
+const {mutateAsync, isPending: saving} = useMutation(saveTaskBreakdownOptions())
 const {t} = useI18n()
 const open = ref(false)
 const openButton = ref<InstanceType<typeof XButton> | null>(null)
 const scopeInput = ref<HTMLTextAreaElement | null>(null)
 const scope = ref('')
-const steps = ref<{id: number, title: string}[]>([])
+const steps = ref<{id: number, title: string, effort?: number | ''}[]>([])
 const stepEffort = ref<number | ''>(DEFAULT_STEP_EFFORT)
 const estimateVisible = ref(false)
 const capacityReached = ref(false)
@@ -151,7 +178,11 @@ const validStepEffort = computed(() => {
 	return typeof effort === 'number' && Number.isInteger(effort)
 		&& effort >= MIN_EFFORT && effort <= MAX_EFFORT ? effort : null
 })
-const parentEffort = computed(() => validStepEffort.value === null ? null : steps.value.length * validStepEffort.value)
+function effortFor(override?: number | '') {
+	return override === '' || override === undefined ? validStepEffort.value : override
+}
+
+const parentEffort = computed(() => steps.value.reduce((total, step) => total + (effortFor(step.effort) ?? 0), 0))
 const estimate = computed(() => estimateBreakdownEffort(
 	props.title,
 	props.description,
@@ -160,7 +191,10 @@ const estimate = computed(() => estimateBreakdownEffort(
 ))
 const hasLongStep = computed(() => steps.value.some(step => [...step.title.trim()].length > MAX_STEP_TITLE))
 const readyStep = computed(() => {
-	if (validStepEffort.value === null || hasLongStep.value || steps.value.some(step => !step.title.trim())) {
+	if (hasLongStep.value || steps.value.some(step => {
+		const effort = effortFor(step.effort)
+		return !step.title.trim() || effort === null || !Number.isInteger(effort) || effort < MIN_EFFORT || effort > MAX_EFFORT
+	})) {
 		return ''
 	}
 	return steps.value[0]?.title.trim()
@@ -197,6 +231,19 @@ function suggest() {
 	} else if (!steps.value.length) {
 		addStep(t('task.breakdown.clarify'))
 	}
+}
+
+async function save() {
+	if (!props.taskId || !readyStep.value || saving.value) return
+	try {
+		await mutateAsync({
+			task: props.taskId,
+			steps: steps.value.map(step => ({title: step.title.trim(), effort: effortFor(step.effort)!})),
+		})
+	} catch {
+		return // The task mutation surfaces the error and preserves the draft.
+	}
+	await cancel()
 }
 
 async function cancel() {

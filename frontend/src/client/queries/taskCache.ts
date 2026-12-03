@@ -10,6 +10,7 @@ import {
 } from './tasks'
 import {kanbanKeys, type BoardData} from './kanban'
 import {totalPagesFor} from './pagination'
+import {taskBreakdownKey} from './taskBreakdown'
 import {taskPlanKey} from './taskPlan'
 import {getCachedProject} from './projects'
 
@@ -208,6 +209,7 @@ export async function invalidateTaskMembership(
 		client.invalidateQueries({queryKey: taskKeys.lists, refetchType}),
 		client.invalidateQueries({queryKey: taskKeys.allLists, refetchType}),
 		client.invalidateQueries({queryKey: taskPlanKey}),
+		client.invalidateQueries({queryKey: taskBreakdownKey}),
 		// Refetching a board returns only the first page per bucket, so mutations patch it instead of refetching.
 		client.invalidateQueries({queryKey: kanbanKeys.all, refetchType: 'none'}),
 		...(id === undefined ? [] : [client.invalidateQueries({queryKey: [...taskKeys.details, id], refetchType})]),

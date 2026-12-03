@@ -101,8 +101,10 @@
 					</div>
 
 					<TaskBreakdown
-						v-if="canWrite && !task.done"
+						v-if="task.id"
 						:key="task.id"
+						:task-id="task.id"
+						:can-write="canWrite && !task.done"
 						:title="task.title"
 						:description="task.description ?? ''"
 						class="details d-print-none"
