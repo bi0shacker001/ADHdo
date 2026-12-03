@@ -36,6 +36,7 @@ import EditLabels from '@/components/tasks/partials/EditLabels.vue'
 import PercentDoneSelect from '@/components/tasks/partials/PercentDoneSelect.vue'
 import Datepicker from '@/components/input/Datepicker.vue'
 import RelatedTasks from '@/components/tasks/partials/RelatedTasks.vue'
+import TaskBreakdown from './TaskBreakdown.vue'
 import TaskDetailView from './TaskDetailView.vue'
 
 enableAutoUnmount(afterEach)
@@ -312,6 +313,7 @@ describe('TaskDetailView property sidebar', () => {
 
 		expect(wrapper.find('.property-due-date').exists()).toBe(true)
 		expect(wrapper.find('.property-labels').exists()).toBe(true)
+		expect(wrapper.findComponent(TaskBreakdown).exists()).toBe(true)
 		expect(wrapper.find('.property-due-date').classes()).not.toContain('is-set')
 	})
 
@@ -324,6 +326,7 @@ describe('TaskDetailView property sidebar', () => {
 		expect(wrapper.find('.property-labels').exists()).toBe(false)
 		expect(wrapper.find('.property-priority').exists()).toBe(false)
 		expect(wrapper.find('.sidebar-toolbar').exists()).toBe(false)
+		expect(wrapper.findComponent(TaskBreakdown).exists()).toBe(false)
 	})
 
 	it.each([

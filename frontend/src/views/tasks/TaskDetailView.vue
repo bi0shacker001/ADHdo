@@ -100,6 +100,14 @@
 						/>
 					</div>
 
+					<TaskBreakdown
+						v-if="canWrite && !task.done"
+						:key="task.id"
+						:title="task.title"
+						:description="task.description ?? ''"
+						class="details d-print-none"
+					/>
+
 					<!-- Reactions -->
 					<Reactions
 						:model-value="task.reactions"
@@ -630,6 +638,7 @@ import {TASK_REPEAT_MODES} from '@/types/IRepeatMode'
 import {REMINDER_PERIOD_RELATIVE_TO_TYPES} from '@/types/IReminderPeriodRelativeTo'
 import {playPopSound} from '@/helpers/playPop'
 import {isTypingTarget, matchesKey, parseKey} from '@/helpers/shortcut'
+import TaskBreakdown from './TaskBreakdown.vue'
 import {taskLoadErrorAction} from './taskDetailError'
 import TaskInTrashNotice from '@/components/tasks/partials/TaskInTrashNotice.vue'
 import ProjectInTrashNotice from '@/components/project/ProjectInTrashNotice.vue'
