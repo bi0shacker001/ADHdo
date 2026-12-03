@@ -53,6 +53,12 @@ const router = createRouter({
 			component: () => import('@/views/Home.vue'),
 		},
 		{
+			path: '/self-care',
+			name: 'tasks.self-care',
+			component: () => import('@/views/tasks/SelfCare.vue'),
+			meta: {requiresUserAccount: true},
+		},
+		{
 			path: '/:pathMatch(.*)*',
 			name: 'not-found',
 			component: NotFoundComponent,
@@ -639,6 +645,10 @@ router.beforeEach(async (to, from) => {
 	const authStore = useAuthStore()
 
 	await authStore.checkAuth()
+
+	if (to.meta.requiresUserAccount && authStore.authLinkShare) {
+		return {name: 'not-found'}
+	}
 
 	if (to.meta?.requiresAdminPanel) {
 		// Also awaits config hydration, so the license check doesn't race the empty default.
