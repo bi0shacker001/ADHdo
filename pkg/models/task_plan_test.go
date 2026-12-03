@@ -89,3 +89,29 @@ func TestTaskPlanRecurrence(t *testing.T) {
 	require.False(t, next.Done)
 	require.Equal(t, time.Date(2026, time.December, 31, 12, 0, 0, 0, time.UTC), next.DueDate)
 }
+
+func TestTaskPlanBudgetsLeavesIndependentlyOfParentEstimate(t *testing.T) {
+	now := time.Date(2026, time.December, 3, 12, 0, 0, 0, time.UTC)
+	leaves := []*Task{
+		{ID: 3, Effort: Ptr(5)},
+		{ID: 4, Effort: Ptr(5)},
+		{ID: 5, Effort: Ptr(5)},
+		{ID: 6, Effort: Ptr(5)},
+		{ID: 7, Effort: Ptr(5)},
+	}
+	group := &Task{ID: 2, RelatedTasks: RelatedTaskMap{RelationKindSubtask: leaves[3:]}}
+	parent := &Task{
+		ID: 1, Effort: Ptr(12),
+		RelatedTasks: RelatedTaskMap{RelationKindSubtask: append([]*Task{group}, leaves[:3]...)},
+	}
+	tasks := append([]*Task{parent, group}, leaves...)
+	plan := buildTaskPlan(tasks, now, 25)
+	require.Equal(t, int64(25), plan.Used)
+	require.Len(t, plan.Selected, len(leaves))
+	for i, item := range plan.Selected {
+		require.Equal(t, leaves[i].ID, item.ID)
+		require.Equal(t, 5, item.Effort)
+	}
+	require.Empty(t, plan.Conflicts)
+	require.Empty(t, plan.Unfit)
+}
