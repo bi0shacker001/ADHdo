@@ -88,3 +88,37 @@ func TestTaskPlanV2(t *testing.T) {
 	require.True(t, task.DoneAt.IsZero())
 	require.True(t, task.DueDate.IsZero())
 }
+
+func TestTaskBreakdownV2(t *testing.T) {
+	e, err := setupTestEnv()
+	require.NoError(t, err)
+	token := humaTokenFor(t, &testuser1)
+	rec := humaRequest(t, e, http.MethodPost, "/api/v2/projects/1/tasks", `{"title":"Synthetic parent","effort":12}`, token, "")
+	require.Equal(t, http.StatusCreated, rec.Code, "%s", rec.Body.String())
+	var parent models.Task
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &parent))
+	path := fmt.Sprintf("/api/v2/tasks/%d/breakdown", parent.ID)
+
+	steps := `{"steps":[{"title":"Step A","effort":5},{"title":"Step B","effort":5},{"title":"Step C","effort":5},{"title":"Step D","effort":5},{"title":"Step E","effort":5}]}`
+	rec = humaRequest(t, e, http.MethodPost, path, steps, token, "")
+	require.Equal(t, http.StatusCreated, rec.Code, "%s", rec.Body.String())
+	rec = humaRequest(t, e, http.MethodGet, path, "", token, "")
+	require.Equal(t, http.StatusOK, rec.Code, "%s", rec.Body.String())
+	require.JSONEq(t, `{"effort":25,"has_steps":true}`, rec.Body.String())
+
+	rec = humaRequest(t, e, http.MethodGet, "/api/v2/task-plan?budget=25&timezone=UTC", "", token, "")
+	require.Equal(t, http.StatusOK, rec.Code, "%s", rec.Body.String())
+	var plan models.TaskPlan
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &plan))
+	require.Len(t, plan.Selected, 1)
+	require.Equal(t, "Step A", plan.Selected[0].Title)
+
+	stepPath := fmt.Sprintf("/api/v2/tasks/%d", plan.Selected[0].ID)
+	rec = humaRequest(t, e, http.MethodPatch, stepPath, `[{"op":"add","path":"/effort","value":7}]`, token, "application/json-patch+json")
+	require.Equal(t, http.StatusOK, rec.Code, "%s", rec.Body.String())
+	rec = humaRequest(t, e, http.MethodGet, path, "", token, "")
+	require.JSONEq(t, `{"effort":27,"has_steps":true}`, rec.Body.String())
+
+	rec = humaRequest(t, e, http.MethodGet, path, "", humaTokenFor(t, &testuser15), "")
+	require.Equal(t, http.StatusForbidden, rec.Code, "%s", rec.Body.String())
+}
