@@ -58,16 +58,16 @@
 			</ol>
 			<XButton
 				variant="secondary"
-				:disabled="steps.length >= MAX_EFFORT"
+				:disabled="steps.length >= MAX_BREAKDOWN_STEPS"
 				@click="addStep('')"
 			>
 				{{ t('task.breakdown.add') }}
 			</XButton>
 			<div>
 				<label>
-					{{ t('task.breakdown.total') }}
+					{{ t('task.breakdown.stepEffort') }}
 					<input
-						v-model.number="budget"
+						v-model.number="stepEffort"
 						class="input"
 						type="number"
 						:min="MIN_EFFORT"
@@ -87,40 +87,25 @@
 						{{ t('task.breakdown.assumptions', {steps: estimate.stepCount, points: estimate.detailPoints}) }}
 						{{ estimate.missingContext ? t('task.breakdown.missingContext') : t('task.breakdown.unknowns') }}
 					</p>
-					<XButton
-						variant="secondary"
-						@click="budget = estimate.effort"
-					>
-						{{ t('task.breakdown.useEstimate') }}
-					</XButton>
 				</div>
 			</div>
 			<div aria-live="polite">
 				<p v-if="capacityReached">
-					{{ t('task.breakdown.capacity') }}
+					{{ t('task.breakdown.capacity', {limit: MAX_BREAKDOWN_STEPS}) }}
 				</p>
 				<p v-if="hasLongStep">
 					{{ t('task.breakdown.longStep', {limit: MAX_STEP_TITLE}) }}
 				</p>
-				<p v-if="budget !== '' && validBudget === null">
-					{{ t('task.breakdown.invalidTotal') }}
+				<p v-if="validStepEffort === null">
+					{{ t('task.breakdown.invalidStepEffort') }}
 				</p>
-				<p v-if="validBudget && steps.length && split.effort === null">
-					{{ steps.length > validBudget ? t('task.breakdown.insufficient') : t('task.breakdown.nondivisible') }}
-					{{ t('task.breakdown.countChoices', {counts: split.counts.join(', ')}) }}
-				</p>
-				<XButton
-					v-for="choice in budgetChoices"
-					:key="choice"
-					variant="secondary"
-					@click="budget = choice"
-				>
-					{{ t('task.breakdown.setBudget', {choice}) }}
-				</XButton>
-				<p v-if="readyStep">
-					<strong>{{ t('task.breakdown.ready') }}</strong>
-					{{ t('task.breakdown.readyStep', {step: readyStep, effort: split.effort}) }}
-				</p>
+				<template v-if="readyStep">
+					<p>{{ t('task.breakdown.parentEffort', {effort: parentEffort}) }}</p>
+					<p>
+						<strong>{{ t('task.breakdown.ready') }}</strong>
+						{{ t('task.breakdown.readyStep', {step: readyStep, effort: validStepEffort}) }}
+					</p>
+				</template>
 			</div>
 			<p>{{ t('task.breakdown.previewOnly') }}</p>
 			<XButton
@@ -139,8 +124,9 @@ import {useI18n} from 'vue-i18n'
 
 import XButton from '@/components/input/Button.vue'
 import {
-	equalEffortSplit,
+	DEFAULT_STEP_EFFORT,
 	estimateBreakdownEffort,
+	MAX_BREAKDOWN_STEPS,
 	MAX_EFFORT,
 	MAX_STEP_TITLE,
 	MIN_EFFORT,
@@ -155,33 +141,26 @@ const openButton = ref<InstanceType<typeof XButton> | null>(null)
 const scopeInput = ref<HTMLTextAreaElement | null>(null)
 const scope = ref('')
 const steps = ref<{id: number, title: string}[]>([])
-const budget = ref<number | ''>('')
+const stepEffort = ref<number | ''>(DEFAULT_STEP_EFFORT)
 const estimateVisible = ref(false)
 const capacityReached = ref(false)
 let nextStepId = 0
 
-const validBudget = computed(() => typeof budget.value === 'number' && Number.isInteger(budget.value)
-	&& budget.value >= MIN_EFFORT && budget.value <= MAX_EFFORT ? budget.value : null)
-const split = computed(() => equalEffortSplit(validBudget.value, steps.value.length))
-const budgetChoices = computed(() => {
-	const total = validBudget.value
-	if (total === null || split.value.effort !== null) {
-		return []
-	}
-	return [
-		split.value.budgets.filter(choice => choice < total).at(-1),
-		split.value.budgets.find(choice => choice > total),
-	].filter(choice => choice !== undefined)
+const validStepEffort = computed(() => {
+	const effort = stepEffort.value
+	return typeof effort === 'number' && Number.isInteger(effort)
+		&& effort >= MIN_EFFORT && effort <= MAX_EFFORT ? effort : null
 })
+const parentEffort = computed(() => validStepEffort.value === null ? null : steps.value.length * validStepEffort.value)
 const estimate = computed(() => estimateBreakdownEffort(
 	props.title,
 	props.description,
 	scope.value,
-	steps.value.filter(step => step.title.trim()).length,
+	new Set([...stepsFromDescription(props.description), ...stepsFromScope(scope.value)]).size,
 ))
 const hasLongStep = computed(() => steps.value.some(step => [...step.title.trim()].length > MAX_STEP_TITLE))
 const readyStep = computed(() => {
-	if (split.value.effort === null || hasLongStep.value || steps.value.some(step => !step.title.trim())) {
+	if (validStepEffort.value === null || hasLongStep.value || steps.value.some(step => !step.title.trim())) {
 		return ''
 	}
 	return steps.value[0]?.title.trim()
@@ -201,8 +180,8 @@ function moveUp(index: number) {
 
 async function start() {
 	const source = stepsFromDescription(props.description)
-	capacityReached.value = source.length > MAX_EFFORT
-	source.slice(0, MAX_EFFORT).forEach(addStep)
+	capacityReached.value = source.length > MAX_BREAKDOWN_STEPS
+	source.slice(0, MAX_BREAKDOWN_STEPS).forEach(addStep)
 	open.value = true
 	await nextTick()
 	scopeInput.value?.focus()
@@ -212,7 +191,7 @@ function suggest() {
 	const source = stepsFromScope(scope.value)
 	if (source.length) {
 		const newSteps = [...new Set(source)].filter(title => !steps.value.some(step => step.title === title))
-		const space = MAX_EFFORT - steps.value.length
+		const space = MAX_BREAKDOWN_STEPS - steps.value.length
 		capacityReached.value = newSteps.length > space
 		newSteps.slice(0, space).forEach(addStep)
 	} else if (!steps.value.length) {
@@ -224,7 +203,7 @@ async function cancel() {
 	open.value = false
 	scope.value = ''
 	steps.value = []
-	budget.value = ''
+	stepEffort.value = DEFAULT_STEP_EFFORT
 	estimateVisible.value = false
 	capacityReached.value = false
 	await nextTick()

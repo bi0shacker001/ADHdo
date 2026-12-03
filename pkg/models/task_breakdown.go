@@ -14,7 +14,6 @@
 // You should have received a copy of the GNU Affero General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-
 package models
 
 import (
@@ -29,34 +28,31 @@ const maxBreakdownEffort = 20
 
 // TaskBreakdownPlan is the explicitly confirmed input. Slice order is execution order.
 type TaskBreakdownPlan struct {
-	Total int
-	Steps []string
+	StepEffort int
+	Steps      []string
 }
 
-func (plan TaskBreakdownPlan) tasks() ([]*Task, int, error) {
-	if plan.Total < 1 || plan.Total > maxBreakdownEffort {
-		return nil, 0, InvalidFieldErrorWithMessage([]string{"total"}, "Choose a whole number from 1 to 20.")
+func (plan TaskBreakdownPlan) tasks() ([]*Task, error) {
+	if plan.StepEffort < 1 || plan.StepEffort > maxBreakdownEffort {
+		return nil, InvalidFieldErrorWithMessage([]string{"step_effort"}, "Choose a whole number from 1 to 20 per step.")
 	}
 	count := len(plan.Steps)
-	if count == 0 || count > plan.Total {
-		return nil, 0, InvalidFieldErrorWithMessage([]string{"steps"}, "Include at least one step and allow at least one point per step.")
-	}
-	if plan.Total%count != 0 {
-		return nil, 0, InvalidFieldErrorWithMessage([]string{"total", "steps"}, "Change the total or step count to split the effort evenly.")
+	if count < 1 || count > MaxTasksPerBulkCreation {
+		return nil, InvalidFieldErrorWithMessage([]string{"steps"}, fmt.Sprintf("Include between 1 and %d steps.", MaxTasksPerBulkCreation))
 	}
 
 	tasks := make([]*Task, 0, count)
 	for i, title := range plan.Steps {
 		task := &Task{Title: strings.TrimSpace(title)}
 		if task.Title == "" {
-			return nil, 0, InvalidFieldErrorWithMessage([]string{"steps"}, fmt.Sprintf("Step %d needs a title.", i+1))
+			return nil, InvalidFieldErrorWithMessage([]string{"steps"}, fmt.Sprintf("Step %d needs a title.", i+1))
 		}
 		if err := validateTaskLimits(task, nil); err != nil {
-			return nil, 0, ErrInvalidTaskInBulkCreation{Index: i, Err: err}
+			return nil, ErrInvalidTaskInBulkCreation{Index: i, Err: err}
 		}
 		tasks = append(tasks, task)
 	}
-	return tasks, plan.Total / count, nil
+	return tasks, nil
 }
 
 // CreateTaskBreakdown creates native subtasks and an immediate predecessor for each
@@ -71,7 +67,7 @@ func CreateTaskBreakdown(s *xorm.Session, a web.Auth, parentID int64, plan TaskB
 	if !allowed {
 		return nil, ErrGenericForbidden{}
 	}
-	tasks, effort, err := plan.tasks()
+	tasks, err := plan.tasks()
 	if err != nil {
 		return nil, err
 	}
@@ -93,7 +89,7 @@ func CreateTaskBreakdown(s *xorm.Session, a web.Auth, parentID int64, plan TaskB
 	}
 
 	for _, task := range tasks {
-		assignEffort(task, effort)
+		assignEffort(task, plan.StepEffort)
 	}
 	if err := createTasksInViews(s, locked[parentID].ProjectID, tasks, a, true, true, false, views); err != nil {
 		return nil, err
@@ -111,4 +107,49 @@ func CreateTaskBreakdown(s *xorm.Session, a web.Auth, parentID int64, plan TaskB
 		}
 	}
 	return tasks, nil
+}
+
+// TaskBreakdownEffort reads the current sum of visible leaf efforts beneath an
+// existing parent. The bool reports whether it has any visible live subtasks.
+// effortOf reads the scheduler-owned estimate. Missing estimates contribute zero.
+func TaskBreakdownEffort(s *xorm.Session, a web.Auth, parentID int64, effortOf func(*Task) int) (int64, bool, error) {
+	parent := &Task{ID: parentID}
+	canRead, _, err := parent.CanRead(s, a)
+	if err != nil || !canRead {
+		if err == nil {
+			err = ErrGenericForbidden{}
+		}
+		return 0, false, err
+	}
+
+	var total int64
+	hasSteps := false
+	seen := map[int64]bool{parentID: true}
+	pending := []*Task{parent}
+	for len(pending) > 0 {
+		task := pending[len(pending)-1]
+		pending = pending[:len(pending)-1]
+		task.RelatedTasks = make(RelatedTaskMap)
+		if err := addRelatedTasksToTasks(s, []int64{task.ID}, map[int64]*Task{task.ID: task}, a); err != nil {
+			return 0, false, err
+		}
+
+		hasChildren := false
+		for _, child := range task.RelatedTasks[RelationKindSubtask] {
+			if !child.DeletedAt.IsZero() {
+				continue
+			}
+			hasChildren = true
+			if !seen[child.ID] {
+				seen[child.ID] = true
+				pending = append(pending, child)
+			}
+		}
+		if task.ID == parentID {
+			hasSteps = hasChildren
+		} else if !hasChildren {
+			total += int64(effortOf(task))
+		}
+	}
+	return total, hasSteps, nil
 }

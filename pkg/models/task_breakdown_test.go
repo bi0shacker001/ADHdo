@@ -14,7 +14,6 @@
 // You should have received a copy of the GNU Affero General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-
 package models
 
 import (
@@ -31,7 +30,7 @@ import (
 func TestCreateTaskBreakdown(t *testing.T) {
 	const parentID = 4
 	owner := &user.User{ID: 1}
-	plan := TaskBreakdownPlan{Total: 6, Steps: []string{"  Gather receipts  ", "Sort receipts", "File receipts"}}
+	plan := TaskBreakdownPlan{StepEffort: 5, Steps: []string{"  Gather receipts  ", "Sort receipts", "File receipts", "Check payment", "Submit return"}}
 
 	t.Run("creates equal effort subtasks and one unblocked first step", func(t *testing.T) {
 		db.LoadAndAssertFixtures(t)
@@ -43,8 +42,8 @@ func TestCreateTaskBreakdown(t *testing.T) {
 			efforts = append(efforts, effort)
 		})
 		require.NoError(t, err)
-		require.Len(t, tasks, 3)
-		assert.Equal(t, []int{2, 2, 2}, efforts)
+		require.Len(t, tasks, 5)
+		assert.Equal(t, []int{5, 5, 5, 5, 5}, efforts)
 		assert.Equal(t, "Gather receipts", tasks[0].Title)
 		require.NoError(t, s.Commit())
 		events.CleanupPending(s)
@@ -100,10 +99,10 @@ func TestCreateTaskBreakdown(t *testing.T) {
 		name string
 		plan TaskBreakdownPlan
 	}{
-		{"insufficient", TaskBreakdownPlan{Total: 2, Steps: plan.Steps}},
-		{"nondivisible", TaskBreakdownPlan{Total: 5, Steps: plan.Steps}},
-		{"no steps", TaskBreakdownPlan{Total: 5}},
-		{"blank step", TaskBreakdownPlan{Total: 1, Steps: []string{"  "}}},
+		{"zero effort", TaskBreakdownPlan{StepEffort: 0, Steps: plan.Steps}},
+		{"effort above 20", TaskBreakdownPlan{StepEffort: 21, Steps: plan.Steps}},
+		{"no steps", TaskBreakdownPlan{StepEffort: 5}},
+		{"blank step", TaskBreakdownPlan{StepEffort: 1, Steps: []string{"  "}}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			db.LoadAndAssertFixtures(t)
@@ -120,4 +119,39 @@ func TestCreateTaskBreakdown(t *testing.T) {
 			})
 		})
 	}
+}
+
+func TestTaskBreakdownEffort(t *testing.T) {
+	db.LoadAndAssertFixtures(t)
+	const parentID = 4
+	owner := &user.User{ID: 1}
+	s := db.NewSession()
+	defer s.Close()
+	defer events.CleanupPending(s)
+
+	plan := TaskBreakdownPlan{StepEffort: 5, Steps: []string{"A", "B", "C", "D"}}
+	efforts := map[string]int{"task #4 low prio": 12}
+	assign := func(task *Task, effort int) { efforts[task.Title] = effort }
+	readEffort := func(task *Task) int { return efforts[task.Title] }
+
+	children, err := CreateTaskBreakdown(s, owner, parentID, plan, assign)
+	require.NoError(t, err)
+	total, isGroup, err := TaskBreakdownEffort(s, owner, parentID, readEffort)
+	require.NoError(t, err)
+	assert.True(t, isGroup)
+	assert.EqualValues(t, 20, total)
+
+	_, err = CreateTaskBreakdown(s, owner, children[0].ID, TaskBreakdownPlan{
+		StepEffort: 5,
+		Steps:      []string{"A1", "A2"},
+	}, assign)
+	require.NoError(t, err)
+	total, _, err = TaskBreakdownEffort(s, owner, parentID, readEffort)
+	require.NoError(t, err)
+	assert.EqualValues(t, 25, total)
+
+	efforts["A1"] = 6
+	total, _, err = TaskBreakdownEffort(s, owner, parentID, readEffort)
+	require.NoError(t, err)
+	assert.EqualValues(t, 26, total)
 }
