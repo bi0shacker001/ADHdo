@@ -52,7 +52,7 @@ test('expands the existing Home quick add and saves a single complete task', asy
 	await expect(taskType.locator('option[value="self_care"]')).toBeDisabled()
 	await expect(page.getByText('Choose a private area for self-care.')).toBeVisible()
 	await taskType.selectOption('household_chore')
-	await page.getByLabel('Effort points').selectOption('5')
+	await page.getByLabel('Effort points', {exact: true}).selectOption('5')
 	await page.getByRole('button', {name: /Due date.*Choose/i}).click()
 	const datePopup = page.getByRole('dialog', {name: 'Due date'})
 	await datePopup.getByRole('button', {name: 'Tomorrow'}).click()
@@ -61,7 +61,7 @@ test('expands the existing Home quick add and saves a single complete task', asy
 	await expect(title).toBeFocused()
 	await details.click()
 	await expect(description).toHaveValue('Keep the <fragile> items separate.')
-	await expect(page.getByLabel('Effort points')).toHaveValue('5')
+	await expect(page.getByLabel('Effort points', {exact: true})).toHaveValue('5')
 	expect(requests).toHaveLength(1)
 
 	await title.fill('  ')
