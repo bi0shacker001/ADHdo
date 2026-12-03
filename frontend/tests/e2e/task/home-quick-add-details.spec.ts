@@ -10,8 +10,12 @@ function isTaskCreate(request: Request) {
 }
 
 test('expands the existing Home quick add and saves a single complete task', async ({page, apiContext}) => {
-	const [{id: projectId}] = await ProjectFactory.create(1, {title: 'Family area', area_visibility: 'project'})
+	const [{id: projectId}, {id: privateId}] = await ProjectFactory.create(2, {
+		title: (index: number) => index === 1 ? 'Family area' : 'Personal area',
+		area_visibility: (index: number) => index === 1 ? 'project' : 'private',
+	})
 	await createDefaultViews(projectId)
+	await createDefaultViews(privateId, 5)
 	const [user] = await UserFactory.create(1, {id: 1, default_project_id: projectId})
 	await login(page, apiContext, user)
 	await page.goto('/')
@@ -40,7 +44,14 @@ test('expands the existing Home quick add and saves a single complete task', asy
 	await expect(title).toHaveValue('Plan the hallway cleanup')
 	await destination.selectOption(String(projectId))
 	await description.fill('Keep the <fragile> items separate.')
-	await page.getByLabel('Task type').selectOption('household_chore')
+	const taskType = page.getByLabel('Task type')
+	await expect(taskType.locator('option[value="self_care"]')).toHaveCount(0)
+	await destination.selectOption(String(privateId))
+	await taskType.selectOption('self_care')
+	await destination.selectOption(String(projectId))
+	await expect(taskType.locator('option[value="self_care"]')).toBeDisabled()
+	await expect(page.getByText('Choose a private area for self-care.')).toBeVisible()
+	await taskType.selectOption('household_chore')
 	await page.getByLabel('Effort points').selectOption('5')
 	await page.getByRole('button', {name: /Due date.*Choose/i}).click()
 	const datePopup = page.getByRole('dialog', {name: 'Due date'})
