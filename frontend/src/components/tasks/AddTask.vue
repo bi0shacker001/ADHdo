@@ -2,6 +2,7 @@
 	<div
 		ref="taskAdd"
 		class="task-add"
+		@keydown.esc="handleEscape"
 	>
 		<div class="add-task__field field">
 			<p class="control task-input-wrapper">
@@ -23,31 +24,101 @@
 					:class="{'textarea-empty': newTaskTitle === ''}"
 					:placeholder="$t('project.list.addPlaceholder')"
 					rows="1"
+					:readonly="submitting || undefined"
 					@keydown="resetEmptyTitleError"
 					@keydown.enter="handleEnter"
-					@keydown.esc="blurTaskInput"
 				/>
 				<QuickAddMagic
+					v-if="!expanded"
 					:highlight-hint-icon="taskAddHovered"
 				/>
 			</p>
-			<p class="control">
+			<p v-if="!expanded" class="control">
 				<XButton
 					class="add-task-button"
-					:disabled="newTaskTitle === '' || showLoading || undefined"
+					:disabled="newTaskTitle === '' || submitting || showLoading || undefined"
 					icon="plus"
 					:loading="loading"
 					:aria-label="$t('project.list.add')"
-					@click="addTask()"
+					@click="submit()"
 				>
 					<span class="button-text">
 						{{ $t('project.list.add') }}
 					</span>
 				</XButton>
 			</p>
+			<p v-if="expandable" class="control">
+				<XButton
+					variant="secondary"
+					:aria-controls="detailsId"
+					:aria-expanded="expanded"
+					:disabled="submitting"
+					@click="toggleDetails"
+				>
+					{{ $t(expanded ? 'task.quickAdd.hideDetails' : 'task.quickAdd.showDetails') }}
+				</XButton>
+			</p>
+		</div>
+		<div v-if="expandable" v-show="expanded" :id="detailsId" class="pbs-3 has-text-start">
+			<fieldset :disabled="submitting">
+				<div class="field">
+					<label class="label" :for="`${detailsId}-project`">{{ $t('task.quickAdd.project') }}</label>
+					<select :id="`${detailsId}-project`" ref="projectInput" v-model.number="draft.projectId" class="input">
+						<option :value="0">{{ $t('task.quickAdd.chooseProject') }}</option>
+						<option v-for="project in writableProjects" :key="project.id" :value="project.id">{{ project.title }}</option>
+					</select>
+				</div>
+				<div class="field">
+					<label class="label" :for="`${detailsId}-description`">{{ $t('task.quickAdd.description') }}</label>
+					<textarea :id="`${detailsId}-description`" v-model="draft.description" class="textarea" rows="3" />
+				</div>
+				<div class="field">
+					<label class="label" :for="`${detailsId}-type`">{{ $t('functionalArea.taskType') }}</label>
+					<select :id="`${detailsId}-type`" v-model="draft.taskType" class="input">
+						<option value="ordinary">{{ $t('functionalArea.ordinary') }}</option>
+						<option value="household_chore">{{ $t('functionalArea.household_chore') }}</option>
+						<option v-if="isPrivateDraftProject || draft.taskType === 'self_care'" value="self_care" :disabled="!isPrivateDraftProject">
+							{{ $t('functionalArea.self_care') }}
+						</option>
+					</select>
+					<p v-if="draft.taskType === 'self_care' && !isPrivateDraftProject" class="help is-danger">
+						{{ $t('task.quickAdd.privateAreaRequired') }}
+					</p>
+				</div>
+				<div class="field">
+					<span class="label">{{ $t('task.plan.effort') }}</span>
+					<TaskEffortInput v-model="draft.effort" :disabled="submitting" />
+				</div>
+				<div class="field">
+					<span :id="`${detailsId}-due`" class="label">{{ $t('task.detail.properties.dueDate') }}</span>
+					<Datepicker
+						v-model="draft.dueDate"
+						:aria-labelledby="`${detailsId}-due`"
+						:title="$t('task.detail.properties.dueDate')"
+						:disabled="submitting"
+					/>
+				</div>
+				<div class="field">
+					<span :id="`${detailsId}-recommend`" class="label">{{ $t('task.plan.recommendAfter') }}</span>
+					<Datepicker
+						v-model="draft.recommendAfter"
+						:aria-labelledby="`${detailsId}-recommend`"
+						:title="$t('task.plan.recommendAfter')"
+						:disabled="submitting"
+					/>
+				</div>
+				<div class="buttons">
+					<XButton :disabled="saveUnconfirmed" :loading="submitting" @click="submit()">
+						{{ $t('misc.save') }}
+					</XButton>
+					<XButton variant="secondary" @click="cancelDetails">
+						{{ $t('misc.cancel') }}
+					</XButton>
+				</div>
+			</fieldset>
 		</div>
 		<FormSelect
-			v-if="currentArea"
+			v-if="currentArea && !hasDraft"
 			v-model="selectedTaskType"
 			:aria-label="$t('functionalArea.taskType')"
 			:disabled="loading"
@@ -62,6 +133,7 @@
 			<p
 				v-if="errorMessage !== ''"
 				class="pbs-3 mbs-0 help is-danger"
+				role="alert"
 			>
 				{{ errorMessage }}
 			</p>
@@ -71,8 +143,8 @@
 
 <script setup lang="ts">
 import {assertClientRequestContext, captureClientRequestContext} from '@/client/requestContext'
-import {useCreateTaskRelationMutation, type TaskType} from '@/client/queries/taskMutations'
-import {computed, ref, watch} from 'vue'
+import {useCreateTaskMutation, useCreateTaskRelationMutation, type TaskType} from '@/client/queries/taskMutations'
+import {computed, nextTick, reactive, ref, useId, watch} from 'vue'
 import {useI18n} from 'vue-i18n'
 import {useElementHover} from '@vueuse/core'
 import {useRouter} from 'vue-router'
@@ -80,6 +152,12 @@ import {useRouter} from 'vue-router'
 import {RELATION_KIND} from '@/types/IRelationKind'
 import type {Task as ITask} from '@/client/generated'
 
+import {ApiError} from '@/client/problem'
+import {buildDefaultRemindersForQuickAdd} from '@/helpers/task'
+import {taskRemindersFromSettings} from '@/helpers/userSettings'
+import {PERMISSIONS} from '@/constants/permissions'
+import Datepicker from '@/components/input/Datepicker.vue'
+import TaskEffortInput from '@/components/tasks/partials/TaskEffortInput.vue'
 import Expandable from '@/components/base/Expandable.vue'
 import FormSelect from '@/components/input/FormSelect.vue'
 import {useProjects} from '@/composables/useProjects'
@@ -96,15 +174,17 @@ import {reportSkippedLabels, useQuickAddTask} from '@/composables/useQuickAddTas
 import {useAutoHeightTextarea} from '@/composables/useAutoHeightTextarea'
 import {useDelayedLoading} from '@/composables/useDelayedLoading'
 
-const {autofocus = true} = defineProps<{
+const {autofocus = true, expandable = false} = defineProps<{
 	autofocus?: boolean,
+	expandable?: boolean,
 }>()
 
 const emit = defineEmits<{
 	tasksAdded: [tasks: ITask[]],
 }>()
 
-const textareaId = computed(() => `task-add-textarea-${Math.random().toString(36).substr(2, 9)}`)
+const textareaId = useId()
+const detailsId = useId()
 
 const newTaskTitle = ref('')
 const {textarea: newTaskInput} = useAutoHeightTextarea(newTaskTitle)
@@ -139,9 +219,123 @@ const taskAdd = ref<HTMLElement | null>(null)
 const taskAddHovered = useElementHover(taskAdd)
 
 const errorMessage = ref('')
+const expanded = ref(false)
+const hasDraft = ref(false)
+const submitting = ref(false)
+const saveUnconfirmed = ref(false)
+const projectInput = ref<HTMLSelectElement | null>(null)
+const createTask = useCreateTaskMutation()
+const writableProjects = computed(() => projectList.projectsArray.filter(project =>
+	project.id > 0 && !project.is_archived && (project.max_permission ?? PERMISSIONS.READ) >= PERMISSIONS.READ_WRITE,
+))
+
+function emptyDraft() {
+	return {
+		projectId: 0,
+		description: '',
+		taskType: 'ordinary' as TaskType,
+		effort: null as number | null,
+		dueDate: null as Date | null,
+		recommendAfter: null as Date | null,
+	}
+}
+
+const draft = reactive(emptyDraft())
+const draftProject = computed(() => writableProjects.value.find(project => project.id === draft.projectId))
+const isPrivateDraftProject = computed(() => draftProject.value?.area_visibility === 'private')
+
+async function toggleDetails() {
+	if (submitting.value) return
+	expanded.value = !expanded.value
+	if (expanded.value) {
+		if (!hasDraft.value) {
+			draft.projectId = writableProjects.value.some(project => project.id === currentProjectId.value) ? currentProjectId.value : 0
+			draft.taskType = selectedTaskType.value
+			hasDraft.value = true
+		}
+		await nextTick()
+		projectInput.value?.focus()
+	} else {
+		await nextTick()
+		focusTaskInput()
+	}
+}
+
+function cancelDetails() {
+	if (!submitting.value) void resetDraft()
+}
+
+async function resetDraft() {
+	newTaskTitle.value = ''
+	expanded.value = false
+	hasDraft.value = false
+	saveUnconfirmed.value = false
+	errorMessage.value = ''
+	Object.assign(draft, emptyDraft())
+	await nextTick()
+	focusTaskInput()
+}
+
+async function saveDetails() {
+	const title = newTaskTitle.value.trim()
+	if (!title) {
+		errorMessage.value = t('project.create.addTitleRequired')
+		focusTaskInput()
+		return
+	}
+	if (!draftProject.value) {
+		errorMessage.value = t('project.create.addProjectRequired')
+		projectInput.value?.focus()
+		return
+	}
+	if (draft.taskType === 'self_care' && !isPrivateDraftProject.value) return
+	const dueDate = draft.dueDate?.toISOString()
+	const description = document.createElement('div')
+	description.textContent = draft.description
+	try {
+		const task = await createTask.mutateAsync({
+			title,
+			project_id: draft.projectId,
+			task_type: draft.taskType,
+			description: description.innerHTML.replace(/\n/g, '<br>'),
+			effort: draft.effort,
+			due_date: dueDate,
+			reminders: buildDefaultRemindersForQuickAdd(
+				taskRemindersFromSettings(authStore.settings.frontend_settings.quick_add_default_reminders),
+				dueDate,
+			),
+			recommend_after: draft.recommendAfter?.toISOString(),
+		})
+		emit('tasksAdded', [task])
+		await resetDraft()
+	} catch (cause) {
+		// Disable repeat submission when the response cannot establish whether the server wrote the task.
+		saveUnconfirmed.value = !(cause instanceof ApiError && cause.status >= 400 && cause.status < 500 && cause.status !== 408)
+		errorMessage.value = t(saveUnconfirmed.value ? 'task.quickAdd.saveUnconfirmed' : 'task.quickAdd.saveFailed')
+	}
+}
+
+async function submit() {
+	if (submitting.value || loading.value || saveUnconfirmed.value) return
+	if (!expanded.value && hasDraft.value) {
+		await toggleDetails()
+		return
+	}
+	submitting.value = true
+	try {
+		errorMessage.value = ''
+		if (expanded.value) {
+			await saveDetails()
+		} else {
+			await addTask()
+		}
+	} finally {
+		submitting.value = false
+	}
+}
 
 function resetEmptyTitleError() {
-	if (!newTaskTitle.value) {
+	if (!newTaskTitle.value && !saveUnconfirmed.value) {
 		errorMessage.value = ''
 	}
 }
@@ -280,15 +474,25 @@ function handleEnter(e: KeyboardEvent) {
 	}
 
 	e.preventDefault()
-	addTask()
+	if (expanded.value) {
+		projectInput.value?.focus()
+	} else {
+		void submit()
+	}
 }
 
 function focusTaskInput() {
 	newTaskInput.value?.focus()
 }
 
-function blurTaskInput() {
-	newTaskInput.value?.blur()
+function handleEscape(event: KeyboardEvent) {
+	if (event.defaultPrevented || submitting.value) return
+	if (expanded.value) {
+		event.preventDefault()
+		void toggleDetails()
+	} else if (event.target === newTaskInput.value) {
+		newTaskInput.value?.blur()
+	}
 }
 
 defineExpose({

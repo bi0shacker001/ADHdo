@@ -20,6 +20,7 @@
 			</RouterLink>
 		</Message>
 		<AddTask
+			expandable
 			class="is-max-width-desktop"
 			@tasksAdded="updateTaskKey"
 		/>

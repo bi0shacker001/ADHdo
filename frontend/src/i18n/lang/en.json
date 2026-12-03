@@ -1185,6 +1185,16 @@
     }
   },
   "task": {
+    "quickAdd": {
+      "showDetails": "Add details",
+      "hideDetails": "Hide details",
+      "project": "Project or functional area",
+      "chooseProject": "Choose a project",
+      "description": "Description",
+      "privateAreaRequired": "Choose a private area for self-care.",
+      "saveFailed": "The task could not be saved. Your draft is still here.",
+      "saveUnconfirmed": "The save could not be confirmed. Check the project before trying again."
+    },
     "plan": {
       "title": "Plan today",
       "availableFrom": "Recommended from {date}",

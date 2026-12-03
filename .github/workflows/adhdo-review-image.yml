@@ -2,12 +2,39 @@ name: ADHdo local test image
 
 on:
   push:
-    branches: [review/adhdo-integration]
+    branches: [review/adhdo-integration, review/adhdo-home-quick-add]
 
 permissions:
   contents: read
 
 jobs:
+  home-quick-add-browser:
+    if: github.ref == 'refs/heads/review/adhdo-home-quick-add'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-go
+      - uses: ./.github/actions/setup-frontend
+      - name: Install Chromium
+        working-directory: frontend
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 0
+        run: pnpm exec playwright install chromium
+      - name: Check Home in Chromium
+        shell: bash
+        run: |
+          set -o pipefail
+          go tool mage test:e2e 'tests/e2e/task/home-quick-add-details.spec.ts' 2>&1 | tee "$RUNNER_TEMP/adhdo-home-e2e.log"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: adhdo-home-e2e-log-${{ github.sha }}
+          path: ${{ runner.temp }}/adhdo-home-e2e.log
+          retention-days: 3
+
   local-test-image:
     runs-on: ubuntu-latest
     timeout-minutes: 55
