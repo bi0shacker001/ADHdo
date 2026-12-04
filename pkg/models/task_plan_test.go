@@ -115,3 +115,93 @@ func TestTaskPlanBudgetsLeavesIndependentlyOfParentEstimate(t *testing.T) {
 	require.Empty(t, plan.Conflicts)
 	require.Empty(t, plan.Unfit)
 }
+
+func TestTaskPlanSelfCareWindow(t *testing.T) {
+	start := time.Date(2026, time.December, 3, 14, 0, 0, 0, time.UTC)
+	end := start.Add(15 * time.Minute)
+	next := start.AddDate(0, 0, 1)
+	routine := &Task{
+		ID: 1, TaskType: TaskTypeSelfCare, Effort: Ptr(1),
+		StartDate: start, EndDate: end, RepeatAfter: 86400,
+	}
+	tasks := []*Task{routine}
+	for _, tt := range []struct {
+		name string
+		now  time.Time
+		open bool
+	}{
+		{"before", start.Add(-time.Second), false},
+		{"inclusive start", start, true},
+		{"during", end.Add(-time.Second), true},
+		{"exclusive end", end, false},
+		{"next window", next, true},
+		{"after seven missed days", start.AddDate(0, 0, 7), true},
+		{"after seven missed windows", end.AddDate(0, 0, 7), false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			plan := buildTaskPlan(tasks, tt.now, 1)
+			if tt.open {
+				require.Len(t, plan.Selected, 1)
+				require.Equal(t, routine.ID, plan.Selected[0].ID)
+			} else {
+				require.Empty(t, plan.Selected)
+			}
+			require.Empty(t, plan.Conflicts)
+			require.Empty(t, plan.Unfit)
+		})
+	}
+	first := buildTaskPlan(tasks, start, 1)
+	require.Equal(t, next, first.Selected[0].SkipUntil)
+	routine.RecommendAfter = &first.Selected[0].SkipUntil
+	require.Empty(t, buildTaskPlan(tasks, start.Add(time.Minute), 1).Selected)
+	require.Len(t, buildTaskPlan(tasks, next, 1).Selected, 1)
+	require.Zero(t, routine.DoneAt)
+	require.Equal(t, start, routine.StartDate)
+	require.Equal(t, end, routine.EndDate)
+
+	ordinary := *routine
+	ordinary.TaskType = TaskTypeOrdinary
+	ordinary.RepeatAfter = 0
+	ordinary.RecommendAfter = nil
+	require.Len(t, buildTaskPlan([]*Task{&ordinary}, end, 1).Selected, 1)
+}
+
+func TestTaskPlanSelfCareWindowCadence(t *testing.T) {
+	start := time.Date(2026, time.January, 31, 14, 0, 0, 0, time.UTC)
+	routine := &Task{
+		ID: 1, TaskType: TaskTypeSelfCare, Effort: Ptr(1),
+		StartDate: start, EndDate: start.Add(15 * time.Minute),
+		RepeatMode: TaskRepeatModeMonth,
+	}
+	february := time.Date(2026, time.February, 28, 14, 0, 0, 0, time.UTC)
+	require.Len(t, buildTaskPlan([]*Task{routine}, february, 1).Selected, 1)
+	require.Empty(t, buildTaskPlan([]*Task{routine}, february.Add(15*time.Minute), 1).Selected)
+
+	routine.RepeatMode = TaskRepeatModeFromCurrentDate
+	routine.RepeatAfter = 86400
+	routine.DoneAt = start.Add(5 * time.Minute)
+	ready := routine.DoneAt.Add(24 * time.Hour)
+	require.Empty(t, buildTaskPlan([]*Task{routine}, ready.Add(-time.Second), 1).Selected)
+	require.Len(t, buildTaskPlan([]*Task{routine}, ready, 1).Selected, 1)
+
+	routine.RepeatAfter = 0
+	require.Empty(t, buildTaskPlan([]*Task{routine}, ready, 1).Selected)
+}
+
+func TestTaskPlanSelfCareCompletionAfterMissedWindows(t *testing.T) {
+	start := time.Date(2026, time.December, 3, 14, 0, 0, 0, time.UTC)
+	routine := &Task{
+		TaskType: TaskTypeSelfCare, Effort: Ptr(1), RepeatAfter: 86400,
+		StartDate: start, EndDate: start.Add(15 * time.Minute),
+	}
+	completed := start.AddDate(0, 0, 7).Add(5 * time.Minute)
+	updated := *routine
+	updated.Done = true
+	setTaskDatesDefault(routine, &updated, completed)
+	updated.DoneAt = completed
+	next := start.AddDate(0, 0, 8)
+	require.Equal(t, next, updated.StartDate)
+	require.Equal(t, next.Add(15*time.Minute), updated.EndDate)
+	require.Empty(t, buildTaskPlan([]*Task{&updated}, completed, 1).Selected)
+	require.Len(t, buildTaskPlan([]*Task{&updated}, next, 1).Selected, 1)
+}

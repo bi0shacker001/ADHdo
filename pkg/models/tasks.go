@@ -100,7 +100,7 @@ type Task struct {
 	Title string `xorm:"TEXT not null" json:"title" valid:"minstringlength(1)" minLength:"1" doc:"The task title. This is what you'll see in the project."`
 	// The task description.
 	Description string `xorm:"longtext null" json:"description"`
-	TaskType string `xorm:"varchar(24) not null default 'ordinary'" json:"task_type,omitempty" enum:"ordinary,household_chore,self_care" doc:"Task behavior independent of functional area. Self-care requires a private area. Omit on create for ordinary or on update to preserve the current type."`
+	TaskType    string `xorm:"varchar(24) not null default 'ordinary'" json:"task_type,omitempty" enum:"ordinary,household_chore,self_care" doc:"Task behavior independent of functional area. Self-care requires a private area. Omit on create for ordinary or on update to preserve the current type."`
 
 	// The project this task belongs to.
 	// Must precede done/due_date: xorm orders composite index columns by struct field order.
@@ -2032,13 +2032,10 @@ func addRepeatIntervalToTime(now, t time.Time, duration time.Duration) time.Time
 	return t.Add(time.Duration(intervals) * duration)
 }
 
-func setTaskDatesDefault(oldTask, newTask *Task) {
+func setTaskDatesDefault(oldTask, newTask *Task, now time.Time) {
 	if oldTask.RepeatAfter == 0 {
 		return
 	}
-
-	// Current time in an extra variable to base all calculations on the same time
-	now := time.Now()
 
 	repeatDuration := time.Duration(oldTask.RepeatAfter) * time.Second
 
@@ -2061,7 +2058,11 @@ func setTaskDatesDefault(oldTask, newTask *Task) {
 		newTask.StartDate = addRepeatIntervalToTime(now, oldTask.StartDate, repeatDuration)
 	}
 
-	if !oldTask.EndDate.IsZero() {
+	if oldTask.hasSelfCareWindow() {
+		// A late completion may leave the old end in the current window.
+		// Carry its duration forward from the new start.
+		newTask.EndDate = newTask.StartDate.Add(oldTask.EndDate.Sub(oldTask.StartDate))
+	} else if !oldTask.EndDate.IsZero() {
 		newTask.EndDate = addRepeatIntervalToTime(now, oldTask.EndDate, repeatDuration)
 	}
 
@@ -2219,7 +2220,7 @@ func updateDone(oldTask *Task, newTask *Task) (updateDoneAt bool) {
 		case TaskRepeatModeFromCurrentDate:
 			setTaskDatesFromCurrentDateRepeat(oldTask, newTask, now)
 		case TaskRepeatModeDefault:
-			setTaskDatesDefault(oldTask, newTask)
+			setTaskDatesDefault(oldTask, newTask, now)
 		}
 
 		// A recurring task reopens for its next occurrence, so its checklist starts fresh.

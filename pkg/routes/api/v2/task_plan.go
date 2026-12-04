@@ -33,7 +33,7 @@ func RegisterTaskPlanRoutes(api huma.API) {
 	Register(api, huma.Operation{
 		OperationID: "task-plan-read",
 		Summary:     "Plan tasks for today",
-		Description: "Selects estimated tasks across readable active projects within the available effort. The requested timezone defines the end of today. Recurring tasks contribute at most one occurrence.",
+		Description: "Selects estimated tasks across readable active projects within the available effort. The requested timezone defines the end of today. Recurring tasks contribute at most one occurrence. Self-care tasks with a valid start and end are recommended only during their current window.",
 		Method:      http.MethodGet,
 		Path:        "/task-plan",
 		Tags:        []string{"tasks"},
