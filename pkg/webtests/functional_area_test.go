@@ -187,3 +187,44 @@ func TestSelfCareSectionIsScopedToSignedInAccount(t *testing.T) {
 		assert.NotContains(t, visible.Body.String(), titles[1-i])
 	}
 }
+
+func TestSelfCareTaskCreationUsesOnlyOwnedStorage(t *testing.T) {
+	e, err := setupTestEnv()
+	require.NoError(t, err)
+	const path = "/api/v2/self-care/tasks"
+	const badWindow = `{"title":"Invalid routine","start_date":"2026-12-04T17:00:00Z","end_date":"2026-12-04T16:00:00Z"}`
+	const validWindow = `{"title":"Synthetic private routine","start_date":"2026-12-04T16:00:00Z","end_date":"2026-12-04T17:00:00Z","effort":2,"repeat_after":86400}`
+	firstToken := humaTokenFor(t, &testuser1)
+	secondToken := humaTokenFor(t, &testuser2)
+
+	rec := humaRequest(t, e, http.MethodPost, path, validWindow, "", "")
+	require.Equal(t, http.StatusUnauthorized, rec.Code, "%s", rec.Body.String())
+	rec = humaRequest(t, e, http.MethodPost, path, badWindow, firstToken, "")
+	require.Equal(t, http.StatusUnprocessableEntity, rec.Code, "%s", rec.Body.String())
+	rec = humaRequest(t, e, http.MethodGet, "/api/v2/projects", firstToken, "")
+	require.Equal(t, http.StatusOK, rec.Code, "%s", rec.Body.String())
+	assert.NotContains(t, rec.Body.String(), "Self Care")
+
+	create := func(token string) models.Task {
+		t.Helper()
+		rec := humaRequest(t, e, http.MethodPost, path, validWindow, token, "")
+		require.Equal(t, http.StatusCreated, rec.Code, "%s", rec.Body.String())
+		var task models.Task
+		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &task))
+		require.NotZero(t, task.ProjectID)
+		require.Equal(t, models.TaskTypeSelfCare, task.TaskType)
+		require.NotNil(t, task.Effort)
+		require.Equal(t, 2, *task.Effort)
+		return task
+	}
+
+	first := create(firstToken)
+	another := create(firstToken)
+	second := create(secondToken)
+	require.NotEqual(t, first.ID, another.ID)
+	require.Equal(t, first.ProjectID, another.ProjectID)
+	require.NotEqual(t, first.ProjectID, second.ProjectID)
+
+	rec = humaRequest(t, e, http.MethodGet, "/api/v2/tasks/"+strconv.FormatInt(first.ID, 10), secondToken, "")
+	require.Contains(t, []int{http.StatusForbidden, http.StatusNotFound}, rec.Code, rec.Body.String())
+}

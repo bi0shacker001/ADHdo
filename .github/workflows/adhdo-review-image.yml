@@ -70,7 +70,7 @@ jobs:
           VIKUNJA_DATABASE_TYPE: sqlite
           VIKUNJA_DATABASE_PATH: memory
         run: |
-          go test ./pkg/migration ./pkg/models ./pkg/webtests -run 'Test.*(Breakdown|TaskPlan|FunctionalArea|TaskPlanningFields|SelfCareSection|PersonalExport)'
+          go test ./pkg/migration ./pkg/models ./pkg/webtests -run 'Test.*(Breakdown|TaskPlan|FunctionalArea|TaskPlanningFields|SelfCareSection|SelfCareTaskCreation|PersonalExport)'
           pnpm --dir frontend exec vitest run src/views/tasks/TaskBreakdown.test.ts src/views/tasks/TaskDetailView.test.ts
           if test -f frontend/src/views/migrate/marvinPreview.test.ts; then
             pnpm --dir frontend exec vitest run src/views/migrate/marvinPreview.test.ts
