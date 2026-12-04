@@ -114,3 +114,38 @@ test('each household member sees only their own self-care on Home and in Self Ca
 		await otherContext.close()
 	}
 })
+
+test('Self Care saves one private routine without project setup', async ({page, apiContext}) => {
+	const [user] = await UserFactory.create(1)
+	await login(page, apiContext, user)
+	await page.goto('/self-care')
+
+	const saves: string[] = []
+	page.on('request', request => {
+		if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/v2/self-care/tasks') {
+			saves.push(request.url())
+		}
+	})
+
+	const title = page.getByLabel('Routine title')
+	const save = page.getByRole('button', {name: 'Save private routine'})
+	await title.fill('Take a quiet break')
+	await page.getByLabel('Window starts').fill('2026-12-04T09:00')
+	await page.getByLabel('Window ends').fill('2026-12-04T08:00')
+	await save.click()
+	await expect(page.getByRole('alert')).toHaveText('Choose an end time after the start time.')
+	await expect(title).toHaveValue('Take a quiet break')
+	expect(saves).toHaveLength(0)
+
+	await page.getByLabel('Window ends').fill('2026-12-04T10:00')
+	await page.getByLabel('Repeat interval').selectOption('86400')
+	const response = page.waitForResponse(response => response.request().method() === 'POST'
+		&& new URL(response.url()).pathname === '/api/v2/self-care/tasks')
+	await save.click()
+	const created = await response
+	expect(created.status()).toBe(201)
+	expect(await created.json()).toMatchObject({title: 'Take a quiet break', task_type: 'self_care', repeat_after: 86400})
+	await expect(page.getByRole('link', {name: 'Take a quiet break', exact: true})).toBeVisible()
+	await expect(title).toBeFocused()
+	expect(saves).toHaveLength(1)
+})

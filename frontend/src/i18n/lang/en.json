@@ -1217,6 +1217,18 @@
   "selfCare": {
     "title": "Self Care",
     "description": "Your personal self-care tasks.",
+    "routineTitle": "Routine title",
+    "startWindow": "Window starts",
+    "endWindow": "Window ends",
+    "repeat": "Repeat interval",
+    "once": "Once",
+    "every24Hours": "Every 24 hours",
+    "every7Days": "Every 7 days",
+    "save": "Save private routine",
+    "saved": "Saved {title}.",
+    "invalidWindow": "Choose an end time after the start time.",
+    "saveFailed": "Could not save your routine. Your draft is still here.",
+    "unconfirmed": "The save could not be confirmed. Check your Self Care list before trying again.",
     "empty": "You have no open self-care tasks.",
     "loadError": "Could not load your self-care tasks. Refresh to try again."
   },
