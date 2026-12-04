@@ -78,19 +78,19 @@ jobs:
       - name: Check generated API client
         run: git diff --exit-code -- frontend/src/client/generated
       - name: Build local test image
-        if: github.ref_name == 'review/adhdo-integration' || github.ref_name == 'review/adhdo-home-quick-add'
+        if: github.ref_name == 'review/adhdo-integration' || github.ref_name == 'review/adhdo-home-quick-add' || github.ref_name == 'review/adhdo-quiet-home'
         run: docker build --tag "adhdo-review:$GITHUB_SHA" .
       - name: Save image for local Docker
-        if: github.ref_name == 'review/adhdo-integration' || github.ref_name == 'review/adhdo-home-quick-add'
+        if: github.ref_name == 'review/adhdo-integration' || github.ref_name == 'review/adhdo-home-quick-add' || github.ref_name == 'review/adhdo-quiet-home'
         run: docker save "adhdo-review:$GITHUB_SHA" | gzip -1 > adhdo-image.tar.gz
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        if: github.ref_name == 'review/adhdo-integration' || github.ref_name == 'review/adhdo-home-quick-add'
+        if: github.ref_name == 'review/adhdo-integration' || github.ref_name == 'review/adhdo-home-quick-add' || github.ref_name == 'review/adhdo-quiet-home'
         with:
           name: adhdo-image-${{ github.sha }}
           path: adhdo-image.tar.gz
           retention-days: 3
       - name: Smoke test the hosted image
-        if: github.ref_name == 'review/adhdo-integration' || github.ref_name == 'review/adhdo-home-quick-add'
+        if: github.ref_name == 'review/adhdo-integration' || github.ref_name == 'review/adhdo-home-quick-add' || github.ref_name == 'review/adhdo-quiet-home'
         run: |
           docker volume create adhdo-ci-data
           docker run --detach --name adhdo-ci --publish 127.0.0.1:3456:3456 \

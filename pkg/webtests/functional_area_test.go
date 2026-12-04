@@ -201,7 +201,7 @@ func TestSelfCareTaskCreationUsesOnlyOwnedStorage(t *testing.T) {
 	require.Equal(t, http.StatusUnauthorized, rec.Code, "%s", rec.Body.String())
 	rec = humaRequest(t, e, http.MethodPost, path, badWindow, firstToken, "")
 	require.Equal(t, http.StatusUnprocessableEntity, rec.Code, "%s", rec.Body.String())
-	rec = humaRequest(t, e, http.MethodGet, "/api/v2/projects", firstToken, "")
+	rec = humaRequest(t, e, http.MethodGet, "/api/v2/projects", "", firstToken, "")
 	require.Equal(t, http.StatusOK, rec.Code, "%s", rec.Body.String())
 	assert.NotContains(t, rec.Body.String(), "Self Care")
 
