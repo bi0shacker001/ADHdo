@@ -107,6 +107,11 @@ func buildTaskPlan(tasks []*Task, now time.Time, budget int64) TaskPlan {
 	}
 	candidates := make([]*Task, 0, len(tasks))
 	for _, task := range tasks {
+		// Legacy routines remain available for editing in Self Care. A routine
+		// without a window cannot become an always-actionable recommendation.
+		if task.TaskType == TaskTypeSelfCare && !task.hasSelfCareWindow() {
+			continue
+		}
 		hasSteps := slices.ContainsFunc(task.RelatedTasks[RelationKindSubtask], func(step *Task) bool {
 			return step.DeletedAt.IsZero()
 		})

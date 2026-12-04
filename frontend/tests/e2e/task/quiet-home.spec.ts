@@ -181,3 +181,28 @@ test('Self Care saves one private routine without project setup', async ({page, 
 	await expect(title).toBeFocused()
 	expect(saves).toHaveLength(1)
 })
+
+test('a legacy private routine stays editable without occupying the Home suggestion', async ({page, apiContext}) => {
+	const [owner] = await UserFactory.create(1)
+	const [{id: privateArea}, {id: household}] = await ProjectFactory.create(2, {
+		owner_id: owner.id,
+		area_visibility: (index: number) => index === 1 ? 'private' : 'project',
+	})
+	await TaskFactory.create(2, {
+		title: (index: number) => index === 1 ? 'Legacy routine without a window' : 'Refill the soap',
+		project_id: (index: number) => index === 1 ? privateArea : household,
+		task_type: (index: number) => index === 1 ? 'self_care' : 'household_chore',
+		created_by_id: owner.id,
+		effort: 3,
+	})
+	await login(page, apiContext, owner)
+
+	await page.goto('/')
+	const plan = page.locator('section').filter({has: page.getByRole('heading', {name: 'What fits now', exact: true})})
+	await expect(plan.getByRole('link', {name: 'Refill the soap', exact: true})).toBeVisible()
+	await expect(page.getByText('Legacy routine without a window', {exact: true})).toHaveCount(0)
+
+	await page.getByRole('link', {name: 'Self Care', exact: true}).click()
+	await expect(page.getByRole('link', {name: 'Legacy routine without a window', exact: true})).toBeVisible()
+	await expect(page.getByText('Open this routine to set a start and end time for Home suggestions.')).toBeVisible()
+})

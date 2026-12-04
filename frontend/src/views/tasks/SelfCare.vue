@@ -50,6 +50,7 @@
 					<RouterLink :to="{name: 'task.detail', params: {id: task.id}}">
 						{{ task.title }}
 					</RouterLink>
+					<p v-if="!hasWindow(task)" class="help">{{ t('selfCare.windowNeeded') }}</p>
 				</li>
 			</ul>
 			<Pagination :total-pages="totalPages" :current-page="page" />
@@ -60,6 +61,7 @@
 <script setup lang="ts">
 import {computed, nextTick, ref} from 'vue'
 import {useMutation} from '@tanstack/vue-query'
+import type {Task} from '@/client/generated'
 import {ApiError} from '@/client/problem'
 import {createSelfCareTaskOptions} from '@/client/queries/selfCare'
 import XButton from '@/components/input/Button.vue'
@@ -70,6 +72,7 @@ import {getDefaultTaskFilterParams, type TaskScope} from '@/client/queries/tasks
 import Pagination from '@/components/misc/Pagination.vue'
 import {useTasks} from '@/composables/useTasks'
 import {useTitle} from '@/composables/useTitle'
+import {parseDateOrNull} from '@/helpers/parseDateOrNull'
 
 const {t} = useI18n()
 useTitle(() => t('selfCare.title'))
@@ -90,6 +93,12 @@ const scope: TaskScope = {
 	},
 }
 const {tasks, total, totalPages, isPending, isError} = useTasks(scope, {page})
+
+function hasWindow(task: Task) {
+	const startDate = parseDateOrNull(task.start_date)
+	const endDate = parseDateOrNull(task.end_date)
+	return startDate !== null && endDate !== null && endDate > startDate
+}
 
 const create = useMutation(createSelfCareTaskOptions())
 const title = ref('')

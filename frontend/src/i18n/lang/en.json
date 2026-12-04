@@ -1227,6 +1227,7 @@
     "save": "Save private routine",
     "saved": "Saved {title}.",
     "invalidWindow": "Choose an end time after the start time.",
+    "windowNeeded": "Open this routine to set a start and end time for Home suggestions.",
     "saveFailed": "Could not save your routine. Your draft is still here.",
     "unconfirmed": "The save could not be confirmed. Check your Self Care list before trying again.",
     "empty": "You have no open self-care tasks.",

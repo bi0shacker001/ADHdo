@@ -166,6 +166,28 @@ func TestTaskPlanSelfCareWindow(t *testing.T) {
 	require.Len(t, buildTaskPlan([]*Task{&ordinary}, end, 1).Selected, 1)
 }
 
+func TestTaskPlanSelfCareWithoutWindowStaysOutOfRecommendations(t *testing.T) {
+	now := time.Date(2026, time.December, 4, 14, 0, 0, 0, time.UTC)
+	weekAgo := now.AddDate(0, 0, -7)
+	legacy := &Task{ID: 1, TaskType: TaskTypeSelfCare, Effort: Ptr(1), Created: weekAgo, DueDate: weekAgo}
+	startOnly := &Task{ID: 2, TaskType: TaskTypeSelfCare, Effort: Ptr(1), StartDate: weekAgo}
+	reversed := &Task{ID: 3, TaskType: TaskTypeSelfCare, Effort: Ptr(1), StartDate: now, EndDate: weekAgo}
+	chore := &Task{ID: 4, TaskType: TaskTypeHouseholdChore, Effort: Ptr(1), Created: weekAgo}
+
+	plan := buildTaskPlan([]*Task{legacy, startOnly, reversed, chore}, now, 1)
+	require.Len(t, plan.Selected, 1)
+	require.Equal(t, chore.ID, plan.Selected[0].ID)
+	require.Empty(t, plan.Unfit)
+	require.Empty(t, plan.Conflicts)
+	require.Equal(t, weekAgo, legacy.DueDate)
+
+	startOnly.StartDate = now
+	startOnly.EndDate = now.Add(time.Hour)
+	plan = buildTaskPlan([]*Task{startOnly}, now, 1)
+	require.Len(t, plan.Selected, 1)
+	require.Equal(t, startOnly.ID, plan.Selected[0].ID)
+}
+
 func TestTaskPlanSelfCareWindowCadence(t *testing.T) {
 	start := time.Date(2026, time.January, 31, 14, 0, 0, 0, time.UTC)
 	routine := &Task{
