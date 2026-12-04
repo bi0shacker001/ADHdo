@@ -36,9 +36,9 @@ test('return after one week surfaces a ready action and an independent deadline'
 	}, false)
 	await TaskFactory.create(3, {
 		id: (index: number) => 130 + index,
-		title: (index: number) => ['Refill the soap', 'Return the keys', 'Weekly cleaning cadence'][index - 1],
+		title: (index: number) => ['Refill the soap', 'Submit the school form', 'Weekly cleaning cadence'][index - 1],
 		project_id: household,
-		task_type: 'household_chore',
+		task_type: (index: number) => index === 2 ? 'ordinary' : 'household_chore',
 		effort: (index: number) => index === 1 ? 1 : null,
 		due_date: (index: number) => [null, deadline, weekAgo][index - 1],
 		repeat_after: (index: number) => index === 3 ? 7 * 86_400 : null,
@@ -59,6 +59,7 @@ test('return after one week surfaces a ready action and an independent deadline'
 	const plan = page.locator('section').filter({has: page.getByRole('heading', {name: 'What fits now', exact: true})})
 	const nextAction = plan.getByRole('link', {name: 'Refill the soap'})
 	await expect(nextAction).toBeVisible()
+	await expect(plan.getByRole('button', {name: 'Complete', exact: true})).toHaveCount(1)
 	expect(await nextAction.evaluate(link => {
 		const budget = document.getElementById('task-plan-budget')
 		return budget !== null && Boolean(link.compareDocumentPosition(budget) & Node.DOCUMENT_POSITION_FOLLOWING)
@@ -67,7 +68,7 @@ test('return after one week surfaces a ready action and an independent deadline'
 	await page.keyboard.press('Tab')
 	await expect(plan.getByRole('button', {name: 'Complete', exact: true})).toBeFocused()
 	const deadlines = page.locator('section').filter({has: page.getByRole('heading', {name: 'Deadlines', exact: true})})
-	await expect(deadlines.getByRole('link', {name: 'Return the keys'})).toBeVisible()
+	await expect(deadlines.getByRole('link', {name: 'Submit the school form'})).toBeVisible()
 	await expect(deadlines.getByText('Overdue', {exact: false})).toBeVisible()
 	await expect(page.getByRole('heading', {level: 2, name: /^(What fits now|Deadlines|Last viewed)$/}))
 		.toHaveText(['What fits now', 'Deadlines', 'Last viewed'])
@@ -76,7 +77,7 @@ test('return after one week surfaces a ready action and an independent deadline'
 	for (const budget of ['8', '3', '0']) {
 		await plan.getByLabel('Available effort points').fill(budget)
 		await plan.getByRole('button', {name: 'Suggest tasks'}).click()
-		await expect(deadlines.getByRole('link', {name: 'Return the keys'})).toBeVisible()
+		await expect(deadlines.getByRole('link', {name: 'Submit the school form'})).toBeVisible()
 	}
 	await expect(plan.getByText('No tasks fit the current plan.')).toBeVisible()
 	expect(mutations).toEqual([])
@@ -94,7 +95,7 @@ test('return after one week surfaces a ready action and an independent deadline'
 	expect(skipped.request().postDataJSON()).toEqual([{op: 'add', path: '/recommend_after', value: expect.any(String)}])
 	await expect(plan.getByRole('heading', {name: 'What fits now', exact: true})).toBeFocused()
 	await expect(plan.getByText('No tasks fit the current plan.')).toBeVisible()
-	await expect(deadlines.getByRole('link', {name: 'Return the keys'})).toBeVisible()
+	await expect(deadlines.getByRole('link', {name: 'Submit the school form'})).toBeVisible()
 	await expect(page.getByText(/Inbox entry|Expired routine|Weekly cleaning cadence/)).toHaveCount(0)
 	expect(mutations).toEqual(['/api/v2/tasks/131'])
 
@@ -102,7 +103,7 @@ test('return after one week surfaces a ready action and an independent deadline'
 	await expect(page).toHaveURL(/\/tasks\/catalog$/)
 })
 
-test('each household member sees only their own self-care on Home and in Self Care', async ({page, browser, baseURL, apiContext}) => {
+test('seven-day return keeps private care separate from household completion and the school deadline', async ({page, browser, baseURL, apiContext}) => {
 	const [owner, collaborator] = await UserFactory.create(2)
 	const [{id: household}, {id: ownerCare}, {id: collaboratorCare}] = await ProjectFactory.create(3, {
 		title: (index: number) => ['Shared household', 'Owner personal area', 'Collaborator personal area'][index - 1],
@@ -110,19 +111,24 @@ test('each household member sees only their own self-care on Home and in Self Ca
 		area_visibility: (index: number) => index === 1 ? 'project' : 'private',
 	})
 	await UserProjectFactory.create(1, {project_id: household, user_id: collaborator.id, permission: 1})
-	const now = new Date()
-	const start = new Date(now.getTime() - 3_600_000).toISOString()
-	const end = new Date(now.getTime() + 3_600_000).toISOString()
+	const now = Date.now()
+	const day = 86_400_000
+	const anchor = now - 7 * day - 3_600_000
+	const oldCompletion = new Date(now - 7_200_000).toISOString()
 	const privateTitles = ['Owner private routine', 'Collaborator private routine']
-	await TaskFactory.create(3, {
-		title: (index: number) => index === 3 ? 'Return the shared keys' : privateTitles[index - 1],
-		project_id: (index: number) => [ownerCare, collaboratorCare, household][index - 1],
+	await TaskFactory.create(5, {
+		title: (index: number) => [...privateTitles, 'Submit the school form', 'Reset the kitchen', 'Expired owner routine'][index - 1],
+		project_id: (index: number) => [ownerCare, collaboratorCare, household, household, ownerCare][index - 1],
 		created_by_id: (index: number) => index === 2 ? collaborator.id : owner.id,
-		task_type: (index: number) => index === 3 ? 'household_chore' : 'self_care',
+		task_type: (index: number) => ['self_care', 'self_care', 'ordinary', 'household_chore', 'self_care'][index - 1],
 		effort: (index: number) => index === 3 ? null : 1,
-		start_date: (index: number) => index === 3 ? null : start,
-		end_date: (index: number) => index === 3 ? null : end,
-		due_date: (index: number) => index === 3 ? now.toISOString() : null,
+		start_date: (index: number) => index <= 2 || index === 5 ? new Date(anchor).toISOString() : null,
+		end_date: (index: number) => index <= 2 ? new Date(anchor + 7_200_000).toISOString()
+			: index === 5 ? new Date(anchor + 1_800_000).toISOString() : null,
+		due_date: (index: number) => index === 3 ? new Date(now - 3_600_000).toISOString() : null,
+		repeat_after: (index: number) => index === 3 ? null : day / 1000,
+		repeat_mode: (index: number) => index === 4 ? 2 : 0,
+		done_at: (index: number) => index === 4 ? oldCompletion : null,
 	})
 
 	const otherContext = await browser.newContext({baseURL})
@@ -132,16 +138,42 @@ test('each household member sees only their own self-care on Home and in Self Ca
 		await login(otherPage, apiContext, collaborator)
 		for (const [index, accountPage] of [page, otherPage].entries()) {
 			await accountPage.goto('/')
-			await expect(accountPage.getByRole('link', {name: privateTitles[index], exact: true})).toBeVisible()
-			await expect(accountPage.getByRole('link', {name: 'Return the shared keys', exact: true})).toBeVisible()
+			const plan = accountPage.locator('section').filter({has: accountPage.getByRole('heading', {name: 'What fits now', exact: true})})
+			const deadlines = accountPage.locator('section').filter({has: accountPage.getByRole('heading', {name: 'Deadlines', exact: true})})
+			await expect(plan.getByRole('link', {name: privateTitles[index], exact: true})).toBeVisible()
+			await expect(plan.getByRole('button', {name: 'Complete', exact: true})).toHaveCount(1)
+			await expect(deadlines.getByRole('link', {name: 'Submit the school form', exact: true})).toHaveAttribute('href', '/tasks/3')
 			await expect(accountPage.getByText(privateTitles[1 - index], {exact: true})).toHaveCount(0)
+			await expect(accountPage.getByText('Expired owner routine', {exact: true})).toHaveCount(0)
 
 			await accountPage.getByRole('link', {name: 'Self Care', exact: true}).click()
 			await expect(accountPage.getByRole('heading', {name: 'Self Care', exact: true})).toBeVisible()
 			await expect(accountPage.getByRole('link', {name: privateTitles[index], exact: true})).toBeVisible()
-			await expect(accountPage.locator('section.content li')).toHaveCount(1)
+			await expect(accountPage.locator('section.content li')).toHaveCount(index === 0 ? 2 : 1)
 			await expect(accountPage.getByText(privateTitles[1 - index], {exact: true})).toHaveCount(0)
 		}
+
+		await otherPage.goto('/tasks/4')
+		const lastDone = otherPage.locator('.property-household-last-done time')
+		const nextNeed = otherPage.locator('.property-household-next-need time')
+		await expect(lastDone).toHaveAttribute('datetime', oldCompletion)
+		await expect(nextNeed).toHaveAttribute('datetime', new Date(Date.parse(oldCompletion) + day).toISOString())
+		const completion = otherPage.waitForResponse(response =>
+			response.request().method() === 'PATCH' && new URL(response.url()).pathname === '/api/v2/tasks/4',
+		)
+		await otherPage.getByRole('button', {name: 'Mark task done!'}).click()
+		const response = await completion
+		expect(response.ok()).toBe(true)
+		const updated = await response.json()
+		const completedAt = new Date(updated.done_at).toISOString()
+		const neededAt = new Date(Date.parse(completedAt) + day).toISOString()
+		expect(Date.parse(completedAt)).toBeGreaterThan(Date.parse(oldCompletion))
+		await expect(lastDone).toHaveAttribute('datetime', completedAt)
+		await expect(nextNeed).toHaveAttribute('datetime', neededAt)
+
+		await page.goto('/tasks/4')
+		await expect(page.locator('.property-household-last-done time')).toHaveAttribute('datetime', completedAt)
+		await expect(page.locator('.property-household-next-need time')).toHaveAttribute('datetime', neededAt)
 	} finally {
 		await otherContext.close()
 	}
