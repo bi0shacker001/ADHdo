@@ -1293,6 +1293,11 @@
       "ready": "Ready first",
       "readyStep": "{step} · {effort} effort",
       "previewOnly": "This is a draft. Closing it discards the proposal.",
+      "firstStep": {
+        "clearFirstSurface": "Put away three things from one surface ({subject}).",
+        "gatherFirstGroup": "Gather the first small group from {subject} in one place.",
+        "outlineFirst": "Write one bullet for {subject}."
+      },
       "clarify": "Write down the outcome and identify one action you can take first.",
       "capacity": "A draft can include at most {limit} steps. Combine actions or split the work into separate tasks.",
       "longStep": "Shorten each step title to {limit} characters.",

@@ -6,10 +6,32 @@ export const MAX_BREAKDOWN_STEPS = 100
 export const MAX_STEP_TITLE = 1000
 
 // The top of the scale is how long the task takes at the person's sustained good-day pace.
-const MORE_THAN_GOOD_DAY = /\b(?:more than (?:a|one) (?:full |good )?day|(?:two|three|[2-9]) (?:full |good )?days|multiple days|several days|multi[- ]day)\b/i
+const MORE_THAN_GOOD_DAY = /\b(?:more than (?:a|one) (?:full |good )?day|(?:two|three|four|five|six|seven|eight|nine|ten|[2-9]|[1-9][0-9]+) (?:full |good )?days|multiple days|several days|multi[- ]day|(?:one|two|three|several|[1-9][0-9]*) (?:weeks?|months?))\b/i
 const ENTIRE_GOOD_DAY = /\b(?:entire|whole|full) (?:good )?day\b/i
 
 const EXPLICIT_STEP = /^\s*(?:[-*•]\s+|\d+[.)]\s+|\[ \]\s+)(.+)$/
+
+// Offer a reversible starting action for recognizable prose. Keep the
+// generic clarification for titles where a useful action cannot be inferred.
+export function firstStepFromProse(title: string, scope: string) {
+	for (const source of [scope, title]) {
+		const match = source.trim().match(/^(clean|tidy|organize|sort|write|draft)\s+([^\n.!?]+)/i)
+		if (!match) continue
+
+		const action = match[1]?.toLowerCase()
+		const subject = match[2]?.split(/\s+(?:after|before|when|only|but|because)\b|[,;]/i)[0]?.trim()
+		if (!subject || subject.length > 120) continue
+
+		if (action === 'clean' || action === 'tidy') {
+			return {kind: 'clearFirstSurface', subject} as const
+		}
+		if (action === 'organize' || action === 'sort') {
+			return {kind: 'gatherFirstGroup', subject} as const
+		}
+		return {kind: 'outlineFirst', subject} as const
+	}
+	return null
+}
 
 export function stepsFromScope(scope: string): string[] {
 	return scope.split('\n').flatMap(line => {

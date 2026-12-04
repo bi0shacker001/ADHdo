@@ -156,6 +156,7 @@ import XButton from '@/components/input/Button.vue'
 import {
 	estimateBreakdownEffort,
 	estimateStepDifficulty,
+	firstStepFromProse,
 	MAX_BREAKDOWN_STEPS,
 	MAX_EFFORT,
 	MAX_STEP_TITLE,
@@ -262,7 +263,8 @@ function suggest() {
 		capacityReached.value = newSteps.length > space
 		newSteps.slice(0, space).forEach(addStep)
 	} else if (!steps.value.length) {
-		addStep(t('task.breakdown.clarify'))
+		const first = firstStepFromProse(props.title, scope.value)
+		addStep(first ? t(`task.breakdown.firstStep.${first.kind}`, {subject: first.subject}) : t('task.breakdown.clarify'))
 	}
 }
 

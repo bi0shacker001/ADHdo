@@ -21,6 +21,8 @@ describe('breakdown rules', () => {
 		expect(estimateStepDifficulty('Bathroom', '')).toEqual({effort: 3, signals: []})
 		expect(estimateStepDifficulty('Paint the room', 'It takes the entire day to finish at my good-day pace').effort).toBe(20)
 		expect(estimateStepDifficulty('Paint the house', 'Takes several days').effort).toBeNull()
+		expect(estimateStepDifficulty('Paint the house', 'Takes 10 days').effort).toBeNull()
+		expect(estimateStepDifficulty('Paint the house', 'Takes two weeks').effort).toBeNull()
 		expect(estimateStepDifficulty('Quick wipe', 'Exhausting').effort).toBe(2)
 	})
 
@@ -67,6 +69,20 @@ describe('inline breakdown draft', () => {
 		await wrapper.get('button[aria-label="Remove step 1"]').trigger('click')
 		expect(wrapper.text()).toContain('Parent effort from steps: 25 points')
 		expect(wrapper.get('[aria-live]').text()).toContain('Kitchen · 7 effort')
+	})
+
+	it('drafts an editable first action from plain scope without replacing explicit steps', async () => {
+		const {wrapper, click} = screen()
+		await click('Too big')
+		await wrapper.get('textarea').setValue('Clean downstairs after guests, only 10 minutes')
+		await click('Suggest steps')
+		const first = wrapper.get<HTMLInputElement>('input[aria-label="Step 1"]')
+		expect(first.element.value).toBe('Put away three things from one surface (downstairs).')
+		await first.setValue('Put away three things on the entry table')
+		await wrapper.get('textarea').setValue('- Wipe the entry table')
+		await click('Suggest steps')
+		expect(first.element.value).toBe('Put away three things on the entry table')
+		expect(wrapper.get<HTMLInputElement>('input[aria-label="Step 2"]').element.value).toBe('Wipe the entry table')
 	})
 
 	it('offers further breakdown for a step beyond a good day', async () => {
