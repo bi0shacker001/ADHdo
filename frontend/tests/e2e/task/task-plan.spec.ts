@@ -3,12 +3,14 @@ import {ProjectFactory} from '../../factories/project'
 import {TaskFactory} from '../../factories/task'
 import {createDefaultViews} from '../project/prepareProjects'
 
-test('estimates a task and skips its recommendation from the home plan', async ({authenticatedPage: page}) => {
+test('skips a recommendation without changing the task deadline', async ({authenticatedPage: page}) => {
 	const [{id: projectId}] = await ProjectFactory.create(1) as {id: number}[]
 	await createDefaultViews(projectId)
+	const due = new Date(Date.now() - 60 * 60 * 1000).toISOString()
 	const [{id}] = await TaskFactory.create(1, {
 		project_id: projectId,
 		title: 'Air the room',
+		due_date: due,
 	}) as {id: number}[]
 
 	await page.goto(`/tasks/${id}`)
@@ -29,6 +31,17 @@ test('estimates a task and skips its recommendation from the home plan', async (
 	await plan.getByRole('button', {name: 'Suggest tasks'}).click()
 	await expect(plan.getByText('1 of 25 available points')).toBeVisible()
 	await expect(plan.getByRole('link', {name: 'Air the room'})).toBeVisible()
+	const deadline = page.locator('section').filter({has: page.getByRole('heading', {name: 'Deadlines', exact: true})})
+	await expect(deadline.getByRole('link', {name: 'Air the room'})).toBeVisible()
+	const deferred = page.waitForResponse(response =>
+		response.url().endsWith(`/api/v2/tasks/${id}`) && response.request().method() === 'PATCH',
+	)
 	await plan.getByRole('button', {name: 'Skip', exact: true}).click()
+	const response = await deferred
+	expect(response.ok()).toBe(true)
+	const task = await response.json()
+	expect(Date.parse(task.due_date)).toBe(Date.parse(due))
+	expect(task.done).toBe(false)
 	await expect(plan.getByText('No tasks fit the current plan.')).toBeVisible()
+	await expect(deadline.getByRole('link', {name: 'Air the room'})).toBeVisible()
 })
