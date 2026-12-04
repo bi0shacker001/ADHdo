@@ -2284,6 +2284,33 @@ export type SavedFilterReadBody = {
     readonly updated?: string;
 };
 
+export type SelfCareTasksCreateRequest = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * Optional estimate on the good-day effort scale.
+     */
+    effort?: number;
+    /**
+     * Exclusive end of the recommendation window.
+     */
+    end_date: string;
+    /**
+     * Optional fixed interval in seconds between windows.
+     */
+    repeat_after?: number;
+    /**
+     * Start of the recommendation window.
+     */
+    start_date: string;
+    /**
+     * The routine title.
+     */
+    title?: string;
+};
+
 export type Session = {
     /**
      * When this session was created (login time).
@@ -5353,6 +5380,29 @@ export type SavedFilterReadBodyWritable = {
     is_favorite?: boolean;
     /**
      * The title of the filter.
+     */
+    title?: string;
+};
+
+export type SelfCareTasksCreateRequestWritable = {
+    /**
+     * Optional estimate on the good-day effort scale.
+     */
+    effort?: number;
+    /**
+     * Exclusive end of the recommendation window.
+     */
+    end_date: string;
+    /**
+     * Optional fixed interval in seconds between windows.
+     */
+    repeat_after?: number;
+    /**
+     * Start of the recommendation window.
+     */
+    start_date: string;
+    /**
+     * The routine title.
      */
     title?: string;
 };
@@ -10108,6 +10158,31 @@ export type TokenRoutesResponses = {
 };
 
 export type TokenRoutesResponse = TokenRoutesResponses[keyof TokenRoutesResponses];
+
+export type SelfCareTasksCreateData = {
+    body: SelfCareTasksCreateRequestWritable;
+    path?: never;
+    query?: never;
+    url: '/self-care/tasks';
+};
+
+export type SelfCareTasksCreateErrors = {
+    /**
+     * Error
+     */
+    default: VikunjaErrorModel;
+};
+
+export type SelfCareTasksCreateError = SelfCareTasksCreateErrors[keyof SelfCareTasksCreateErrors];
+
+export type SelfCareTasksCreateResponses = {
+    /**
+     * Created
+     */
+    201: Task;
+};
+
+export type SelfCareTasksCreateResponse = SelfCareTasksCreateResponses[keyof SelfCareTasksCreateResponses];
 
 export type AuthLinkShareData = {
     body?: AuthLinkShareRequestWritable;
