@@ -543,6 +543,28 @@
 						</TaskPropertyRow>
 
 						<TaskPropertyRow
+							v-if="householdLastDone"
+							name="household-last-done"
+							icon="history"
+							:label="$t('household.lastDone')"
+							:is-set="true"
+							:can-write="false"
+						>
+							<time :datetime="householdLastDone.toISOString()">{{ formatDate(householdLastDone, 'lll') }}</time>
+						</TaskPropertyRow>
+
+						<TaskPropertyRow
+							v-if="householdNextNeed"
+							name="household-next-need"
+							icon="history"
+							:label="$t('household.nextNeed')"
+							:is-set="true"
+							:can-write="false"
+						>
+							<time :datetime="householdNextNeed.toISOString()">{{ formatDate(householdNextNeed, 'lll') }}</time>
+						</TaskPropertyRow>
+
+						<TaskPropertyRow
 							name="color"
 							icon="fill-drip"
 							:label="$t('task.attributes.color')"
@@ -595,6 +617,8 @@ import {klona} from 'klona/lite'
 import {useTask} from '@/composables/useTask'
 import {getHexColor} from '@/helpers/task'
 import {createTaskDraft, mergeTask, parseRepeatAfter} from '@/helpers/task'
+import {parseDateOrNull} from '@/helpers/parseDateOrNull'
+import {formatDate} from '@/helpers/time/formatDate'
 
 import type {ProjectResponse} from '@/client/queries/projects'
 
@@ -832,6 +856,19 @@ const visible = ref(false)
 
 const project = computed(() => projectList.projects[task.value.project_id ?? 0])
 const taskType = computed(() => (task.value as ITask).task_type ?? 'ordinary')
+const householdLastDone = computed(() => taskType.value === 'household_chore' ? parseDateOrNull(task.value.done_at) : null)
+const householdNextNeed = computed(() => {
+	const {done, repeat_after, repeat_mode, start_date} = task.value
+	const lastDone = householdLastDone.value
+	if (done || !lastDone || repeat_mode !== TASK_REPEAT_MODES.REPEAT_MODE_FROM_CURRENT_DATE || repeat_after <= 0) {
+		return null
+	}
+
+	// A flexible chore becomes needed after its interval. Snooze only changes the recommendation.
+	const cadence = lastDone.getTime() + repeat_after * 1000
+	const start = parseDateOrNull(start_date)?.getTime() ?? cadence
+	return parseDateOrNull(new Date(Math.max(cadence, start)))
+})
 
 async function saveTaskType(event: Event) {
 	const select = event.target as HTMLSelectElement

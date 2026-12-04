@@ -342,3 +342,43 @@ describe('TaskDetailView property sidebar', () => {
 		expect(wrapper.find('.property-repeat .property-value-button').text()).toBe(summary)
 	})
 })
+
+describe('Household cadence in task details', () => {
+	it('shows last completion and next need for a read-only flexible chore, independent of snooze', async () => {
+		sdk.tasksRead.mockResolvedValueOnce({data: serverTask(1, {
+			task_type: 'household_chore',
+			done_at: '2026-03-07T15:00:00Z',
+			repeat_after: 86_400,
+			repeat_mode: 2,
+			recommend_after: '2026-03-10T15:00:00Z',
+			max_permission: 0,
+		})})
+		const wrapper = await mountDetail()
+		expect(wrapper.get('.property-household-last-done time').attributes('datetime')).toBe('2026-03-07T15:00:00.000Z')
+		expect(wrapper.get('.property-household-next-need time').attributes('datetime')).toBe('2026-03-08T15:00:00.000Z')
+	})
+
+	it('does not infer a next need from an ordinary due date on a fixed chore', async () => {
+		sdk.tasksRead.mockResolvedValueOnce({data: serverTask(1, {
+			task_type: 'household_chore',
+			done_at: '2026-03-07T15:00:00Z',
+			repeat_after: 86_400,
+			repeat_mode: 0,
+		})})
+		const wrapper = await mountDetail()
+		expect(wrapper.find('.property-household-last-done').exists()).toBe(true)
+		expect(wrapper.find('.property-household-next-need').exists()).toBe(false)
+	})
+
+	it.each(['ordinary', 'self_care'])('omits household history for a %s task', async taskType => {
+		sdk.tasksRead.mockResolvedValueOnce({data: serverTask(1, {
+			task_type: taskType,
+			done_at: '2026-03-07T15:00:00Z',
+			repeat_after: 86_400,
+			repeat_mode: 2,
+		})})
+		const wrapper = await mountDetail()
+		expect(wrapper.find('.property-household-last-done').exists()).toBe(false)
+		expect(wrapper.find('.property-household-next-need').exists()).toBe(false)
+	})
+})

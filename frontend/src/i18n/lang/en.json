@@ -13,6 +13,10 @@
     "household_chore": "Household chore",
     "self_care": "Self-care"
   },
+  "household": {
+    "lastDone": "Last completed",
+    "nextNeed": "Next needed"
+  },
   "home": {
     "whatFitsNow": "What fits now",
     "deadlines": "Deadlines",
