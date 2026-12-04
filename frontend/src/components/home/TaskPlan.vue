@@ -1,6 +1,6 @@
 <template>
 	<section class="is-max-width-desktop has-text-start mbs-4">
-		<h2>{{ $t('home.whatFitsNow') }}</h2>
+		<h2 ref="planHeading" tabindex="-1">{{ $t('home.whatFitsNow') }}</h2>
 		<p
 			v-if="error"
 			role="alert"
@@ -105,6 +105,7 @@ import {useProjects} from '@/composables/useProjects'
 import {PERMISSIONS} from '@/constants/permissions'
 import {formatDate} from '@/helpers/time/formatDate'
 
+const planHeading = ref<HTMLHeadingElement | null>(null)
 const startingBudget = 3
 const draftBudget = ref<number | ''>(startingBudget)
 const budget = ref(startingBudget)
@@ -138,11 +139,14 @@ function complete(item: TaskPlanItem) {
 			const remaining = Math.max(0, (budget.value ?? 0) - item.effort)
 			budget.value = remaining
 			draftBudget.value = remaining
+			planHeading.value?.focus({preventScroll: true})
 		},
 	})
 }
 
 function skip(item: TaskPlanItem) {
-	update.mutate({id: item.id, recommend_after: item.skip_until})
+	update.mutate({id: item.id, recommend_after: item.skip_until}, {
+		onSuccess: () => planHeading.value?.focus({preventScroll: true}),
+	})
 }
 </script>

@@ -80,6 +80,24 @@ test('return after one week surfaces a ready action and an independent deadline'
 	}
 	await expect(plan.getByText('No tasks fit the current plan.')).toBeVisible()
 	expect(mutations).toEqual([])
+
+	await plan.getByLabel('Available effort points').fill('1')
+	await plan.getByRole('button', {name: 'Suggest tasks'}).click()
+	const skip = plan.getByRole('button', {name: 'Skip', exact: true})
+	await expect(skip).toBeEnabled()
+	const recommendation = page.waitForResponse(response =>
+		response.request().method() === 'PATCH' && new URL(response.url()).pathname === '/api/v2/tasks/131',
+	)
+	await skip.press('Enter')
+	const skipped = await recommendation
+	expect(skipped.ok()).toBe(true)
+	expect(skipped.request().postDataJSON()).toEqual({recommend_after: expect.any(String)})
+	await expect(plan.getByRole('heading', {name: 'What fits now', exact: true})).toBeFocused()
+	await expect(plan.getByText('No tasks fit the current plan.')).toBeVisible()
+	await expect(deadlines.getByRole('link', {name: 'Return the keys'})).toBeVisible()
+	await expect(page.getByText(/Inbox entry|Expired routine|Weekly cleaning cadence/)).toHaveCount(0)
+	expect(mutations).toEqual(['/api/v2/tasks/131'])
+
 	await page.getByRole('link', {name: 'Browse all tasks'}).click()
 	await expect(page).toHaveURL(/\/tasks\/catalog$/)
 })
