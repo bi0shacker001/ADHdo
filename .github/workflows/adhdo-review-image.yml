@@ -35,7 +35,7 @@ jobs:
           set -o pipefail
           specs='tests/e2e/task/home-quick-add-details.spec.ts'
           if test "$GITHUB_REF_NAME" = review/adhdo-quiet-home; then
-            specs="$specs tests/e2e/task/quiet-home.spec.ts tests/e2e/task/task-plan.spec.ts"
+            specs="$specs tests/e2e/task/quiet-home.spec.ts tests/e2e/task/task-plan.spec.ts tests/e2e/user/settings/companion.spec.ts"
           fi
           go tool mage test:e2e "$specs" 2>&1 | tee "$RUNNER_TEMP/adhdo-home-e2e.log"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

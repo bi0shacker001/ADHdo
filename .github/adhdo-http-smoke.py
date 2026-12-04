@@ -1,6 +1,7 @@
 import json
 import secrets
 import sys
+from datetime import UTC, datetime, timedelta
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
@@ -43,12 +44,24 @@ call(f"{home_path}/tasks", "POST", {"title": "Rejected self-care", "task_type": 
 private = call("/api/v2/projects", "POST", {"title": "Synthetic private area", "area_visibility": "private"}, owner, (201,))["id"]
 private_path = f"/api/v2/projects/{private}"
 call(f"{private_path}/users", "POST", {"username": member_name, "permission": 1}, owner, (403,))
-parent = call(f"{private_path}/tasks", "POST", {"title": "Synthetic parent", "task_type": "self_care", "effort": 12}, owner, (201,))
+now = datetime.now(UTC)
+window = call("/api/v2/self-care/tasks", "POST", {
+    "title": "Synthetic current routine",
+    "start_date": (now - timedelta(minutes=1)).isoformat(),
+    "end_date": (now + timedelta(minutes=5)).isoformat(),
+    "effort": 1,
+}, owner, (201,))
+call(f"/api/v2/tasks/{window['id']}", token=member, wanted=(403, 404))
+routine_plan = "/api/v2/task-plan?budget=1&timezone=UTC"
+assert any(item["id"] == window["id"] for item in call(routine_plan, token=owner)["selected"])
+assert all(item["id"] != window["id"] for item in call(routine_plan, token=member)["selected"])
+
+parent = call(f"{private_path}/tasks", "POST", {"title": "Synthetic parent", "effort": 5}, owner, (201,))
 task = f"/api/v2/tasks/{parent['id']}"
 breakdown = f"{task}/breakdown"
-call(breakdown, "POST", {"steps": [{"title": f"{prefix} Step {i}", "effort": 5} for i in range(1, 6)]}, owner, (201,))
+call(breakdown, "POST", {"steps": [{"title": f"{prefix} Step {i}", "effort": points} for i, points in enumerate(range(2, 9), 1)]}, owner, (201,))
 summary = call(breakdown, token=owner)
-assert summary["effort"] == 25 and summary["has_steps"]
+assert summary["effort"] == 35 and summary["has_steps"]
 call(breakdown, token=member, wanted=(403, 404))
 plan_path = "/api/v2/task-plan?budget=25&timezone=UTC"
 plan = call(plan_path, token=owner)
@@ -56,9 +69,9 @@ selected = [item for item in plan["selected"] if prefix in item["title"] or item
 assert [item["title"] for item in selected] == [f"{prefix} Step 1"], selected
 assert all(prefix not in item["title"] for item in call(plan_path, token=member)["selected"])
 first = f"/api/v2/tasks/{selected[0]['id']}"
-call(first, "PATCH", [{"op": "add", "path": "/effort", "value": 7}], owner, content_type="application/json-patch+json")
+call(first, "PATCH", [{"op": "add", "path": "/effort", "value": 4}], owner, content_type="application/json-patch+json")
 summary = call(breakdown, token=owner)
-assert summary["effort"] == 27 and summary["has_steps"]
+assert summary["effort"] == 37 and summary["has_steps"]
 call(first, "PATCH", [{"op": "add", "path": "/done", "value": True}], owner, content_type="application/json-patch+json")
 selected = [item for item in call(plan_path, token=owner)["selected"] if prefix in item["title"]]
 assert [item["title"] for item in selected] == [f"{prefix} Step 2"], selected
