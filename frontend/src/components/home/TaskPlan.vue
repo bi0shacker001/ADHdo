@@ -1,26 +1,6 @@
 <template>
 	<section class="is-max-width-desktop has-text-start mbs-4">
 		<h2>{{ $t('home.whatFitsNow') }}</h2>
-		<form @submit.prevent="planToday">
-			<label for="task-plan-budget">{{ $t('task.plan.budget') }}</label>
-			<input
-				id="task-plan-budget"
-				v-model="draftBudget"
-				class="input mbe-2"
-				type="number"
-				min="0"
-				:max="Number.MAX_SAFE_INTEGER"
-				step="1"
-				required
-			>
-			<XButton
-				type="submit"
-				:loading="pending"
-				:disabled="pending"
-			>
-				{{ $t('task.plan.submit') }}
-			</XButton>
-		</form>
 		<p
 			v-if="error"
 			role="alert"
@@ -92,6 +72,26 @@
 				</component>
 			</template>
 		</div>
+		<form @submit.prevent="planToday">
+			<label for="task-plan-budget">{{ $t('task.plan.budget') }}</label>
+			<input
+				id="task-plan-budget"
+				v-model="draftBudget"
+				class="input mbe-2"
+				type="number"
+				min="0"
+				:max="Number.MAX_SAFE_INTEGER"
+				step="1"
+				required
+			>
+			<XButton
+				type="submit"
+				:loading="pending"
+				:disabled="pending"
+			>
+				{{ $t('task.plan.submit') }}
+			</XButton>
+		</form>
 	</section>
 </template>
 
