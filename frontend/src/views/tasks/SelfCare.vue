@@ -51,10 +51,45 @@
 						{{ task.title }}
 					</RouterLink>
 					<p v-if="!hasWindow(task)" class="help">{{ t('selfCare.windowNeeded') }}</p>
+					<XButton
+						variant="tertiary"
+						type="button"
+						:disabled="updatingWindow"
+						:aria-label="t('selfCare.editNamedWindow', {title: task.title})"
+						:aria-expanded="editingId === task.id"
+						:aria-controls="editingId === task.id ? `self-care-window-${task.id}` : undefined"
+						@click="editWindow(task, $event)"
+					>
+						{{ t('selfCare.editWindow') }}
+					</XButton>
+					<form v-if="editingId === task.id" :id="`self-care-window-${task.id}`" @submit.prevent="saveWindow(task.id)">
+						<fieldset :disabled="updatingWindow">
+							<div class="field">
+								<span id="self-care-edit-start" class="label">{{ t('selfCare.startWindow') }}</span>
+								<Datepicker
+									v-model="editedStart"
+									aria-labelledby="self-care-edit-start"
+									:title="t('selfCare.startWindow')"
+								/>
+							</div>
+							<div class="field">
+								<span id="self-care-edit-end" class="label">{{ t('selfCare.endWindow') }}</span>
+								<Datepicker
+									v-model="editedEnd"
+									aria-labelledby="self-care-edit-end"
+									:title="t('selfCare.endWindow')"
+								/>
+							</div>
+							<XButton type="submit" :loading="updatingWindow">{{ t('selfCare.saveWindow') }}</XButton>
+							<XButton type="button" variant="secondary" @click="closeWindowEditor">{{ t('misc.cancel') }}</XButton>
+						</fieldset>
+						<p v-if="windowError" class="help is-danger" role="alert">{{ windowError }}</p>
+					</form>
 				</li>
 			</ul>
 			<Pagination :total-pages="totalPages" :current-page="page" />
 		</template>
+		<p v-if="windowSaved" role="status">{{ t('selfCare.windowSaved') }}</p>
 	</section>
 </template>
 
@@ -64,6 +99,8 @@ import {useMutation} from '@tanstack/vue-query'
 import type {Task} from '@/client/generated'
 import {ApiError} from '@/client/problem'
 import {createSelfCareTaskOptions} from '@/client/queries/selfCare'
+import {useUpdateTaskMutation} from '@/client/queries/taskMutations'
+import Datepicker from '@/components/input/Datepicker.vue'
 import XButton from '@/components/input/Button.vue'
 import TaskEffortInput from '@/components/tasks/partials/TaskEffortInput.vue'
 import {useI18n} from 'vue-i18n'
@@ -98,6 +135,59 @@ function hasWindow(task: Task) {
 	const startDate = parseDateOrNull(task.start_date)
 	const endDate = parseDateOrNull(task.end_date)
 	return startDate !== null && endDate !== null && endDate > startDate
+}
+
+const update = useUpdateTaskMutation()
+const editingId = ref<number | null>(null)
+const editedStart = ref<Date | null>(null)
+const editedEnd = ref<Date | null>(null)
+const windowError = ref('')
+const windowSaved = ref(false)
+const updatingWindow = update.isPending
+let editTrigger: HTMLElement | null = null
+
+async function editWindow(task: Task, event: MouseEvent) {
+	if (updatingWindow.value) return
+	if (editingId.value === task.id) {
+		closeWindowEditor()
+		return
+	}
+	editTrigger = event.currentTarget instanceof HTMLElement ? event.currentTarget : null
+	editingId.value = task.id
+	editedStart.value = parseDateOrNull(task.start_date)
+	editedEnd.value = parseDateOrNull(task.end_date)
+	windowError.value = ''
+	windowSaved.value = false
+	await nextTick()
+	document.querySelector<HTMLElement>(`#self-care-window-${task.id} button`)?.focus()
+}
+
+async function closeWindowEditor() {
+	if (updatingWindow.value) return
+	const button = editTrigger
+	editTrigger = null
+	editingId.value = null
+	windowError.value = ''
+	await nextTick()
+	button?.focus()
+}
+
+async function saveWindow(id: number) {
+	if (updatingWindow.value) return
+	const startsAt = parseDateOrNull(editedStart.value)
+	const endsAt = parseDateOrNull(editedEnd.value)
+	if (!startsAt || !endsAt || startsAt >= endsAt) {
+		windowError.value = t('selfCare.invalidWindow')
+		return
+	}
+	windowError.value = ''
+	try {
+		await update.mutateAsync({id, start_date: startsAt.toISOString(), end_date: endsAt.toISOString()})
+		await closeWindowEditor()
+		windowSaved.value = true
+	} catch {
+		windowError.value = t('selfCare.windowSaveFailed')
+	}
 }
 
 const create = useMutation(createSelfCareTaskOptions())

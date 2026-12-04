@@ -188,7 +188,7 @@ test('a legacy private routine stays editable without occupying the Home suggest
 		owner_id: owner.id,
 		area_visibility: (index: number) => index === 1 ? 'private' : 'project',
 	})
-	await TaskFactory.create(2, {
+	const [legacy] = await TaskFactory.create(2, {
 		title: (index: number) => index === 1 ? 'Legacy routine without a window' : 'Refill the soap',
 		project_id: (index: number) => index === 1 ? privateArea : household,
 		task_type: (index: number) => index === 1 ? 'self_care' : 'household_chore',
@@ -204,5 +204,37 @@ test('a legacy private routine stays editable without occupying the Home suggest
 
 	await page.getByRole('link', {name: 'Self Care', exact: true}).click()
 	await expect(page.getByRole('link', {name: 'Legacy routine without a window', exact: true})).toBeVisible()
-	await expect(page.getByText('Open this routine to set a start and end time for Home suggestions.')).toBeVisible()
+	await expect(page.getByText('Set a start and end time to include this routine in Home suggestions.')).toBeVisible()
+
+	const edit = page.getByRole('button', {name: 'Edit window for Legacy routine without a window'})
+	await edit.press('Enter')
+	const start = page.getByRole('button', {name: /^Window starts /})
+	await expect(start).toBeFocused()
+	await page.getByRole('button', {name: 'Save window', exact: true}).click()
+	await expect(page.getByText('Choose an end time after the start time.')).toBeVisible()
+
+	await start.click()
+	const startPicker = page.getByRole('dialog', {name: 'Window starts'})
+	await startPicker.getByRole('button', {name: /^Today\b/}).click()
+	await startPicker.getByRole('button', {name: 'Confirm', exact: true}).click()
+	await page.getByRole('button', {name: /^Window ends /}).click()
+	const endPicker = page.getByRole('dialog', {name: 'Window ends'})
+	await endPicker.getByRole('button', {name: /^Tomorrow\b/}).click()
+	await endPicker.getByRole('button', {name: 'Confirm', exact: true}).click()
+
+	const updated = page.waitForResponse(response =>
+		response.request().method() === 'PATCH' && new URL(response.url()).pathname === `/api/v2/tasks/${legacy.id}`,
+	)
+	await page.getByRole('button', {name: 'Save window', exact: true}).click()
+	const response = await updated
+	expect(response.ok()).toBe(true)
+	expect(response.request().postDataJSON()).toEqual([
+		{op: 'add', path: '/start_date', value: expect.any(String)},
+		{op: 'add', path: '/end_date', value: expect.any(String)},
+	])
+	await expect(page.getByText('Routine window saved.')).toBeVisible()
+	await expect(edit).toBeFocused()
+	await page.reload()
+	await expect(edit).toBeVisible()
+	await expect(page.getByText('Set a start and end time to include this routine in Home suggestions.')).toHaveCount(0)
 })
