@@ -205,3 +205,32 @@ func TestTaskPlanSelfCareCompletionAfterMissedWindows(t *testing.T) {
 	require.Empty(t, buildTaskPlan([]*Task{&updated}, completed, 1).Selected)
 	require.Len(t, buildTaskPlan([]*Task{&updated}, next, 1).Selected, 1)
 }
+
+func TestTaskPlanPrioritizesFlexibleChoreNeed(t *testing.T) {
+	now := time.Date(2026, time.December, 4, 12, 0, 0, 0, time.UTC)
+	daily := &Task{
+		ID: 1, TaskType: TaskTypeHouseholdChore, Effort: Ptr(1),
+		RepeatMode: TaskRepeatModeFromCurrentDate, RepeatAfter: 86400,
+		DoneAt: now.AddDate(0, 0, -2), DueDate: now.AddDate(0, 0, -1),
+	}
+	monthly := &Task{
+		ID: 2, TaskType: TaskTypeHouseholdChore, Effort: Ptr(1),
+		RepeatMode: TaskRepeatModeFromCurrentDate, RepeatAfter: 30 * 86400,
+		DoneAt: now.AddDate(0, 0, -40), DueDate: now.AddDate(0, 0, -10),
+	}
+	hardDeadline := &Task{ID: 3, Effort: Ptr(1), DueDate: now.Add(time.Hour)}
+
+	plan := buildTaskPlan([]*Task{monthly, daily, hardDeadline}, now, 2)
+	require.Len(t, plan.Selected, 2)
+	require.Equal(t, hardDeadline.ID, plan.Selected[0].ID)
+	require.Equal(t, daily.ID, plan.Selected[1].ID)
+	require.Nil(t, plan.Selected[1].Deadline)
+	require.Len(t, plan.Unfit, 1)
+	require.Equal(t, monthly.ID, plan.Unfit[0].ID)
+	require.Empty(t, plan.Conflicts)
+
+	plan = buildTaskPlan([]*Task{monthly, daily, hardDeadline}, now, 0)
+	require.Empty(t, plan.Selected)
+	require.Len(t, plan.Conflicts, 1)
+	require.Equal(t, hardDeadline.ID, plan.Conflicts[0].ID)
+}

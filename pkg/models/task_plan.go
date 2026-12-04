@@ -161,7 +161,7 @@ func buildTaskPlan(tasks []*Task, now time.Time, budget int64) TaskPlan {
 			RecommendedAt: ready, SkipUntil: skipUntil,
 		}
 		dueToday := deadlineBefore(task, tomorrow)
-		if !task.DueDate.IsZero() {
+		if taskHasPlanningDeadline(task) {
 			item.Deadline = &task.DueDate
 		}
 		switch {
@@ -181,8 +181,23 @@ func buildTaskPlan(tasks []*Task, now time.Time, budget int64) TaskPlan {
 	return plan
 }
 
+// householdNeed compares completed flexible chores against their own cadence.
+func householdNeed(task *Task, now time.Time) float64 {
+	if task.TaskType != TaskTypeHouseholdChore || task.RepeatMode != TaskRepeatModeFromCurrentDate ||
+		task.RepeatAfter <= 0 || task.DoneAt.IsZero() {
+		return 0
+	}
+	elapsed := now.Sub(task.DoneAt).Seconds()
+	return max(0, elapsed/float64(task.RepeatAfter)-1)
+}
+
+func taskHasPlanningDeadline(task *Task) bool {
+	// A repeating household task's legacy due date tracks its next occurrence.
+	return !task.DueDate.IsZero() && !(task.TaskType == TaskTypeHouseholdChore && task.isRepeating())
+}
+
 func deadlineBefore(task *Task, limit time.Time) bool {
-	return !task.DueDate.IsZero() && task.DueDate.Before(limit)
+	return taskHasPlanningDeadline(task) && task.DueDate.Before(limit)
 }
 
 func taskRecommendation(task *Task) time.Time {
