@@ -151,6 +151,16 @@ func parseFilterFromExpression(f fexpr.ExprGroup, loc *time.Location, budget *bu
 		return
 	}
 
+	if filter.field == "recurring" {
+		recurring, parseErr := strconv.ParseBool(value)
+		if parseErr != nil || filter.comparator != taskFilterComparatorEquals {
+			return nil, ErrInvalidTaskFilterValue{Field: filter.field, Value: value}
+		}
+
+		filter.value = recurring
+		return filter, nil
+	}
+
 	// Cast the field value to its native type
 	var reflectValue *reflect.StructField
 	if filter.field == "project" {

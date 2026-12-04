@@ -212,6 +212,25 @@ func convertFiltersToDBFilterCondWithAlias(rawFilters []*taskFilter, includeNull
 			continue
 		}
 
+		if f.field == "recurring" {
+			// Match Task.isRepeating. A legacy NULL interval loads as zero,
+			// while monthly recurrence can have no interval at all.
+			interval := taskAlias + ".repeat_after"
+			mode := taskAlias + ".repeat_mode"
+			var recurrence builder.Cond
+			if f.value == true {
+				recurrence = builder.Or(builder.Gt{interval: 0}, builder.Eq{mode: TaskRepeatModeMonth})
+			} else {
+				recurrence = builder.And(
+					builder.Or(builder.Lte{interval: 0}, builder.IsNull{interval}),
+					builder.Neq{mode: TaskRepeatModeMonth},
+				)
+			}
+			dbFilters = append(dbFilters, recurrence)
+			dbFilterJoins = append(dbFilterJoins, f.join)
+			continue
+		}
+
 		subTableFilterParams, ok := subTableFilters[f.field]
 		if ok {
 			if (f.field == "assignees" || f.field == "created_by") && (f.comparator == taskFilterComparatorLike) {

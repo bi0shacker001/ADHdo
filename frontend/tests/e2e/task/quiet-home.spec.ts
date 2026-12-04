@@ -31,13 +31,14 @@ test('return after one week surfaces a ready action and an independent deadline'
 		repeat_after: 86_400,
 		created: weekAgo,
 	}, false)
-	await TaskFactory.create(2, {
+	await TaskFactory.create(3, {
 		id: (index: number) => 130 + index,
-		title: (index: number) => index === 1 ? 'Refill the soap' : 'Return the keys',
+		title: (index: number) => ['Refill the soap', 'Return the keys', 'Weekly cleaning cadence'][index - 1],
 		project_id: household,
 		task_type: 'household_chore',
 		effort: (index: number) => index === 1 ? 1 : null,
-		due_date: (index: number) => index === 2 ? deadline : null,
+		due_date: (index: number) => [null, deadline, weekAgo][index - 1],
+		repeat_after: (index: number) => index === 3 ? 7 * 86_400 : null,
 		created: weekAgo,
 	}, false)
 
@@ -53,7 +54,7 @@ test('return after one week surfaces a ready action and an independent deadline'
 	await expect(plan.getByRole('link', {name: 'Refill the soap'})).toBeVisible()
 	const deadlines = page.locator('section').filter({has: page.getByRole('heading', {name: 'Deadlines', exact: true})})
 	await expect(deadlines.getByRole('link', {name: 'Return the keys'})).toBeVisible()
-	await expect(page.getByText(/Inbox entry|Expired routine/)).toHaveCount(0)
+	await expect(page.getByText(/Inbox entry|Expired routine|Weekly cleaning cadence/)).toHaveCount(0)
 
 	for (const budget of ['8', '3', '0']) {
 		await plan.getByLabel('Available effort points').fill(budget)

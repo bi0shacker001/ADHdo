@@ -30,7 +30,7 @@ const scope: TaskScope = {
 		per_page: 1,
 		sort_by: ['due_date', 'id'],
 		order_by: ['asc', 'asc'],
-		filter: 'done = false && task_type != self_care && due_date > 0001-01-01T00:00:00Z && due_date < now/d+1d',
+		filter: 'done = false && task_type != self_care && recurring = false && due_date > 0001-01-01T00:00:00Z && due_date < now/d+1d',
 		filter_timezone: timezone,
 	},
 }

@@ -20,6 +20,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 	"testing"
 	"time"
 
@@ -204,4 +205,35 @@ func TestTaskPlanReadOnlyProjectDoesNotSpendEffort(t *testing.T) {
 	require.Len(t, plan.Selected, 1)
 	require.Equal(t, "Ready and writable", plan.Selected[0].Title)
 	require.EqualValues(t, 1, plan.Used)
+}
+
+func TestTaskPlanQuietHomeDeadlineIgnoresRecurrenceCadence(t *testing.T) {
+	e, err := setupTestEnv()
+	require.NoError(t, err)
+	token := humaTokenFor(t, &testuser1)
+
+	for _, body := range []string{
+		`{"title":"Return the keys","due_date":"2026-12-04T16:00:00Z"}`,
+		`{"title":"Interval cadence","due_date":"2026-11-27T16:00:00Z","repeat_after":604800}`,
+		`{"title":"Monthly cadence","due_date":"2026-11-04T16:00:00Z","repeat_mode":1}`,
+	} {
+		rec := humaRequest(t, e, http.MethodPost, "/api/v2/projects/1/tasks", body, token, "")
+		require.Equal(t, http.StatusCreated, rec.Code, "%s", rec.Body.String())
+	}
+
+	query := url.Values{
+		"filter":   {"done = false && task_type != self_care && recurring = false && due_date >= 2026-11-01T00:00:00Z && due_date < 2026-12-05T00:00:00Z"},
+		"per_page": {"1"},
+	}
+	rec := humaRequest(t, e, http.MethodGet, "/api/v2/tasks?"+query.Encode(), "", token, "")
+	require.Equal(t, http.StatusOK, rec.Code, "%s", rec.Body.String())
+	var page struct {
+		Items []models.Task `json:"items"`
+		Total int           `json:"total"`
+	}
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &page))
+	require.Equal(t, 1, page.Total)
+	require.Len(t, page.Items, 1)
+	require.Equal(t, "Return the keys", page.Items[0].Title)
+	require.Nil(t, page.Items[0].Effort)
 }
