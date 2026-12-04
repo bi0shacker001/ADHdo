@@ -1,6 +1,6 @@
 <template>
 	<section class="is-max-width-desktop has-text-start mbs-4">
-		<h2>{{ $t('task.plan.title') }}</h2>
+		<h2>{{ $t('home.whatFitsNow') }}</h2>
 		<form @submit.prevent="planToday">
 			<label for="task-plan-budget">{{ $t('task.plan.budget') }}</label>
 			<input
@@ -34,7 +34,7 @@
 			:aria-busy="pending"
 		>
 			<p aria-live="polite">
-				{{ plan.selected.length ? $t('task.plan.used', {used: plan.used, budget}) : $t('task.plan.empty') }}
+				{{ plan.selected.length ? $t('task.plan.used', {used: plan.selected[0]?.effort ?? 0, budget}) : $t('task.plan.empty') }}
 			</p>
 			<template
 				v-for="group in groups"
@@ -105,16 +105,16 @@ import {useProjects} from '@/composables/useProjects'
 import {PERMISSIONS} from '@/constants/permissions'
 import {formatDate} from '@/helpers/time/formatDate'
 
-const draftBudget = ref<number | ''>('')
-const budget = ref<number | null>(null)
+const startingBudget = 3
+const draftBudget = ref<number | ''>(startingBudget)
+const budget = ref(startingBudget)
 const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone
-const {data: plan, error, isFetching, refetch} = useQuery(() => taskPlanQuery(budget.value, timezone))
+const {data: plan, error, isFetching, refetch} = useQuery(() => ({...taskPlanQuery(budget.value, timezone), refetchInterval: 60_000}))
 const update = useUpdateTaskMutation()
 const projectList = useProjects()
 const pending = computed(() => isFetching.value || update.isPending.value)
 const groups = computed(() => [
-	{label: 'task.plan.title', items: plan.value?.selected.slice(0, 5) ?? [], collapsed: false, actionable: true},
-	{label: 'task.plan.more', items: plan.value?.selected.slice(5) ?? [], collapsed: true, actionable: true},
+	{label: 'home.whatFitsNow', items: plan.value?.selected.slice(0, 1) ?? [], collapsed: false, actionable: true},
 	{label: 'task.plan.conflicts', items: plan.value?.conflicts ?? [], collapsed: true, actionable: false},
 	{label: 'task.plan.unfit', items: plan.value?.unfit ?? [], collapsed: true, actionable: false},
 ])

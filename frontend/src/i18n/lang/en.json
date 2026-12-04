@@ -14,6 +14,11 @@
     "self_care": "Self-care"
   },
   "home": {
+    "whatFitsNow": "What fits now",
+    "deadlines": "Deadlines",
+    "deadlinesLoadError": "Could not load deadlines.",
+    "noDeadlines": "No open deadlines through today.",
+    "taskCatalog": "Browse all tasks",
     "welcomeNight": "Good Night {username}!",
     "welcomeNightOwl": "Hello, night owl {username}",
     "welcomeNightBurning": "Burning the midnight oil, {username}?",

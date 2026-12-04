@@ -249,6 +249,11 @@ const router = createRouter({
 			props: route => ({ taskId: Number(route.params.id as string) }),
 		},
 		{
+			path: '/tasks/catalog',
+			name: 'tasks.catalog',
+			component: UpcomingTasks,
+		},
+		{
 			path: '/tasks/by/upcoming',
 			name: 'tasks.range',
 			component: UpcomingTasks,

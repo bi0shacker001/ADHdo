@@ -62,6 +62,25 @@ func ReadTaskPlan(s *xorm.Session, a web.Auth, now time.Time, budget int64) (Tas
 		return TaskPlan{}, err
 	}
 
+	// Read-only projects remain visible through task lists and deadlines,
+	// but their tasks must not spend a user's actionable effort budget.
+	projectIDs := make([]int64, 0)
+	seenProjects := make(map[int64]bool)
+	for _, task := range tasks {
+		if !seenProjects[task.ProjectID] {
+			seenProjects[task.ProjectID] = true
+			projectIDs = append(projectIDs, task.ProjectID)
+		}
+	}
+	permissions, err := checkReadPermissionsForProjects(s, a, projectIDs)
+	if err != nil {
+		return TaskPlan{}, err
+	}
+	tasks = slices.DeleteFunc(tasks, func(task *Task) bool {
+		permission := permissions[task.ProjectID]
+		return permission == nil || !permission.canRead || permission.maxPermission < int(PermissionWrite)
+	})
+
 	// Use the same permission-filtered relations as the task API. Trash does not
 	// make a task a decomposed parent, and hidden cross-project children stay hidden.
 	if len(tasks) > 0 {

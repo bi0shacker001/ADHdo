@@ -24,7 +24,7 @@
 			class="is-max-width-desktop"
 			@tasksAdded="updateTaskKey"
 		/>
-		<ImportHint v-if="tasksLoaded" />
+		<ImportHint v-if="!projectList.isLoading" />
 		<div
 			v-if="authStore.settings.frontend_settings.show_last_viewed !== false && projectHistory.length > 0"
 			class="is-max-width-desktop has-text-start mbs-4"
@@ -36,13 +36,18 @@
 				:show-even-number-of-projects="true"
 			/>
 		</div>
-		<TaskPlan v-if="projectList.hasProjects" />
+		<template v-if="projectList.hasProjects">
+			<TaskPlan />
+			<NextDeadline />
+			<p class="is-max-width-desktop has-text-start mbs-4">
+				<RouterLink :to="{name: 'tasks.catalog'}">{{ $t('home.taskCatalog') }}</RouterLink>
+			</p>
+		</template>
 		<ShowTasks
-			v-if="projectList.hasProjects"
+			v-if="projectList.hasProjects && labelIds?.length"
 			:key="showTasksKey"
 			:label-ids="labelIds"
 			class="show-tasks"
-			@tasksLoaded="tasksLoaded = true"
 			@clearLabelFilter="handleClearLabelFilter"
 		/>
 	</div>
@@ -57,6 +62,7 @@ import ShowTasks from '@/views/tasks/ShowTasks.vue'
 import ProjectCardGrid from '@/components/project/partials/ProjectCardGrid.vue'
 import AddTask from '@/components/tasks/AddTask.vue'
 import TaskPlan from '@/components/home/TaskPlan.vue'
+import NextDeadline from '@/components/home/NextDeadline.vue'
 import ImportHint from '@/components/home/ImportHint.vue'
 
 import {getHistory} from '@/modules/projectHistory'
@@ -99,8 +105,6 @@ const projectHistory = computed(() => {
 		.map(l => projectList.projects[l.id])
 		.filter(l => Boolean(l))
 })
-
-const tasksLoaded = ref(false)
 
 const deletionScheduledAt = computed(() => parseDateOrNull(authStore.info?.deletion_scheduled_at))
 

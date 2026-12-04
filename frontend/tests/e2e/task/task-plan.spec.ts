@@ -23,7 +23,7 @@ test('estimates a task and skips its recommendation from the home plan', async (
 	await expect(effort).toHaveValue('1')
 
 	await page.goto('/')
-	const plan = page.locator('section').filter({has: page.getByRole('heading', {name: 'Plan today'})})
+	const plan = page.locator('section').filter({has: page.getByRole('heading', {name: 'What fits now'})})
 	await plan.getByLabel('Available effort points').fill('25')
 	await plan.getByRole('button', {name: 'Suggest tasks'}).click()
 	await expect(plan.getByText('1 of 25 available points')).toBeVisible()

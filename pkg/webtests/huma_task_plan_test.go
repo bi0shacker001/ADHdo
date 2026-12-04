@@ -172,3 +172,36 @@ func TestTaskPlanSelfCareOwnerWindowV2(t *testing.T) {
 	require.Equal(t, http.StatusOK, rec.Code, "%s", rec.Body.String())
 	require.Contains(t, rec.Body.String(), "Private window marker")
 }
+
+func TestTaskPlanReadOnlyProjectDoesNotSpendEffort(t *testing.T) {
+	e, err := setupTestEnv()
+	require.NoError(t, err)
+	writer := humaTokenFor(t, &testuser1)
+	reader := humaTokenFor(t, &testuser2)
+
+	createProject := func(token string, title string) int64 {
+		t.Helper()
+		rec := humaRequest(t, e, http.MethodPost, "/api/v2/projects", fmt.Sprintf(`{"title":%q}`, title), token, "")
+		require.Equal(t, http.StatusCreated, rec.Code, "%s", rec.Body.String())
+		var project models.Project
+		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &project))
+		return project.ID
+	}
+
+	shared := createProject(writer, "Read-only shared work")
+	own := createProject(reader, "Work I can do")
+	rec := humaRequest(t, e, http.MethodPost, fmt.Sprintf("/api/v2/projects/%d/users", shared), `{"username":"user2","permission":0}`, writer, "")
+	require.Equal(t, http.StatusCreated, rec.Code, "%s", rec.Body.String())
+	rec = humaRequest(t, e, http.MethodPost, fmt.Sprintf("/api/v2/projects/%d/tasks", shared), `{"title":"Read-only priority","effort":1,"priority":5}`, writer, "")
+	require.Equal(t, http.StatusCreated, rec.Code, "%s", rec.Body.String())
+	rec = humaRequest(t, e, http.MethodPost, fmt.Sprintf("/api/v2/projects/%d/tasks", own), `{"title":"Ready and writable","effort":1}`, reader, "")
+	require.Equal(t, http.StatusCreated, rec.Code, "%s", rec.Body.String())
+
+	rec = humaRequest(t, e, http.MethodGet, "/api/v2/task-plan?budget=1&timezone=UTC", "", reader, "")
+	require.Equal(t, http.StatusOK, rec.Code, "%s", rec.Body.String())
+	var plan models.TaskPlan
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &plan))
+	require.Len(t, plan.Selected, 1)
+	require.Equal(t, "Ready and writable", plan.Selected[0].Title)
+	require.EqualValues(t, 1, plan.Used)
+}
