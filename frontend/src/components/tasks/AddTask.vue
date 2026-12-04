@@ -61,6 +61,18 @@
 		</div>
 		<div v-if="expandable" v-show="expanded" :id="detailsId" class="pbs-3 has-text-start">
 			<fieldset :disabled="submitting">
+				<div v-if="dateIntent" class="field">
+					<label>
+						<input v-model="draft.useDateFromTitle" type="checkbox">
+						{{ $t('task.quickAdd.useDateFromTitle') }}
+					</label>
+					<p v-if="draft.useDateFromTitle" class="help">
+						{{ $t('task.quickAdd.parsedTitle', {title: dateIntent.title}) }}
+					</p>
+				</div>
+				<p v-else-if="hasOtherQuickAddSyntax" class="help">
+					{{ $t('task.quickAdd.literalTitle') }}
+				</p>
 				<div class="field">
 					<label class="label" :for="`${detailsId}-project`">{{ $t('task.quickAdd.project') }}</label>
 					<select :id="`${detailsId}-project`" ref="projectInput" v-model.number="draft.projectId" class="input">
@@ -92,7 +104,7 @@
 				<div class="field">
 					<span :id="`${detailsId}-due`" class="label">{{ $t('task.detail.properties.dueDate') }}</span>
 					<Datepicker
-						v-model="draft.dueDate"
+						v-model="expandedDueDate"
 						:aria-labelledby="`${detailsId}-due`"
 						:title="$t('task.detail.properties.dueDate')"
 						:disabled="submitting"
@@ -163,7 +175,7 @@ import FormSelect from '@/components/input/FormSelect.vue'
 import {useProjects} from '@/composables/useProjects'
 import QuickAddMagic from '@/components/tasks/partials/QuickAddMagic.vue'
 import {parseSubtasksViaIndention, type TaskWithParent} from '@/helpers/parseSubtasksViaIndention'
-import {getLabelsFromPrefix} from '@/modules/quickAddMagic'
+import {getLabelsFromPrefix, parseTaskText} from '@/modules/quickAddMagic'
 import {runWrites} from '@/helpers/runWrites'
 import {error} from '@/message'
 
@@ -235,7 +247,8 @@ function emptyDraft() {
 		description: '',
 		taskType: 'ordinary' as TaskType,
 		effort: null as number | null,
-		dueDate: null as Date | null,
+		dueDate: undefined as Date | null | undefined,
+		useDateFromTitle: true,
 		recommendAfter: null as Date | null,
 	}
 }
@@ -243,6 +256,28 @@ function emptyDraft() {
 const draft = reactive(emptyDraft())
 const draftProject = computed(() => writableProjects.value.find(project => project.id === draft.projectId))
 const isPrivateDraftProject = computed(() => draftProject.value?.area_visibility === 'private')
+const parsedTitle = computed(() => parseTaskText(
+	newTaskTitle.value.trim(),
+	authStore.settings.frontend_settings.quick_add_magic_mode,
+))
+const hasOtherQuickAddSyntax = computed(() => {
+	if (!expanded.value) return false
+	const parsed = parsedTitle.value
+	return parsed.project !== null || parsed.priority !== null || parsed.repeats !== null
+		|| parsed.labels.length > 0 || parsed.assignees.length > 0
+})
+const dateIntent = computed(() => {
+	if (!expanded.value || hasOtherQuickAddSyntax.value) return null
+	const {text, date} = parsedTitle.value
+	return text.trim() && date ? {title: text.trim(), date} : null
+})
+const expandedDueDate = computed({
+	get: () => draft.dueDate === undefined
+		? (draft.useDateFromTitle ? dateIntent.value?.date ?? null : null)
+		: draft.dueDate,
+	set: (date: Date | null) => { draft.dueDate = date },
+})
+
 
 async function toggleDetails() {
 	if (submitting.value) return
@@ -277,7 +312,7 @@ async function resetDraft() {
 }
 
 async function saveDetails() {
-	const title = newTaskTitle.value.trim()
+	const title = (draft.useDateFromTitle ? dateIntent.value?.title : undefined) ?? newTaskTitle.value.trim()
 	if (!title) {
 		errorMessage.value = t('project.create.addTitleRequired')
 		focusTaskInput()
@@ -289,7 +324,7 @@ async function saveDetails() {
 		return
 	}
 	if (draft.taskType === 'self_care' && !isPrivateDraftProject.value) return
-	const dueDate = draft.dueDate?.toISOString()
+	const dueDate = expandedDueDate.value?.toISOString()
 	const description = document.createElement('div')
 	description.textContent = draft.description
 	try {

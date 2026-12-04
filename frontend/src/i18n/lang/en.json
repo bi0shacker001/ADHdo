@@ -1223,6 +1223,9 @@
   "task": {
     "quickAdd": {
       "showDetails": "Add details",
+      "useDateFromTitle": "Interpret the date in the title",
+      "parsedTitle": "Will save as “{title}”. You can override the due date below.",
+      "literalTitle": "This title contains quick-add shortcuts. Expanded save keeps the title as typed. Use the fields below to set task details.",
       "hideDetails": "Hide details",
       "project": "Project or functional area",
       "chooseProject": "Choose a project",

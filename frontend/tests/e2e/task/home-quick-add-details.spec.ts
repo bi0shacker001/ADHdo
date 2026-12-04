@@ -103,3 +103,43 @@ test('expands the existing Home quick add and saves a single complete task', asy
 	await expect(description).toHaveValue('')
 	expect(requests).toHaveLength(3)
 })
+
+test('expanding preserves a recognized date and lets the user keep the literal title', async ({page, apiContext}) => {
+	const [{id: projectId}] = await ProjectFactory.create(1, {title: 'Capture'})
+	await createDefaultViews(projectId)
+	const [user] = await UserFactory.create(1, {id: 1, default_project_id: projectId})
+	await login(page, apiContext, user)
+	await page.goto('/')
+
+	const title = page.getByRole('textbox', {name: 'Add a task…'})
+	const toggle = page.getByRole('button', {name: 'Add details'})
+	const dateChoice = page.getByRole('checkbox', {name: 'Interpret the date in the title'})
+	const save = page.getByRole('button', {name: 'Save', exact: true})
+	let creates = 0
+	page.on('request', request => {
+		if (isTaskCreate(request)) creates++
+	})
+
+	await title.fill('Call Alex tomorrow')
+	await toggle.click()
+	await expect(title).toHaveValue('Call Alex tomorrow')
+	await expect(dateChoice).toBeChecked()
+	await expect(page.getByText(/Will save as “Call Alex”/)).toBeVisible()
+	await dateChoice.uncheck()
+	await expect(page.getByRole('button', {name: /Due date.*Choose/i})).toBeVisible()
+	await dateChoice.check()
+	await expect(page.getByRole('button', {name: /Due date.*Choose/i})).toHaveCount(0)
+	const dueControl = page.getByRole('button', {name: /^Due date /i})
+	await dueControl.click()
+	const popup = page.getByRole('dialog', {name: 'Due date'})
+	await popup.getByRole('button', {name: 'Today', exact: true}).click()
+	await popup.getByRole('button', {name: 'Confirm', exact: true}).click()
+	expect(creates).toBe(0)
+
+	const saved = page.waitForResponse(response => isTaskCreate(response.request()) && response.status() === 201)
+	await save.click()
+	const result = await (await saved).json()
+	expect(result.title).toBe('Call Alex')
+	expect(new Date(result.due_date).toDateString()).toBe(new Date().toDateString())
+	expect(creates).toBe(1)
+})
