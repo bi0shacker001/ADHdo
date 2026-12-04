@@ -21,7 +21,9 @@ import (
 	"fmt"
 	"net/http"
 	"testing"
+	"time"
 
+	"code.vikunja.io/api/pkg/db"
 	"code.vikunja.io/api/pkg/models"
 
 	"github.com/stretchr/testify/require"
@@ -129,4 +131,43 @@ func TestTaskBreakdownV2(t *testing.T) {
 
 	rec = humaRequest(t, e, http.MethodGet, path, "", humaTokenFor(t, &testuser15), "")
 	require.Contains(t, []int{http.StatusForbidden, http.StatusNotFound}, rec.Code, "%s", rec.Body.String())
+}
+
+func TestTaskPlanSelfCareOwnerWindowV2(t *testing.T) {
+	e, err := setupTestEnv()
+	require.NoError(t, err)
+	owner := humaTokenFor(t, &testuser1)
+	rec := humaRequest(t, e, http.MethodPost, "/api/v2/projects", `{"title":"Personal routines","area_visibility":"private"}`, owner, "")
+	require.Equal(t, http.StatusCreated, rec.Code, "%s", rec.Body.String())
+	var project models.Project
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &project))
+
+	start := time.Date(2026, time.December, 3, 14, 0, 0, 0, time.UTC)
+	end := start.Add(15 * time.Minute)
+	projectTasks := fmt.Sprintf("/api/v2/projects/%d/tasks", project.ID)
+	payload := fmt.Sprintf(`{"title":"Private window marker","task_type":"self_care","effort":1,"repeat_after":86400,"start_date":%q,"end_date":%q}`, start.Format(time.RFC3339), end.Format(time.RFC3339))
+	rec = humaRequest(t, e, http.MethodPost, projectTasks, payload, owner, "")
+	require.Equal(t, http.StatusCreated, rec.Code, "%s", rec.Body.String())
+
+	// The API uses the server clock. Replay the same read path at fixed instants.
+	s := db.NewReadSession()
+	defer s.Close()
+	expired, err := models.ReadTaskPlan(s, &testuser1, end, 1)
+	require.NoError(t, err)
+	require.Empty(t, expired.Selected)
+	open, err := models.ReadTaskPlan(s, &testuser1, start.AddDate(0, 0, 1), 1)
+	require.NoError(t, err)
+	require.Len(t, open.Selected, 1)
+	require.Equal(t, "Private window marker", open.Selected[0].Title)
+
+	other, err := models.ReadTaskPlan(s, &testuser2, start.AddDate(0, 0, 1), 1)
+	require.NoError(t, err)
+	require.Empty(t, other.Selected)
+	require.Empty(t, other.Conflicts)
+	require.Empty(t, other.Unfit)
+	require.Zero(t, other.Used)
+
+	rec = humaRequest(t, e, http.MethodGet, "/api/v2/tasks?filter=task_type%20%3D%20self_care", "", owner, "")
+	require.Equal(t, http.StatusOK, rec.Code, "%s", rec.Body.String())
+	require.Contains(t, rec.Body.String(), "Private window marker")
 }

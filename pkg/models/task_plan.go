@@ -125,9 +125,21 @@ func buildTaskPlan(tasks []*Task, now time.Time, budget int64) TaskPlan {
 
 	for _, task := range candidates {
 		ready := taskRecommendation(task)
+		skipUntil := nextRecommendation(task, now, tomorrow)
+		if task.hasSelfCareWindow() {
+			start, end, next := selfCareWindow(task, now)
+			ready = start
+			if task.RecommendAfter != nil {
+				ready = laterDate(ready, *task.RecommendAfter)
+			}
+			if now.Before(ready) || !now.Before(end) {
+				continue
+			}
+			skipUntil = next
+		}
 		item := TaskPlanItem{
 			ID: task.ID, ProjectID: task.ProjectID, Title: task.Title, Effort: *task.Effort,
-			RecommendedAt: ready, SkipUntil: nextRecommendation(task, now, tomorrow),
+			RecommendedAt: ready, SkipUntil: skipUntil,
 		}
 		dueToday := deadlineBefore(task, tomorrow)
 		if !task.DueDate.IsZero() {
@@ -216,4 +228,49 @@ func nextPlanMonth(anchor, after time.Time) time.Time {
 func planDateInMonth(anchor time.Time, year int, month time.Month) time.Time {
 	lastDay := time.Date(year, month+1, 0, 0, 0, 0, 0, anchor.Location()).Day()
 	return time.Date(year, month, min(anchor.Day(), lastDay), anchor.Hour(), anchor.Minute(), anchor.Second(), anchor.Nanosecond(), anchor.Location())
+}
+
+func (task *Task) hasSelfCareWindow() bool {
+	return task.TaskType == TaskTypeSelfCare && !task.StartDate.IsZero() && task.EndDate.After(task.StartDate)
+}
+
+// selfCareWindow projects just the current window. It never advances stored
+// task dates or records an occurrence for a window that nobody completed.
+func selfCareWindow(task *Task, now time.Time) (start, end, next time.Time) {
+	start = task.StartDate
+	length := task.EndDate.Sub(task.StartDate)
+	if !task.isRepeating() {
+		return start, task.EndDate, task.EndDate
+	}
+
+	if task.RepeatMode == TaskRepeatModeMonth {
+		localNow := now.In(start.Location())
+		if !now.Before(start) {
+			anchor := start
+			start = planDateInMonth(anchor, localNow.Year(), localNow.Month())
+			if start.After(now) {
+				start = planDateInMonth(anchor, localNow.Year(), localNow.Month()-1)
+			}
+			return start, start.Add(length), nextPlanMonth(anchor, now)
+		}
+		return start, start.Add(length), nextPlanMonth(start, start)
+	}
+
+	interval := time.Duration(task.RepeatAfter) * time.Second
+	if task.RepeatMode == TaskRepeatModeFromCurrentDate && !task.DoneAt.IsZero() {
+		start = laterDate(start, task.DoneAt.Add(interval))
+	} else if !task.DoneAt.IsZero() && !start.After(task.DoneAt) {
+		start = addRepeatIntervalToTime(task.DoneAt, start, interval)
+	}
+	if !now.Before(start) {
+		// Find the phase using seconds so a long absence cannot overflow a Duration.
+		elapsedSeconds := now.Unix() - start.Unix()
+		phase := time.Duration(elapsedSeconds%task.RepeatAfter) * time.Second
+		phase += time.Duration(now.Nanosecond() - start.Nanosecond())
+		if phase < 0 {
+			phase += interval
+		}
+		start = now.Add(-phase)
+	}
+	return start, start.Add(length), start.Add(interval)
 }

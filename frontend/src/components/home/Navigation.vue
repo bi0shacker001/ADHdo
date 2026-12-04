@@ -41,6 +41,14 @@
 						{{ $t('navigation.upcoming') }}
 					</RouterLink>
 				</li>
+				<li v-if="authStore.authUser">
+					<RouterLink :to="{name: 'tasks.self-care'}">
+						<span class="menu-item-icon icon">
+							<Icon icon="tasks" />
+						</span>
+						{{ $t('selfCare.title') }}
+					</RouterLink>
+				</li>
 				<li>
 					<RouterLink
 						v-shortcut="SHORTCUTS.navigation.projects"
@@ -159,6 +167,7 @@ import PoweredByLink from '@/components/home/PoweredByLink.vue'
 import Logo from '@/components/home/Logo.vue'
 import Loading from '@/components/misc/Loading.vue'
 
+import {useAuthStore} from '@/stores/auth'
 import {useBaseStore} from '@/stores/base'
 import {useProjects} from '@/composables/useProjects'
 import {useConfigStore} from '@/stores/config'
@@ -166,6 +175,7 @@ import {PRO_FEATURE} from '@/constants/proFeatures'
 import ProjectsNavigation from '@/components/home/ProjectsNavigation.vue'
 import {useSidebarResize} from '@/composables/useSidebarResize'
 
+const authStore = useAuthStore()
 const baseStore = useBaseStore()
 const projectList = useProjects()
 const configStore = useConfigStore()

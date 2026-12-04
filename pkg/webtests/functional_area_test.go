@@ -24,6 +24,7 @@ import (
 	"testing"
 
 	"code.vikunja.io/api/pkg/models"
+	"code.vikunja.io/api/pkg/user"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -127,5 +128,62 @@ func TestFunctionalAreaPrivacy(t *testing.T) {
 		require.Equal(t, http.StatusOK, res.Code, res.Body.String())
 		assert.NotContains(t, res.Body.String(), privateTitle)
 		assert.NotContains(t, res.Body.String(), `"task_type":"self_care"`)
+	}
+}
+
+func TestSelfCareSectionIsScopedToSignedInAccount(t *testing.T) {
+	e, err := setupTestEnv()
+	require.NoError(t, err)
+
+	shared := adminReq(t, e, http.MethodPost, "/api/v2/projects", &testuser1,
+		`{"title":"Shared responsibilities","area_visibility":"project"}`)
+	require.Equal(t, http.StatusCreated, shared.Code, shared.Body.String())
+	var project models.Project
+	require.NoError(t, json.Unmarshal(shared.Body.Bytes(), &project))
+	path := "/api/v2/projects/" + strconv.FormatInt(project.ID, 10)
+	grant := adminReq(t, e, http.MethodPost, path+"/users", &testuser1,
+		`{"username":"user2","permission":1}`)
+	require.Equal(t, http.StatusCreated, grant.Code, grant.Body.String())
+	chore := adminReq(t, e, http.MethodPost, path+"/tasks", &testuser2,
+		`{"title":"Shared routine","task_type":"household_chore"}`)
+	require.Equal(t, http.StatusCreated, chore.Code, chore.Body.String())
+
+	accounts := []*user.User{&testuser1, &testuser2}
+	titles := []string{"First account private routine", "Second account private routine"}
+	for i, account := range accounts {
+		rec := adminReq(t, e, http.MethodPost, "/api/v2/projects", account,
+			`{"title":"Internal test storage","area_visibility":"private"}`)
+		require.Equal(t, http.StatusCreated, rec.Code, rec.Body.String())
+		var private models.Project
+		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &private))
+		body, err := json.Marshal(map[string]string{"title": titles[i], "task_type": "self_care"})
+		require.NoError(t, err)
+		rec = adminReq(t, e, http.MethodPost, "/api/v2/projects/"+strconv.FormatInt(private.ID, 10)+"/tasks", account, string(body))
+		require.Equal(t, http.StatusCreated, rec.Code, rec.Body.String())
+	}
+
+	section := "/api/v2/tasks?filter=" + url.QueryEscape("task_type = self_care && done = false")
+	for i, account := range accounts {
+		result := adminReq(t, e, http.MethodGet, section, account, "")
+		require.Equal(t, http.StatusOK, result.Code, result.Body.String())
+		var page struct {
+			Items []models.Task `json:"items"`
+			Total int           `json:"total"`
+		}
+		require.NoError(t, json.Unmarshal(result.Body.Bytes(), &page))
+		require.Equal(t, 1, page.Total)
+		require.Len(t, page.Items, 1)
+		assert.Equal(t, titles[i], page.Items[0].Title)
+
+		search := adminReq(t, e, http.MethodGet, section+"&q="+url.QueryEscape(titles[1-i]), account, "")
+		require.Equal(t, http.StatusOK, search.Code, search.Body.String())
+		require.NoError(t, json.Unmarshal(search.Body.Bytes(), &page))
+		assert.Zero(t, page.Total)
+		assert.Empty(t, page.Items)
+
+		visible := adminReq(t, e, http.MethodGet, path+"/tasks", account, "")
+		require.Equal(t, http.StatusOK, visible.Code, visible.Body.String())
+		assert.Contains(t, visible.Body.String(), "Shared routine")
+		assert.NotContains(t, visible.Body.String(), titles[1-i])
 	}
 }

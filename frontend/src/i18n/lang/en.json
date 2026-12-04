@@ -1209,6 +1209,12 @@
       }
     }
   },
+  "selfCare": {
+    "title": "Self Care",
+    "description": "Your personal self-care tasks.",
+    "empty": "You have no open self-care tasks.",
+    "loadError": "Could not load your self-care tasks. Refresh to try again."
+  },
   "task": {
     "quickAdd": {
       "showDetails": "Add details",
