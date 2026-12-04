@@ -147,7 +147,7 @@ const updatingWindow = update.isPending
 let editTrigger: HTMLElement | null = null
 
 async function editWindow(task: Task, event: MouseEvent) {
-	if (updatingWindow.value) return
+	if (updatingWindow.value || !task.id) return
 	if (editingId.value === task.id) {
 		closeWindowEditor()
 		return
