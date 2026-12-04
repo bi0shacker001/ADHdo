@@ -17,7 +17,7 @@ test('return after one week surfaces a ready action and an independent deadline'
 
 	const now = new Date()
 	const weekAgo = new Date(now.getTime() - 7 * 86_400_000).toISOString()
-	const deadline = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 16).toISOString()
+	const deadline = new Date(now.getTime() - 86_400_000).toISOString()
 	await TaskFactory.create(100, {
 		title: (index: number) => `Inbox entry ${index}`,
 		project_id: inbox,
@@ -68,6 +68,7 @@ test('return after one week surfaces a ready action and an independent deadline'
 	await expect(plan.getByRole('button', {name: 'Complete', exact: true})).toBeFocused()
 	const deadlines = page.locator('section').filter({has: page.getByRole('heading', {name: 'Deadlines', exact: true})})
 	await expect(deadlines.getByRole('link', {name: 'Return the keys'})).toBeVisible()
+	await expect(deadlines.getByText('Overdue', {exact: false})).toBeVisible()
 	await expect(page.getByRole('heading', {level: 2, name: /^(What fits now|Deadlines|Last viewed)$/}))
 		.toHaveText(['What fits now', 'Deadlines', 'Last viewed'])
 	await expect(page.getByText(/Inbox entry|Expired routine|Weekly cleaning cadence/)).toHaveCount(0)
