@@ -163,7 +163,6 @@ async function editWindow(task: Task, event: MouseEvent) {
 }
 
 async function closeWindowEditor() {
-	if (updatingWindow.value) return
 	const button = editTrigger
 	editTrigger = null
 	editingId.value = null

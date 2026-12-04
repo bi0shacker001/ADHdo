@@ -206,6 +206,13 @@ test('a legacy private routine stays editable without occupying the Home suggest
 	await expect(page.getByRole('link', {name: 'Legacy routine without a window', exact: true})).toBeVisible()
 	await expect(page.getByText('Set a start and end time to include this routine in Home suggestions.')).toBeVisible()
 
+	const routinePath = `/api/v2/tasks/${legacy.id}`
+	let updates = 0
+	page.on('request', request => {
+		if (request.method() === 'PATCH' && new URL(request.url()).pathname === routinePath) {
+			updates++
+		}
+	})
 	const edit = page.getByRole('button', {name: 'Edit window for Legacy routine without a window'})
 	await edit.press('Enter')
 	const start = page.getByRole('button', {name: /^Window starts /})
@@ -221,9 +228,10 @@ test('a legacy private routine stays editable without occupying the Home suggest
 	const endPicker = page.getByRole('dialog', {name: 'Window ends'})
 	await endPicker.getByRole('button', {name: /^Tomorrow\b/}).click()
 	await endPicker.getByRole('button', {name: 'Confirm', exact: true}).click()
+	expect(updates).toBe(0)
 
 	const updated = page.waitForResponse(response =>
-		response.request().method() === 'PATCH' && new URL(response.url()).pathname === `/api/v2/tasks/${legacy.id}`,
+		response.request().method() === 'PATCH' && new URL(response.url()).pathname === routinePath,
 	)
 	await page.getByRole('button', {name: 'Save window', exact: true}).click()
 	const response = await updated
@@ -237,4 +245,5 @@ test('a legacy private routine stays editable without occupying the Home suggest
 	await page.reload()
 	await expect(edit).toBeVisible()
 	await expect(page.getByText('Set a start and end time to include this routine in Home suggestions.')).toHaveCount(0)
+	expect(updates).toBe(1)
 })
