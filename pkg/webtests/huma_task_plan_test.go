@@ -93,13 +93,13 @@ func TestTaskBreakdownV2(t *testing.T) {
 	e, err := setupTestEnv()
 	require.NoError(t, err)
 	token := humaTokenFor(t, &testuser1)
-	rec := humaRequest(t, e, http.MethodPost, "/api/v2/projects/1/tasks", `{"title":"Synthetic parent","effort":12}`, token, "")
+	rec := humaRequest(t, e, http.MethodPost, "/api/v2/projects/1/tasks", `{"title":"Clean house","effort":5}`, token, "")
 	require.Equal(t, http.StatusCreated, rec.Code, "%s", rec.Body.String())
 	var parent models.Task
 	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &parent))
 	path := fmt.Sprintf("/api/v2/tasks/%d/breakdown", parent.ID)
 
-	steps := `{"steps":[{"title":"Step A","effort":5},{"title":"Step B","effort":5},{"title":"Step C","effort":5},{"title":"Step D","effort":5},{"title":"Step E","effort":5}]}`
+	steps := `{"steps":[{"title":"Room A","effort":2},{"title":"Room B","effort":3},{"title":"Room C","effort":4},{"title":"Room D","effort":5},{"title":"Room E","effort":6},{"title":"Room F","effort":7},{"title":"Room G","effort":8}]}`
 	rec = humaRequest(t, e, http.MethodPost, path, steps, token, "")
 	require.Equal(t, http.StatusCreated, rec.Code, "%s", rec.Body.String())
 	rec = humaRequest(t, e, http.MethodGet, path, "", token, "")
@@ -109,23 +109,24 @@ func TestTaskBreakdownV2(t *testing.T) {
 		HasSteps bool `json:"has_steps"`
 	}
 	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &summary))
-	require.Equal(t, 25, summary.Effort)
+	require.Equal(t, 35, summary.Effort)
 	require.True(t, summary.HasSteps)
 
-	rec = humaRequest(t, e, http.MethodGet, "/api/v2/task-plan?budget=25&timezone=UTC", "", token, "")
+	rec = humaRequest(t, e, http.MethodGet, "/api/v2/task-plan?budget=35&timezone=UTC", "", token, "")
 	require.Equal(t, http.StatusOK, rec.Code, "%s", rec.Body.String())
 	var plan models.TaskPlan
 	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &plan))
 	require.Len(t, plan.Selected, 1)
-	require.Equal(t, "Step A", plan.Selected[0].Title)
+	require.Equal(t, "Room A", plan.Selected[0].Title)
+	require.EqualValues(t, 2, plan.Used)
 
 	stepPath := fmt.Sprintf("/api/v2/tasks/%d", plan.Selected[0].ID)
-	rec = humaRequest(t, e, http.MethodPatch, stepPath, `[{"op":"add","path":"/effort","value":7}]`, token, "application/json-patch+json")
+	rec = humaRequest(t, e, http.MethodPatch, stepPath, `[{"op":"add","path":"/effort","value":4}]`, token, "application/json-patch+json")
 	require.Equal(t, http.StatusOK, rec.Code, "%s", rec.Body.String())
 	rec = humaRequest(t, e, http.MethodGet, path, "", token, "")
 	require.Equal(t, http.StatusOK, rec.Code, "%s", rec.Body.String())
 	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &summary))
-	require.Equal(t, 27, summary.Effort)
+	require.Equal(t, 37, summary.Effort)
 
 	rec = humaRequest(t, e, http.MethodGet, path, "", humaTokenFor(t, &testuser15), "")
 	require.Contains(t, []int{http.StatusForbidden, http.StatusNotFound}, rec.Code, "%s", rec.Body.String())
