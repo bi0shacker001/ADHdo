@@ -33,7 +33,7 @@
 				{{ t('task.breakdown.suggest') }}
 			</XButton>
 			<p v-if="steps.length">
-				{{ t('task.breakdown.scale') }}
+				{{ t('task.plan.effortScale') }} {{ t('task.breakdown.scale') }}
 			</p>
 			<ol v-if="steps.length">
 				<li

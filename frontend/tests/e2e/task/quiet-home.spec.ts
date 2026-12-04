@@ -91,7 +91,7 @@ test('return after one week surfaces a ready action and an independent deadline'
 	await skip.press('Enter')
 	const skipped = await recommendation
 	expect(skipped.ok()).toBe(true)
-	expect(skipped.request().postDataJSON()).toEqual({recommend_after: expect.any(String)})
+	expect(skipped.request().postDataJSON()).toEqual([{op: 'replace', path: '/recommend_after', value: expect.any(String)}])
 	await expect(plan.getByRole('heading', {name: 'What fits now', exact: true})).toBeFocused()
 	await expect(plan.getByText('No tasks fit the current plan.')).toBeVisible()
 	await expect(deadlines.getByRole('link', {name: 'Return the keys'})).toBeVisible()

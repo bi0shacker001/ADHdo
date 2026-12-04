@@ -14,6 +14,7 @@ test('estimates a task and skips its recommendation from the home plan', async (
 	await page.goto(`/tasks/${id}`)
 	const effort = page.getByLabel('Effort points', {exact: true})
 	await expect(effort).toHaveValue('')
+	await expect(effort).toHaveAccessibleDescription(/entire day to finish.*good-day pace/)
 	const saved = page.waitForResponse(response =>
 		response.url().endsWith(`/api/v2/tasks/${id}`) && response.request().method() === 'PATCH',
 	)
