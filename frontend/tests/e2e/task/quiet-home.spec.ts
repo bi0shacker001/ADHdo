@@ -1,6 +1,9 @@
 import {test, expect} from '../../support/fixtures'
 import {ProjectFactory} from '../../factories/project'
 import {TaskFactory} from '../../factories/task'
+import {UserFactory} from '../../factories/user'
+import {UserProjectFactory} from '../../factories/users_project'
+import {login} from '../../support/authenticateUser'
 import {createDefaultViews} from '../project/prepareProjects'
 
 test('return after one week surfaces a ready action and an independent deadline', async ({authenticatedPage: page}) => {
@@ -65,4 +68,49 @@ test('return after one week surfaces a ready action and an independent deadline'
 	expect(mutations).toEqual([])
 	await page.getByRole('link', {name: 'Browse all tasks'}).click()
 	await expect(page).toHaveURL(/\/tasks\/catalog$/)
+})
+
+test('each household member sees only their own self-care on Home and in Self Care', async ({page, browser, baseURL, apiContext}) => {
+	const [owner, collaborator] = await UserFactory.create(2)
+	const [{id: household}, {id: ownerCare}, {id: collaboratorCare}] = await ProjectFactory.create(3, {
+		title: (index: number) => ['Shared household', 'Owner personal area', 'Collaborator personal area'][index - 1],
+		owner_id: (index: number) => index === 3 ? collaborator.id : owner.id,
+		area_visibility: (index: number) => index === 1 ? 'project' : 'private',
+	})
+	await UserProjectFactory.create(1, {project_id: household, user_id: collaborator.id, permission: 1})
+	const now = new Date()
+	const start = new Date(now.getTime() - 3_600_000).toISOString()
+	const end = new Date(now.getTime() + 3_600_000).toISOString()
+	const privateTitles = ['Owner private routine', 'Collaborator private routine']
+	await TaskFactory.create(3, {
+		title: (index: number) => index === 3 ? 'Return the shared keys' : privateTitles[index - 1],
+		project_id: (index: number) => [ownerCare, collaboratorCare, household][index - 1],
+		created_by_id: (index: number) => index === 2 ? collaborator.id : owner.id,
+		task_type: (index: number) => index === 3 ? 'household_chore' : 'self_care',
+		effort: (index: number) => index === 3 ? null : 1,
+		start_date: (index: number) => index === 3 ? null : start,
+		end_date: (index: number) => index === 3 ? null : end,
+		due_date: (index: number) => index === 3 ? now.toISOString() : null,
+	})
+
+	const otherContext = await browser.newContext({baseURL})
+	try {
+		const otherPage = await otherContext.newPage()
+		await login(page, apiContext, owner)
+		await login(otherPage, apiContext, collaborator)
+		for (const [index, accountPage] of [page, otherPage].entries()) {
+			await accountPage.goto('/')
+			await expect(accountPage.getByRole('link', {name: privateTitles[index], exact: true})).toBeVisible()
+			await expect(accountPage.getByRole('link', {name: 'Return the shared keys', exact: true})).toBeVisible()
+			await expect(accountPage.getByText(privateTitles[1 - index], {exact: true})).toHaveCount(0)
+
+			await accountPage.getByRole('link', {name: 'Self Care', exact: true}).click()
+			await expect(accountPage.getByRole('heading', {name: 'Self Care', exact: true})).toBeVisible()
+			await expect(accountPage.getByRole('link', {name: privateTitles[index], exact: true})).toBeVisible()
+			await expect(accountPage.locator('section.content li')).toHaveCount(1)
+			await expect(accountPage.getByText(privateTitles[1 - index], {exact: true})).toHaveCount(0)
+		}
+	} finally {
+		await otherContext.close()
+	}
 })
