@@ -225,6 +225,6 @@ func TestSelfCareTaskCreationUsesOnlyOwnedStorage(t *testing.T) {
 	require.Equal(t, first.ProjectID, another.ProjectID)
 	require.NotEqual(t, first.ProjectID, second.ProjectID)
 
-	rec = humaRequest(t, e, http.MethodGet, "/api/v2/tasks/"+strconv.FormatInt(first.ID, 10), secondToken, "")
+	rec = humaRequest(t, e, http.MethodGet, "/api/v2/tasks/"+strconv.FormatInt(first.ID, 10), "", secondToken, "")
 	require.Contains(t, []int{http.StatusForbidden, http.StatusNotFound}, rec.Code, rec.Body.String())
 }

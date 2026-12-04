@@ -199,8 +199,7 @@ func TestPersonalExportKeepsSelfCarePrivate(t *testing.T) {
 
 		title := []string{"Synthetic private area A", "Synthetic private area B"}[i]
 		privateAreas[i] = Project{Title: title, OwnerID: account.ID, AreaVisibility: AreaVisibilityPrivate}
-		_, err = s.Insert(&privateAreas[i])
-		require.NoError(t, err)
+		require.NoError(t, CreateProject(s, &privateAreas[i], account, false, false))
 
 		effort := 2 + i
 		routines[i] = Task{
@@ -226,9 +225,8 @@ func TestPersonalExportKeepsSelfCarePrivate(t *testing.T) {
 	}
 
 	shared := Project{Title: "Synthetic shared household", OwnerID: accounts[0].ID, AreaVisibility: AreaVisibilityProject}
-	_, err := s.Insert(&shared)
-	require.NoError(t, err)
-	_, err = s.Insert(&ProjectUser{ProjectID: shared.ID, UserID: accounts[1].ID, Permission: PermissionWrite})
+	require.NoError(t, CreateProject(s, &shared, accounts[0], false, false))
+	_, err := s.Insert(&ProjectUser{ProjectID: shared.ID, UserID: accounts[1].ID, Permission: PermissionWrite})
 	require.NoError(t, err)
 	chore := Task{Title: "Synthetic household task", ProjectID: shared.ID, CreatedByID: accounts[1].ID, TaskType: TaskTypeHouseholdChore}
 	_, err = s.Insert(&chore)

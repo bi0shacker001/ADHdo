@@ -133,6 +133,9 @@ func buildTaskPlan(tasks []*Task, now time.Time, budget int64) TaskPlan {
 		if order := cmp.Compare(b.Priority, a.Priority); order != 0 {
 			return order
 		}
+		if order := cmp.Compare(householdNeed(b, now), householdNeed(a, now)); order != 0 {
+			return order
+		}
 		if order := a.DoneAt.Compare(b.DoneAt); order != 0 {
 			return order
 		}
