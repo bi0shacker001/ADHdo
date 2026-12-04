@@ -151,6 +151,11 @@ const router = createRouter({
 					component: () => import('@/views/user/settings/EmailUpdate.vue'),
 				},
 				{
+					path: '/user/settings/companion',
+					name: 'user.settings.companion',
+					component: () => import('@/views/user/settings/Companion.vue'),
+				},
+				{
 					path: '/user/settings/general',
 					name: 'user.settings.general',
 					component: () => import('@/views/user/settings/General.vue'),

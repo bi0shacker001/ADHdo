@@ -15,6 +15,10 @@ import {RELATION_KIND} from '@/types/IRelationKind'
 import {REMINDER_PERIOD_RELATIVE_TO_TYPES} from '@/types/IReminderPeriodRelativeTo'
 
 export interface FrontendSettings {
+	companion?: {
+		enabled: boolean
+		personality: 'quiet' | 'warm'
+	}
 	play_sound_when_done: boolean
 	quick_add_magic_mode: PrefixMode
 	color_schema: BasicColorSchema

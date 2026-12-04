@@ -1,4 +1,16 @@
 {
+  "companion": {
+    "title": "Companion",
+    "description": "An optional place to pause. Visit whenever you like.",
+    "enable": "Enable companion",
+    "disable": "Turn off companion",
+    "personality": "Tone",
+    "quiet": "Quiet",
+    "warm": "Warm",
+    "checkIn": "Take a quiet moment",
+    "quietResponse": "You can pause here for as long as you like.",
+    "warmResponse": "Glad you stopped by. Take a moment for yourself."
+  },
   "functionalArea": {
     "title": "Functional areas",
     "create": "New functional area",
