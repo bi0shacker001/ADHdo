@@ -33,7 +33,7 @@
 					:highlight-hint-icon="taskAddHovered"
 				/>
 			</p>
-			<p v-if="!expanded" class="control">
+			<p v-if="!hasDraft" class="control">
 				<XButton
 					class="add-task-button"
 					:disabled="newTaskTitle === '' || submitting || showLoading || undefined"
@@ -55,7 +55,7 @@
 					:disabled="submitting"
 					@click="toggleDetails"
 				>
-					{{ $t(expanded ? 'task.quickAdd.hideDetails' : 'task.quickAdd.showDetails') }}
+					{{ $t(detailsButtonLabel) }}
 				</XButton>
 			</p>
 		</div>
@@ -233,6 +233,11 @@ const taskAddHovered = useElementHover(taskAdd)
 const errorMessage = ref('')
 const expanded = ref(false)
 const hasDraft = ref(false)
+const detailsButtonLabel = computed(() => {
+	if (expanded.value) return 'task.quickAdd.hideDetails'
+	if (hasDraft.value) return 'task.quickAdd.reviewDraft'
+	return 'task.quickAdd.showDetails'
+})
 const submitting = ref(false)
 const saveUnconfirmed = ref(false)
 const projectInput = ref<HTMLSelectElement | null>(null)
@@ -351,11 +356,12 @@ async function saveDetails() {
 }
 
 async function submit() {
-	if (submitting.value || loading.value || saveUnconfirmed.value) return
+	if (submitting.value || loading.value) return
 	if (!expanded.value && hasDraft.value) {
 		await toggleDetails()
 		return
 	}
+	if (saveUnconfirmed.value) return
 	submitting.value = true
 	try {
 		errorMessage.value = ''
