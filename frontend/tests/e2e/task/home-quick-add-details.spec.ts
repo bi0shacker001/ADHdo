@@ -132,7 +132,7 @@ test('expanding preserves a recognized date and lets the user keep the literal t
 	const dueControl = page.getByRole('button', {name: /^Due date /i})
 	await dueControl.click()
 	const popup = page.getByRole('dialog', {name: 'Due date'})
-	await popup.getByRole('button', {name: 'Today', exact: true}).click()
+	await popup.getByRole('button', {name: /^Today\b/}).click()
 	await popup.getByRole('button', {name: 'Confirm', exact: true}).click()
 	expect(creates).toBe(0)
 
@@ -140,6 +140,6 @@ test('expanding preserves a recognized date and lets the user keep the literal t
 	await save.click()
 	const result = await (await saved).json()
 	expect(result.title).toBe('Call Alex')
-	expect(new Date(result.due_date).toDateString()).toBe(new Date().toDateString())
+	expect(await page.evaluate(due => new Date(due).toDateString() === new Date().toDateString(), result.due_date)).toBe(true)
 	expect(creates).toBe(1)
 })
