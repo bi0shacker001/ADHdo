@@ -22,6 +22,7 @@ import (
 	"encoding/json"
 	"io"
 	"os"
+	"strconv"
 	"testing"
 	"time"
 
@@ -188,6 +189,8 @@ func TestPersonalExportKeepsSelfCarePrivate(t *testing.T) {
 	accounts := make([]*user.User, 2)
 	privateAreas := make([]Project, len(accounts))
 	routines := make([]Task, len(accounts))
+	privateFiles := make([]*files.File, len(accounts))
+	orphanAttachments := make([]TaskAttachment, len(accounts))
 	recommendAfter := time.Date(2026, time.December, 9, 14, 0, 0, 0, time.UTC)
 	for i := range accounts {
 		account, err := user.GetUserByID(s, int64(i+1))
@@ -210,6 +213,15 @@ func TestPersonalExportKeepsSelfCarePrivate(t *testing.T) {
 			RepeatAfter:    86400,
 		}
 		_, err = s.Insert(&routines[i])
+		require.NoError(t, err)
+
+		file, err := files.CreateWithSession(s, bytes.NewReader([]byte(title)), title+".txt", uint64(len(title)), account)
+		require.NoError(t, err)
+		privateFiles[i] = file
+		_, err = s.Insert(&TaskAttachment{TaskID: routines[i].ID, FileID: file.ID, CreatedByID: account.ID})
+		require.NoError(t, err)
+		orphanAttachments[i] = TaskAttachment{TaskID: routines[i].ID, FileID: 9999, CreatedByID: account.ID}
+		_, err = s.Insert(&orphanAttachments[i])
 		require.NoError(t, err)
 	}
 
@@ -266,6 +278,20 @@ func TestPersonalExportKeepsSelfCarePrivate(t *testing.T) {
 		require.NotNil(t, routine.RecommendAfter)
 		assert.True(t, routine.RecommendAfter.Equal(recommendAfter))
 		assert.EqualValues(t, 86400, routine.RepeatAfter)
+		require.Len(t, routine.Attachments, 1)
+		require.NotNil(t, routine.Attachments[0].File)
+		assert.Equal(t, privateFiles[i].ID, routine.Attachments[0].File.ID)
+		attachment, err := reader.Open("files/" + strconv.FormatInt(privateFiles[i].ID, 10))
+		require.NoError(t, err)
+		payload, err := io.ReadAll(attachment)
+		require.NoError(t, attachment.Close())
+		require.NoError(t, err)
+		assert.Equal(t, privateAreas[i].Title, string(payload))
+		_, err = reader.Open("files/" + strconv.FormatInt(privateFiles[1-i].ID, 10))
+		require.ErrorIs(t, err, os.ErrNotExist)
+		_, err = reader.Open("files/9999")
+		require.ErrorIs(t, err, os.ErrNotExist)
+		db.AssertExists(t, "task_attachments", map[string]interface{}{"id": orphanAttachments[i].ID, "file_id": 9999}, false)
 		require.Contains(t, tasks, chore.ID)
 		assert.Equal(t, TaskTypeHouseholdChore, tasks[chore.ID].TaskType)
 	}
