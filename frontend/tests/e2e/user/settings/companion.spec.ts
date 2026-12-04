@@ -1,4 +1,6 @@
 import {test, expect} from '../../../support/fixtures'
+import {UserFactory} from '../../../factories/user'
+import {login} from '../../../support/authenticateUser'
 
 test('companion is opt-in and keeps its tone across reloads', async ({authenticatedPage: page}) => {
 	await page.goto('/user/settings/companion')
@@ -32,4 +34,26 @@ test('companion is opt-in and keeps its tone across reloads', async ({authentica
 	await page.reload()
 	await expect(enable).toBeVisible()
 	await expect(pause).toHaveCount(0)
+})
+
+test('a companion preference belongs only to the account that enabled it', async ({page, browser, apiContext, baseURL}) => {
+	const [first, second] = await UserFactory.create(2)
+	await login(page, apiContext, first)
+	await page.goto('/user/settings/companion')
+	const saved = page.waitForResponse(response =>
+		response.request().method() === 'PATCH' && response.url().endsWith('/api/v2/user/settings/general'),
+	)
+	await page.getByRole('button', {name: 'Enable companion'}).click()
+	expect((await saved).ok()).toBe(true)
+
+	const secondSession = await browser.newContext({baseURL})
+	try {
+		const secondPage = await secondSession.newPage()
+		await login(secondPage, apiContext, second)
+		await secondPage.goto('/user/settings/companion')
+		await expect(secondPage.getByRole('button', {name: 'Enable companion'})).toBeVisible()
+		await expect(secondPage.getByRole('button', {name: 'Take a quiet moment'})).toHaveCount(0)
+	} finally {
+		await secondSession.close()
+	}
 })
