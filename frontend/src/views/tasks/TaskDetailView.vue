@@ -617,7 +617,6 @@ import {klona} from 'klona/lite'
 import {useTask} from '@/composables/useTask'
 import {getHexColor} from '@/helpers/task'
 import {createTaskDraft, mergeTask, parseRepeatAfter} from '@/helpers/task'
-import {parseDateOrNull} from '@/helpers/parseDateOrNull'
 import {formatDate} from '@/helpers/time/formatDate'
 
 import type {ProjectResponse} from '@/client/queries/projects'
