@@ -208,6 +208,11 @@ const router = createRouter({
 					component: () => import('@/views/migrate/MigrationCSV.vue'),
 				},
 				{
+					path: '/migrate/marvin',
+					name: 'migrate.marvin',
+					component: () => import('@/views/migrate/MigrationMarvin.vue'),
+				},
+				{
 					path: '/migrate/:service',
 					name: 'migrate.service',
 					component: () => import('@/views/migrate/MigrationHandler.vue'),

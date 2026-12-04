@@ -828,6 +828,31 @@
     }
   },
   "migrate": {
+    "marvin": {
+      "title": "Preview Amazing Marvin task records",
+      "description": "Review recognized task records on this device before importing. The preview keeps scheduled dates separate from deadlines.",
+      "limits": "Choose a JSON task record or a JSON array of records. This preview reads up to 5 MiB and displays up to 20 task titles. It does not upload, create or restore tasks.",
+      "supportedFields": "Preview fields: title, completion status, due date, scheduled date and whether a note exists.",
+      "unsupportedFields": "Outside this preview: project and category links, note content, labels, subtasks, dependencies, recurrence, reminders, attachments, duration and settings. Duration is never converted to effort points.",
+      "file": "Choose a JSON file",
+      "useCsv": "Open the CSV importer",
+      "summary": "{tasks} tasks recognized, {skipped} task records skipped, {other} other records skipped, {fields} additional task field occurrences outside the preview.",
+      "sample": "First {count} recognized tasks",
+      "completed": "Completed",
+      "scheduledDate": "Scheduled date",
+      "notePresent": "Has a note",
+      "taskTitle": "Task title",
+      "yes": "Yes",
+      "no": "No",
+      "errors": {
+        "compressed": "Create an uncompressed JSON export in Marvin before previewing.",
+        "tooLarge": "This file exceeds the 5 MiB preview limit.",
+        "tooManyRecords": "This file has more than 10,000 records.",
+        "invalidJson": "This file could not be read as JSON.",
+        "unsupportedShape": "No supported Marvin task record structure was found. The backup wrapper may require a different importer.",
+        "readFailed": "This file could not be opened."
+      }
+    },
     "title": "Import from other services",
     "titleService": "Import your data from {name} into ADHdo",
     "description": "Click on the logo of one of the third-party services below to get started.",
