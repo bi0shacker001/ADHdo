@@ -52,11 +52,16 @@ test('return after one week surfaces a ready action and an independent deadline'
 			mutations.push(url.pathname)
 		}
 	})
+	await page.addInitScript(projectIds => {
+		localStorage.setItem('projectHistory', JSON.stringify(projectIds.map(id => ({id}))))
+	}, [household, inbox])
 	await page.goto('/')
 	const plan = page.locator('section').filter({has: page.getByRole('heading', {name: 'What fits now', exact: true})})
 	await expect(plan.getByRole('link', {name: 'Refill the soap'})).toBeVisible()
 	const deadlines = page.locator('section').filter({has: page.getByRole('heading', {name: 'Deadlines', exact: true})})
 	await expect(deadlines.getByRole('link', {name: 'Return the keys'})).toBeVisible()
+	await expect(page.getByRole('heading', {level: 2, name: /^(What fits now|Deadlines|Last viewed)$/}))
+		.toHaveText(['What fits now', 'Deadlines', 'Last viewed'])
 	await expect(page.getByText(/Inbox entry|Expired routine|Weekly cleaning cadence/)).toHaveCount(0)
 
 	for (const budget of ['8', '3', '0']) {

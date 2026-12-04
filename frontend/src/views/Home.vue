@@ -25,6 +25,13 @@
 			@tasksAdded="updateTaskKey"
 		/>
 		<ImportHint v-if="!projectList.isLoading" />
+		<template v-if="projectList.hasProjects">
+			<TaskPlan />
+			<NextDeadline />
+			<p class="is-max-width-desktop has-text-start mbs-4">
+				<RouterLink :to="{name: 'tasks.catalog'}">{{ $t('home.taskCatalog') }}</RouterLink>
+			</p>
+		</template>
 		<div
 			v-if="authStore.settings.frontend_settings.show_last_viewed !== false && projectHistory.length > 0"
 			class="is-max-width-desktop has-text-start mbs-4"
@@ -36,13 +43,6 @@
 				:show-even-number-of-projects="true"
 			/>
 		</div>
-		<template v-if="projectList.hasProjects">
-			<TaskPlan />
-			<NextDeadline />
-			<p class="is-max-width-desktop has-text-start mbs-4">
-				<RouterLink :to="{name: 'tasks.catalog'}">{{ $t('home.taskCatalog') }}</RouterLink>
-			</p>
-		</template>
 		<ShowTasks
 			v-if="projectList.hasProjects && labelIds?.length"
 			:key="showTasksKey"
