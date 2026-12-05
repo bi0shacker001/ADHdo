@@ -106,6 +106,10 @@ test('expands the existing Home quick add and saves a single complete task', asy
 })
 
 test('expanding preserves a recognized date and lets the user keep the literal title', async ({page, apiContext}) => {
+	const midday = new Date()
+	midday.setDate(midday.getDate() - 1)
+	midday.setHours(12, 0, 0, 0)
+	await page.clock.setFixedTime(midday)
 	const [{id: projectId}] = await ProjectFactory.create(1, {title: 'Capture'})
 	await createDefaultViews(projectId)
 	const [user] = await UserFactory.create(1, {id: 1, default_project_id: projectId})

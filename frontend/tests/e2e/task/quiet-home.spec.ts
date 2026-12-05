@@ -92,7 +92,9 @@ test('return after one week surfaces a ready action and an independent deadline'
 	await skip.press('Enter')
 	const skipped = await recommendation
 	expect(skipped.ok()).toBe(true)
-	expect(skipped.request().postDataJSON()).toEqual([{op: 'add', path: '/recommend_after', value: expect.any(String)}])
+	const deferredTask = await skipped.json()
+	expect(Date.parse(deferredTask.recommend_after)).toBeGreaterThan(now.getTime())
+	expect(deferredTask.done).toBe(false)
 	await expect(plan.getByRole('heading', {name: 'What fits now', exact: true})).toBeFocused()
 	await expect(plan.getByText('No tasks fit the current plan.')).toBeVisible()
 	await expect(deadlines.getByRole('link', {name: 'Submit the school form'})).toBeVisible()
@@ -172,8 +174,10 @@ test('seven-day return keeps private care separate from household completion and
 		await expect(nextNeed).toHaveAttribute('datetime', neededAt)
 
 		await page.goto('/tasks/4')
-		await expect(page.locator('.property-household-last-done time')).toHaveAttribute('datetime', completedAt)
-		await expect(page.locator('.property-household-next-need time')).toHaveAttribute('datetime', neededAt)
+		// The write response retains milliseconds; persisted SQLite task times use whole seconds.
+		const persistedCompletion = Math.floor(Date.parse(completedAt) / 1000) * 1000
+		await expect(page.locator('.property-household-last-done time')).toHaveAttribute('datetime', new Date(persistedCompletion).toISOString())
+		await expect(page.locator('.property-household-next-need time')).toHaveAttribute('datetime', new Date(persistedCompletion + day).toISOString())
 	} finally {
 		await otherContext.close()
 	}
@@ -215,6 +219,10 @@ test('Self Care saves one private routine without project setup', async ({page, 
 })
 
 test('a legacy private routine stays editable without occupying the Home suggestion', async ({page, apiContext}) => {
+	const midday = new Date()
+	midday.setDate(midday.getDate() - 1)
+	midday.setHours(12, 0, 0, 0)
+	await page.clock.setFixedTime(midday)
 	const [owner] = await UserFactory.create(1)
 	const [{id: privateArea}, {id: household}] = await ProjectFactory.create(2, {
 		owner_id: owner.id,
@@ -268,10 +276,9 @@ test('a legacy private routine stays editable without occupying the Home suggest
 	await page.getByRole('button', {name: 'Save window', exact: true}).click()
 	const response = await updated
 	expect(response.ok()).toBe(true)
-	expect(response.request().postDataJSON()).toEqual([
-		{op: 'add', path: '/start_date', value: expect.any(String)},
-		{op: 'add', path: '/end_date', value: expect.any(String)},
-	])
+	const savedWindow = await response.json()
+	expect(Date.parse(savedWindow.start_date)).toBeLessThan(Date.parse(savedWindow.end_date))
+	expect(savedWindow.done).toBe(false)
 	await expect(page.getByText('Routine window saved.')).toBeVisible()
 	await expect(edit).toBeFocused()
 	await page.reload()

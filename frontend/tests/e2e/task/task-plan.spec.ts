@@ -6,11 +6,12 @@ import {createDefaultViews} from '../project/prepareProjects'
 test('skips a recommendation without changing the task deadline', async ({authenticatedPage: page}) => {
 	const [{id: projectId}] = await ProjectFactory.create(1) as {id: number}[]
 	await createDefaultViews(projectId)
-	const due = new Date(Date.now() - 60 * 60 * 1000).toISOString()
+	const due = new Date(Math.floor(Date.now() / 1000) * 1000 - 3_600_000).toISOString()
 	const [{id}] = await TaskFactory.create(1, {
 		project_id: projectId,
 		title: 'Air the room',
 		due_date: due,
+		created: new Date(Date.parse(due) - 3_600_000).toISOString(),
 	}) as {id: number}[]
 
 	await page.goto(`/tasks/${id}`)
