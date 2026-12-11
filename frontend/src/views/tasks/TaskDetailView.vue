@@ -391,14 +391,28 @@
 							name="effort"
 							icon="bolt"
 							:label="$t('task.plan.effort')"
-							:is-set="task.effort != null"
+							:is-set="myEffort != null"
 							:can-write="canWrite"
 						>
 							<TaskEffortInput
-								:model-value="task.effort"
-								:disabled="!canWrite || taskMutating"
+								:model-value="myEffort"
+								:disabled="!canWrite || taskMutating || settingMyEffort"
 								@update:modelValue="setEffort"
 							/>
+							<p
+								v-if="myEffortInfo?.personal"
+								class="help has-text-grey"
+							>
+								{{ $t('task.plan.personalEffort', {effort: myEffortInfo.default}) }}
+								<BaseButton
+									v-if="canWrite"
+									class="is-underlined"
+									:disabled="settingMyEffort"
+									@click="setEffort(null)"
+								>
+									{{ $t('task.plan.useSharedEffort') }}
+								</BaseButton>
+							</p>
 						</TaskPropertyRow>
 
 						<TaskPropertyRow
@@ -696,6 +710,8 @@ import {playPopSound} from '@/helpers/playPop'
 import {isTypingTarget, matchesKey, parseKey} from '@/helpers/shortcut'
 import TaskBreakdown from './TaskBreakdown.vue'
 import CompletionHistory from '@/components/tasks/partials/CompletionHistory.vue'
+import {useMutation, useQuery} from '@tanstack/vue-query'
+import {setMyTaskEffortOptions, taskMyEffortQuery} from '@/client/queries/taskMyEffort'
 import {taskLoadErrorAction} from './taskDetailError'
 import TaskInTrashNotice from '@/components/tasks/partials/TaskInTrashNotice.vue'
 import ProjectInTrashNotice from '@/components/project/ProjectInTrashNotice.vue'
@@ -887,6 +903,10 @@ const visible = ref(false)
 
 const project = computed(() => projectList.projects[task.value.project_id ?? 0])
 const taskType = computed(() => (task.value as ITask).task_type ?? 'ordinary')
+const {data: myEffortInfo} = useQuery(computed(() => taskMyEffortQuery(task.value.id ?? 0, !!task.value.id)))
+const setMyEffortMutation = useMutation(setMyTaskEffortOptions())
+const settingMyEffort = setMyEffortMutation.isPending
+const myEffort = computed(() => myEffortInfo.value ? myEffortInfo.value.effort : (task.value.effort ?? null))
 const householdLastDone = computed(() => taskType.value === 'household_chore' ? parseDateOrNull(task.value.done_at) : null)
 const {now} = useGlobalNow()
 const householdCondition = computed(() => {
@@ -1352,8 +1372,11 @@ async function duplicateCurrentTask() {
 	}
 }
 
+// Effort is per person: the first value set becomes everyone's default, and later changes by
+// anyone else are kept for them only. Clearing goes back to the default.
 function setEffort(effort: number | null) {
-	updateTask.mutate({id: task.value.id, effort: effort ?? 0})
+	if (!task.value.id) return
+	setMyEffortMutation.mutate({task: task.value.id, effort: effort ?? 0})
 }
 
 function setRoom(event: Event) {

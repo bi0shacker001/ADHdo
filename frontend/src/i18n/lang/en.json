@@ -1313,6 +1313,8 @@
       "lowDay": "Low day",
       "lowDayOn": "Low day: a smaller budget, just for today.",
       "backToUsual": "Back to my usual budget",
+      "personalEffort": "This is your own value. The shared value is {effort}.",
+      "useSharedEffort": "Use the shared value",
       "empty": "No tasks fit the current plan.",
       "points": "1 point | {count} points",
       "deadline": "Due {date}",

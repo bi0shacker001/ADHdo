@@ -96,6 +96,10 @@ func ReadTaskPlan(s *xorm.Session, a web.Auth, now time.Time, budget int64) (Tas
 			return TaskPlan{}, err
 		}
 	}
+	// Each person plans with their own effort where they set one.
+	if err := applyPersonalEfforts(s, a, tasks); err != nil {
+		return TaskPlan{}, err
+	}
 	doneToday, err := effortDoneToday(s, a, now)
 	if err != nil {
 		return TaskPlan{}, err
@@ -105,8 +109,8 @@ func ReadTaskPlan(s *xorm.Session, a web.Auth, now time.Time, budget int64) (Tas
 	return plan, nil
 }
 
-// effortDoneToday sums the current effort of every task the account marked done
-// since the start of today in the caller's time zone.
+// effortDoneToday sums the effort, the account's own where it set one, of every task the
+// account marked done since the start of today in the caller's time zone.
 func effortDoneToday(s *xorm.Session, a web.Auth, now time.Time) (int64, error) {
 	if _, isLinkShare := a.(*LinkSharing); isLinkShare || a == nil {
 		return 0, nil
@@ -116,8 +120,9 @@ func effortDoneToday(s *xorm.Session, a web.Auth, now time.Time) (int64, error) 
 		Points int64 `xorm:"points"`
 	}
 	_, err := s.Table("task_completions").
-		Select("COALESCE(SUM(tasks.effort), 0) AS points").
+		Select("COALESCE(SUM(COALESCE(task_user_efforts.effort, tasks.effort)), 0) AS points").
 		Join("INNER", "tasks", "tasks.id = task_completions.task_id").
+		Join("LEFT", "task_user_efforts", "task_user_efforts.task_id = tasks.id AND task_user_efforts.user_id = task_completions.user_id AND tasks.effort IS NOT NULL").
 		Where(builder.Eq{"task_completions.user_id": a.GetID()}).
 		And(builder.Gte{"task_completions.done_at": startOfDay}).
 		Get(&total)

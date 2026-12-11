@@ -145,6 +145,9 @@ type Task struct {
 	RecommendAfter *time.Time `xorm:"DATETIME null" json:"recommend_after" required:"false" nullable:"true" doc:"Earliest time to recommend the task. Send the zero timestamp to clear; omission preserves the date on update."`
 	// CarryOver keeps a missed self-care window available until the routine is done.
 	CarryOver *bool `xorm:"bool not null default false" json:"carry_over,omitempty" required:"false" doc:"Self-care only. When true, a missed window stays available until the routine is done. When false (the default), a missed window simply expires. Omission preserves the setting on update."`
+	// EffortSetBy is the account that set the shared effort; its later changes update it, while
+	// everyone else keeps their own value in task_user_efforts. Zero when unknown.
+	EffortSetBy int64 `xorm:"bigint not null default 0" json:"-"`
 	// Room groups household chores by where they happen, like Kitchen or Bathroom.
 	Room *string `xorm:"varchar(64) null" json:"room,omitempty" required:"false" nullable:"true" maxLength:"64" doc:"Where the task happens, such as Kitchen. Used to group chores. Send an empty string to clear; omission preserves the room on update."`
 
@@ -1241,6 +1244,10 @@ func createTasksInViews(s *xorm.Session, projectID int64, tasks []*Task, a web.A
 		}
 
 		t.HexColor = utils.NormalizeHex(t.HexColor)
+		if t.Effort != nil {
+			// Whoever sizes a task first sets the shared default.
+			t.EffortSetBy = personalEffortUserID(a)
+		}
 
 		_, err = s.Insert(t)
 		if err != nil {
@@ -1585,6 +1592,16 @@ func (t *Task) updateSingleTaskInViews(s *xorm.Session, a web.Auth, fields []str
 		t.CarryOver = ot.CarryOver
 		writeCarryOver = false
 	}
+	t.EffortSetBy = ot.EffortSetBy
+	if writeEffort {
+		switch {
+		case t.Effort == nil || *t.Effort == 0:
+			t.EffortSetBy = 0
+		case ot.Effort == nil:
+			t.EffortSetBy = personalEffortUserID(a)
+		}
+		colsToUpdate = append(colsToUpdate, "effort_set_by")
+	}
 	writeRoom := (len(fields) == 0 && t.Room != nil) || fieldSet["room"]
 	if !writeRoom {
 		t.Room = ot.Room
@@ -1879,6 +1896,7 @@ func (t *Task) updateSingleTaskInViews(s *xorm.Session, a web.Auth, fields []str
 	ot.RecommendAfter = t.RecommendAfter
 	// A nil room clears it, which the merge above would skip.
 	ot.Room = t.Room
+	ot.EffortSetBy = t.EffortSetBy
 	_, err = s.ID(t.ID).
 		Cols(colsToUpdate...).
 		Nullable("effort", "recommend_after", "room").
@@ -2520,6 +2538,11 @@ func hardDeleteTask(s *xorm.Session, t *Task) (err error) {
 	}
 
 	_, err = s.Where("task_id = ?", t.ID).Delete(&TaskCompletion{})
+	if err != nil {
+		return
+	}
+
+	_, err = s.Where("task_id = ?", t.ID).Delete(&TaskUserEffort{})
 	if err != nil {
 		return
 	}
