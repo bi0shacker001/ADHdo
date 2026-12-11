@@ -35,6 +35,8 @@ type TaskPlanItem struct {
 	Deadline      *time.Time `json:"deadline,omitempty"`
 	RecommendedAt time.Time  `json:"recommended_at"`
 	SkipUntil     time.Time  `json:"skip_until" doc:"Send this value as the task's recommend_after to skip its current recommendation."`
+	Claimable     bool       `json:"claimable" doc:"Nobody is assigned to this task yet, so you can claim it."`
+	SharedToday   bool       `json:"shared_today" doc:"This unclaimed household chore is your share of today's chores in a shared project. Everyone who can do the project's chores gets a share that fits their own budget."`
 }
 
 type TaskPlan struct {
@@ -96,6 +98,12 @@ func ReadTaskPlan(s *xorm.Session, a web.Auth, now time.Time, budget int64) (Tas
 			return TaskPlan{}, err
 		}
 	}
+	// Other people's tasks leave the plan, and unclaimed chores in shared projects are split
+	// so each person sees their own share. This uses shared default efforts, so it comes first.
+	tasks, own, err := keepTasksForPerson(s, a, tasks, now)
+	if err != nil {
+		return TaskPlan{}, err
+	}
 	// Each person plans with their own effort where they set one.
 	if err := applyPersonalEfforts(s, a, tasks); err != nil {
 		return TaskPlan{}, err
@@ -106,6 +114,7 @@ func ReadTaskPlan(s *xorm.Session, a web.Auth, now time.Time, budget int64) (Tas
 	}
 	plan := buildTaskPlan(tasks, now, max(0, budget-doneToday))
 	plan.DoneToday = doneToday
+	markOwnership(&plan, own)
 	return plan, nil
 }
 
@@ -138,48 +147,11 @@ func buildTaskPlan(tasks []*Task, now time.Time, budget int64) TaskPlan {
 	}
 	candidates := make([]*Task, 0, len(tasks))
 	for _, task := range tasks {
-		// Legacy routines remain available for editing in Self Care. A routine
-		// without a window cannot become an always-actionable recommendation.
-		if task.TaskType == TaskTypeSelfCare && !task.hasSelfCareWindow() {
-			continue
-		}
-		hasSteps := slices.ContainsFunc(task.RelatedTasks[RelationKindSubtask], func(step *Task) bool {
-			return step.DeletedAt.IsZero()
-		})
-		blocked := slices.ContainsFunc(task.RelatedTasks[RelationKindBlocked], func(predecessor *Task) bool {
-			return predecessor.DeletedAt.IsZero() && !predecessor.Done
-		})
-		if !task.Done && task.Effort != nil && *task.Effort > 0 && !hasSteps && !blocked {
+		if isPlanCandidate(task) {
 			candidates = append(candidates, task)
 		}
 	}
-	slices.SortFunc(candidates, func(a, b *Task) int {
-		aDueToday, bDueToday := deadlineBefore(a, tomorrow), deadlineBefore(b, tomorrow)
-		if aDueToday != bDueToday {
-			if aDueToday {
-				return -1
-			}
-			return 1
-		}
-		if aDueToday {
-			if order := a.DueDate.Compare(b.DueDate); order != 0 {
-				return order
-			}
-		}
-		if order := cmp.Compare(b.Priority, a.Priority); order != 0 {
-			return order
-		}
-		if order := cmp.Compare(householdNeed(b, now), householdNeed(a, now)); order != 0 {
-			return order
-		}
-		if order := a.DoneAt.Compare(b.DoneAt); order != 0 {
-			return order
-		}
-		if order := cmp.Compare(*a.Effort, *b.Effort); order != 0 {
-			return order
-		}
-		return cmp.Compare(a.ID, b.ID)
-	})
+	sortPlanCandidates(candidates, now)
 
 	for _, task := range candidates {
 		ready := taskRecommendation(task)
@@ -221,6 +193,56 @@ func buildTaskPlan(tasks []*Task, now time.Time, budget int64) TaskPlan {
 		}
 	}
 	return plan
+}
+
+// isPlanCandidate reports whether a task can be recommended at all, before its timing and
+// today's budget are considered.
+func isPlanCandidate(task *Task) bool {
+	// Legacy routines remain available for editing in Self Care. A routine
+	// without a window cannot become an always-actionable recommendation.
+	if task.TaskType == TaskTypeSelfCare && !task.hasSelfCareWindow() {
+		return false
+	}
+	hasSteps := slices.ContainsFunc(task.RelatedTasks[RelationKindSubtask], func(step *Task) bool {
+		return step.DeletedAt.IsZero()
+	})
+	blocked := slices.ContainsFunc(task.RelatedTasks[RelationKindBlocked], func(predecessor *Task) bool {
+		return predecessor.DeletedAt.IsZero() && !predecessor.Done
+	})
+	return !task.Done && task.Effort != nil && *task.Effort > 0 && !hasSteps && !blocked
+}
+
+// sortPlanCandidates puts tasks in the order the planner offers them: deadlines due today
+// first, then priority, then the household chores that have waited longest for their cadence.
+func sortPlanCandidates(candidates []*Task, now time.Time) {
+	tomorrow := time.Date(now.Year(), now.Month(), now.Day()+1, 0, 0, 0, 0, now.Location())
+	slices.SortFunc(candidates, func(a, b *Task) int {
+		aDueToday, bDueToday := deadlineBefore(a, tomorrow), deadlineBefore(b, tomorrow)
+		if aDueToday != bDueToday {
+			if aDueToday {
+				return -1
+			}
+			return 1
+		}
+		if aDueToday {
+			if order := a.DueDate.Compare(b.DueDate); order != 0 {
+				return order
+			}
+		}
+		if order := cmp.Compare(b.Priority, a.Priority); order != 0 {
+			return order
+		}
+		if order := cmp.Compare(householdNeed(b, now), householdNeed(a, now)); order != 0 {
+			return order
+		}
+		if order := a.DoneAt.Compare(b.DoneAt); order != 0 {
+			return order
+		}
+		if order := cmp.Compare(*a.Effort, *b.Effort); order != 0 {
+			return order
+		}
+		return cmp.Compare(a.ID, b.ID)
+	})
 }
 
 // householdNeed compares completed flexible chores against their own cadence.

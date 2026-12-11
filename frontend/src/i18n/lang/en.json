@@ -1297,6 +1297,14 @@
       "saveFailed": "The task could not be saved. Your draft is still here.",
       "saveUnconfirmed": "The save could not be confirmed. Check the project before trying again."
     },
+    "takeOver": {
+      "open": "Take this over",
+      "note": "Note for the people who had it (optional)",
+      "notePlaceholder": "I'll do it this week since you're busy.",
+      "hint": "This makes the task yours, so it no longer shows in the plan for {people}. The note is added as a comment.",
+      "confirm": "Take it over",
+      "failed": "The task could not be taken over. Check the people on it and try again."
+    },
     "plan": {
       "title": "Plan today",
       "availableFrom": "Recommended from {date}",
@@ -1320,6 +1328,9 @@
       "deadline": "Due {date}",
       "complete": "Complete",
       "skip": "Skip",
+      "claim": "Claim",
+      "claimTask": "Claim {task}",
+      "yourShare": "Your share today",
       "more": "More suggestions",
       "notPlanned": "Not planned today",
       "wasDue": "Was due {date}",

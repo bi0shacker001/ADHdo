@@ -15,6 +15,10 @@ export interface TaskPlanItem {
 	deadline?: string
 	recommended_at: string
 	skip_until: string
+	/** Nobody is assigned yet, so the person can claim it. */
+	claimable?: boolean
+	/** This unclaimed household chore is the person's share of today's chores. */
+	shared_today?: boolean
 }
 
 interface TaskPlan {

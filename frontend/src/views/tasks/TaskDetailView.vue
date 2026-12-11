@@ -352,6 +352,12 @@
 								v-else
 								:assignees="task.assignees ?? []"
 							/>
+							<TakeOverTask
+								v-if="canWrite"
+								:task-id="task.id"
+								:assignees="task.assignees ?? []"
+								@taken-over="assignees => task.assignees = assignees"
+							/>
 						</TaskPropertyRow>
 
 						<TaskPropertyRow
@@ -697,6 +703,7 @@ import Dropdown from '@/components/misc/Dropdown.vue'
 import DropdownItem from '@/components/misc/DropdownItem.vue'
 import ColorBubble from '@/components/misc/ColorBubble.vue'
 import AssigneeList from '@/components/tasks/partials/AssigneeList.vue'
+import TakeOverTask from '@/components/tasks/partials/TakeOverTask.vue'
 import BucketSelect from '@/components/tasks/partials/BucketSelect.vue'
 import Reactions from '@/components/input/Reactions.vue'
 

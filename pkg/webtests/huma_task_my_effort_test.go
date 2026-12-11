@@ -39,7 +39,7 @@ func TestTaskMyEffortV2(t *testing.T) {
 	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &project))
 	rec = humaRequest(t, e, http.MethodPost, fmt.Sprintf("/api/v2/projects/%d/users", project.ID), `{"username":"user2","permission":1}`, owner, "")
 	require.Equal(t, http.StatusCreated, rec.Code, "%s", rec.Body.String())
-	rec = humaRequest(t, e, http.MethodPost, fmt.Sprintf("/api/v2/projects/%d/tasks", project.ID), `{"title":"Mow the lawn","task_type":"household_chore"}`, owner, "")
+	rec = humaRequest(t, e, http.MethodPost, fmt.Sprintf("/api/v2/projects/%d/tasks", project.ID), `{"title":"Mow the lawn"}`, owner, "")
 	require.Equal(t, http.StatusCreated, rec.Code, "%s", rec.Body.String())
 	var task models.Task
 	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &task))

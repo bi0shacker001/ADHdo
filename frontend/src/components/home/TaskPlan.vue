@@ -42,6 +42,12 @@
 								· {{ $t('task.plan.points', item.effort) }}
 							</span>
 							<span
+								v-if="item.shared_today"
+								class="mie-2"
+							>
+								· {{ $t('task.plan.yourShare') }}
+							</span>
+							<span
 								v-if="item.deadline"
 								class="mie-2"
 							>
@@ -67,6 +73,15 @@
 									@click="skip(item)"
 								>
 									{{ $t('task.plan.skip') }}
+								</XButton>
+								<XButton
+									v-if="item.claimable && authStore.authUser && authStore.info"
+									variant="tertiary"
+									:disabled="pending"
+									:aria-label="$t('task.plan.claimTask', {task: item.title})"
+									@click="claim(item)"
+								>
+									{{ $t('task.plan.claim') }}
 								</XButton>
 								<XButton
 									variant="tertiary"
@@ -140,7 +155,7 @@ import {computed, ref, watch} from 'vue'
 import {useQuery} from '@tanstack/vue-query'
 
 import {taskPlanQuery, type TaskPlanItem} from '@/client/queries/taskPlan'
-import {useUpdateTaskMutation} from '@/client/queries/taskMutations'
+import {useAddTaskAssigneeMutation, useUpdateTaskMutation} from '@/client/queries/taskMutations'
 import {useProjects} from '@/composables/useProjects'
 import {PERMISSIONS} from '@/constants/permissions'
 import {formatDate} from '@/helpers/time/formatDate'
@@ -175,8 +190,9 @@ const weekdayName = computed(() => formatDate(now.value, 'dddd'))
 const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone
 const {data: plan, error, isFetching} = useQuery(() => ({...taskPlanQuery(budget.value, timezone), refetchInterval: 60_000}))
 const update = useUpdateTaskMutation()
+const addAssignee = useAddTaskAssigneeMutation()
 const projectList = useProjects()
-const pending = computed(() => isFetching.value || update.isPending.value || updateFrontendSettings.isPending.value)
+const pending = computed(() => isFetching.value || update.isPending.value || addAssignee.isPending.value || updateFrontendSettings.isPending.value)
 // Points already done still count after the budget is lowered, so the day can be complete.
 const dayComplete = computed(() => plan.value !== undefined && plan.value.done_today > 0 && budget.value <= plan.value.done_today)
 const groups = computed(() => [
@@ -224,6 +240,15 @@ function canWrite(item: TaskPlanItem) {
 function complete(item: TaskPlanItem) {
 	// The server counts completed points against today's budget, so the plan refreshes by itself.
 	update.mutate({id: item.id, done: true}, {
+		onSuccess: () => planHeading.value?.focus({preventScroll: true}),
+	})
+}
+
+// Claiming makes the task yours: it stays in your plan and you get its reminders.
+function claim(item: TaskPlanItem) {
+	const me = authStore.info
+	if (!me?.id) return
+	addAssignee.mutate({taskId: item.id, user: {...me, id: me.id}}, {
 		onSuccess: () => planHeading.value?.focus({preventScroll: true}),
 	})
 }
