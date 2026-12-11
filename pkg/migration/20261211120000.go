@@ -24,7 +24,7 @@ import (
 )
 
 type tasks20261211120000 struct {
-	CarryOver bool `xorm:"bool not null default false"`
+	CarryOver bool `xorm:"bool null default false"`
 }
 
 func (tasks20261211120000) TableName() string {

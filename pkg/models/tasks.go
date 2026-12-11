@@ -144,7 +144,7 @@ type Task struct {
 	// RecommendAfter defers recommendations without changing task dates or completion history.
 	RecommendAfter *time.Time `xorm:"DATETIME null" json:"recommend_after" required:"false" nullable:"true" doc:"Earliest time to recommend the task. Send the zero timestamp to clear; omission preserves the date on update."`
 	// CarryOver keeps a missed self-care window available until the routine is done.
-	CarryOver *bool `xorm:"bool not null default false" json:"carry_over,omitempty" required:"false" doc:"Self-care only. When true, a missed window stays available until the routine is done. When false (the default), a missed window simply expires. Omission preserves the setting on update."`
+	CarryOver *bool `xorm:"bool null default false" json:"carry_over,omitempty" required:"false" doc:"Self-care only. When true, a missed window stays available until the routine is done. When false (the default), a missed window simply expires. Omission preserves the setting on update."`
 	// EffortSetBy is the account that set the shared effort; its later changes update it, while
 	// everyone else keeps their own value in task_user_efforts. Zero when unknown.
 	EffortSetBy int64 `xorm:"bigint not null default 0" json:"-"`
