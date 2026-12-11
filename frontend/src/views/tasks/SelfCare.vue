@@ -2,15 +2,34 @@
 	<section class="content is-max-width-desktop">
 		<h1>{{ t('selfCare.title') }}</h1>
 		<p>{{ t('selfCare.description') }}</p>
-		<form class="mbe-4" @submit.prevent="save">
+		<form
+			class="mbe-4"
+			@submit.prevent="save"
+		>
 			<fieldset :disabled="saving">
 				<div class="field">
-					<label for="self-care-title" class="label">{{ t('selfCare.routineTitle') }}</label>
-					<input id="self-care-title" ref="titleInput" v-model="title" class="input" required>
+					<label
+						for="self-care-title"
+						class="label"
+					>{{ t('selfCare.routineTitle') }}</label>
+					<input
+						id="self-care-title"
+						ref="titleInput"
+						v-model="title"
+						class="input"
+						required
+					>
 				</div>
 				<div class="field">
-					<label for="self-care-repeat" class="label">{{ t('selfCare.repeat') }}</label>
-					<select id="self-care-repeat" v-model="repeatChoice" class="input">
+					<label
+						for="self-care-repeat"
+						class="label"
+					>{{ t('selfCare.repeat') }}</label>
+					<select
+						id="self-care-repeat"
+						v-model="repeatChoice"
+						class="input"
+					>
 						<option
 							v-for="choice in REPEAT_CHOICES"
 							:key="choice.id"
@@ -22,47 +41,117 @@
 				</div>
 				<template v-if="repeatChoice === 'once'">
 					<div class="field">
-						<label for="self-care-start" class="label">{{ t('selfCare.startWindow') }}</label>
-						<input id="self-care-start" v-model="start" class="input" type="datetime-local" required>
+						<label
+							for="self-care-start"
+							class="label"
+						>{{ t('selfCare.startWindow') }}</label>
+						<input
+							id="self-care-start"
+							v-model="start"
+							class="input"
+							type="datetime-local"
+							required
+						>
 					</div>
 					<div class="field">
-						<label for="self-care-end" class="label">{{ t('selfCare.endWindow') }}</label>
-						<input id="self-care-end" v-model="end" class="input" type="datetime-local" required>
+						<label
+							for="self-care-end"
+							class="label"
+						>{{ t('selfCare.endWindow') }}</label>
+						<input
+							id="self-care-end"
+							v-model="end"
+							class="input"
+							type="datetime-local"
+							required
+						>
 					</div>
 				</template>
 				<template v-else>
 					<div class="field">
-						<label for="self-care-from" class="label">{{ t('selfCare.fromTime') }}</label>
-						<input id="self-care-from" v-model="fromTime" class="input" type="time" required>
+						<label
+							for="self-care-from"
+							class="label"
+						>{{ t('selfCare.fromTime') }}</label>
+						<input
+							id="self-care-from"
+							v-model="fromTime"
+							class="input"
+							type="time"
+							required
+						>
 					</div>
 					<div class="field">
-						<label for="self-care-to" class="label">{{ t('selfCare.toTime') }}</label>
-						<input id="self-care-to" v-model="toTime" class="input" type="time" required>
-						<p class="help">{{ t('selfCare.timesHint') }}</p>
+						<label
+							for="self-care-to"
+							class="label"
+						>{{ t('selfCare.toTime') }}</label>
+						<input
+							id="self-care-to"
+							v-model="toTime"
+							class="input"
+							type="time"
+							required
+						>
+						<p class="help">
+							{{ t('selfCare.timesHint') }}
+						</p>
 					</div>
 				</template>
-				<div v-if="repeatChoice !== 'once'" class="field">
+				<div
+					v-if="repeatChoice !== 'once'"
+					class="field"
+				>
 					<label class="checkbox">
-						<input v-model="carryOver" type="checkbox">
+						<input
+							v-model="carryOver"
+							type="checkbox"
+						>
 						{{ t('selfCare.carryOver') }}
 					</label>
-					<p class="help">{{ t('selfCare.carryOverHint') }}</p>
+					<p class="help">
+						{{ t('selfCare.carryOverHint') }}
+					</p>
 				</div>
 				<div class="field">
 					<span class="label">{{ t('task.plan.effort') }}</span>
-					<TaskEffortInput v-model="effort" :disabled="saving" />
+					<TaskEffortInput
+						v-model="effort"
+						:disabled="saving"
+					/>
 				</div>
-				<XButton type="submit" :loading="saving" :disabled="unconfirmed">
+				<XButton
+					type="submit"
+					:loading="saving"
+					:disabled="unconfirmed"
+				>
 					{{ t('selfCare.save') }}
 				</XButton>
 			</fieldset>
-			<p v-if="saveError" role="alert" class="help is-danger">{{ saveError }}</p>
-			<p v-if="savedTitle" role="status">{{ t('selfCare.saved', {title: savedTitle}) }}</p>
+			<p
+				v-if="saveError"
+				role="alert"
+				class="help is-danger"
+			>
+				{{ saveError }}
+			</p>
+			<p
+				v-if="savedTitle"
+				role="status"
+			>
+				{{ t('selfCare.saved', {title: savedTitle}) }}
+			</p>
 		</form>
-		<p v-if="isPending" role="status">
+		<p
+			v-if="isPending"
+			role="status"
+		>
 			{{ t('misc.loading') }}
 		</p>
-		<p v-else-if="isError" role="alert">
+		<p
+			v-else-if="isError"
+			role="alert"
+		>
 			{{ t('selfCare.loadError') }}
 		</p>
 		<p v-else-if="!total">
@@ -71,61 +160,109 @@
 		<template v-else>
 			<h2>{{ t('selfCare.openNow') }}</h2>
 			<ul v-if="openNow.length">
-				<li v-for="task in openNow" :key="task.id">
+				<li
+					v-for="task in openNow"
+					:key="task.id"
+				>
 					<RouterLink :to="{name: 'task.detail', params: {id: task.id}}">
 						{{ task.title }}
 					</RouterLink>
 				</li>
 			</ul>
-			<p v-else>{{ t('selfCare.nothingOpen') }}</p>
+			<p v-else>
+				{{ t('selfCare.nothingOpen') }}
+			</p>
 			<details>
 				<summary>{{ t('selfCare.allRoutines') }}</summary>
-			<ul>
-				<li v-for="task in tasks" :key="task.id">
-					<RouterLink :to="{name: 'task.detail', params: {id: task.id}}">
-						{{ task.title }}
-					</RouterLink>
-					<p v-if="!hasWindow(task)" class="help">{{ t('selfCare.windowNeeded') }}</p>
-					<XButton
-						variant="tertiary"
-						type="button"
-						:disabled="updatingWindow"
-						:aria-label="t('selfCare.editNamedWindow', {title: task.title})"
-						:aria-expanded="editingId === task.id"
-						:aria-controls="editingId === task.id ? `self-care-window-${task.id}` : undefined"
-						@click="editWindow(task, $event)"
+				<ul>
+					<li
+						v-for="task in tasks"
+						:key="task.id"
 					>
-						{{ t('selfCare.editWindow') }}
-					</XButton>
-					<form v-if="editingId === task.id" :id="`self-care-window-${task.id}`" @submit.prevent="saveWindow(task.id)">
-						<fieldset :disabled="updatingWindow">
-							<div class="field">
-								<span id="self-care-edit-start" class="label">{{ t('selfCare.startWindow') }}</span>
-								<Datepicker
-									v-model="editedStart"
-									aria-labelledby="self-care-edit-start"
-									:title="t('selfCare.startWindow')"
-								/>
-							</div>
-							<div class="field">
-								<span id="self-care-edit-end" class="label">{{ t('selfCare.endWindow') }}</span>
-								<Datepicker
-									v-model="editedEnd"
-									aria-labelledby="self-care-edit-end"
-									:title="t('selfCare.endWindow')"
-								/>
-							</div>
-							<XButton type="submit" :loading="updatingWindow">{{ t('selfCare.saveWindow') }}</XButton>
-							<XButton type="button" variant="secondary" @click="closeWindowEditor">{{ t('misc.cancel') }}</XButton>
-						</fieldset>
-						<p v-if="windowError" class="help is-danger" role="alert">{{ windowError }}</p>
-					</form>
-				</li>
-			</ul>
-			<Pagination :total-pages="totalPages" :current-page="page" />
+						<RouterLink :to="{name: 'task.detail', params: {id: task.id}}">
+							{{ task.title }}
+						</RouterLink>
+						<p
+							v-if="!hasWindow(task)"
+							class="help"
+						>
+							{{ t('selfCare.windowNeeded') }}
+						</p>
+						<XButton
+							variant="tertiary"
+							type="button"
+							:disabled="updatingWindow"
+							:aria-label="t('selfCare.editNamedWindow', {title: task.title})"
+							:aria-expanded="editingId === task.id"
+							:aria-controls="editingId === task.id ? `self-care-window-${task.id}` : undefined"
+							@click="editWindow(task, $event)"
+						>
+							{{ t('selfCare.editWindow') }}
+						</XButton>
+						<form
+							v-if="editingId === task.id"
+							:id="`self-care-window-${task.id}`"
+							@submit.prevent="saveWindow(task.id)"
+						>
+							<fieldset :disabled="updatingWindow">
+								<div class="field">
+									<span
+										id="self-care-edit-start"
+										class="label"
+									>{{ t('selfCare.startWindow') }}</span>
+									<Datepicker
+										v-model="editedStart"
+										aria-labelledby="self-care-edit-start"
+										:title="t('selfCare.startWindow')"
+									/>
+								</div>
+								<div class="field">
+									<span
+										id="self-care-edit-end"
+										class="label"
+									>{{ t('selfCare.endWindow') }}</span>
+									<Datepicker
+										v-model="editedEnd"
+										aria-labelledby="self-care-edit-end"
+										:title="t('selfCare.endWindow')"
+									/>
+								</div>
+								<XButton
+									type="submit"
+									:loading="updatingWindow"
+								>
+									{{ t('selfCare.saveWindow') }}
+								</XButton>
+								<XButton
+									type="button"
+									variant="secondary"
+									@click="closeWindowEditor"
+								>
+									{{ t('misc.cancel') }}
+								</XButton>
+							</fieldset>
+							<p
+								v-if="windowError"
+								class="help is-danger"
+								role="alert"
+							>
+								{{ windowError }}
+							</p>
+						</form>
+					</li>
+				</ul>
+				<Pagination
+					:total-pages="totalPages"
+					:current-page="page"
+				/>
 			</details>
 		</template>
-		<p v-if="windowSaved" role="status">{{ t('selfCare.windowSaved') }}</p>
+		<p
+			v-if="windowSaved"
+			role="status"
+		>
+			{{ t('selfCare.windowSaved') }}
+		</p>
 	</section>
 </template>
 
