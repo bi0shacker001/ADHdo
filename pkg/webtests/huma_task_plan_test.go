@@ -21,6 +21,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"testing"
 	"time"
 
@@ -313,4 +314,43 @@ func TestTaskCompletionHistoryV2(t *testing.T) {
 
 	rec = humaRequest(t, e, http.MethodGet, fmt.Sprintf("/api/v2/tasks/%d/completions", routine.ID), "", stranger, "")
 	require.NotEqual(t, http.StatusOK, rec.Code, "another account can't read a private routine's history")
+}
+
+func TestTaskPlanCountsPointsDoneToday(t *testing.T) {
+	e, err := setupTestEnv()
+	require.NoError(t, err)
+	token := humaTokenFor(t, &testuser1)
+
+	project := humaRequest(t, e, http.MethodPost, "/api/v2/projects", `{"title":"Budget check"}`, token, "")
+	require.Equal(t, http.StatusCreated, project.Code, "%s", project.Body.String())
+	var created models.Project
+	require.NoError(t, json.Unmarshal(project.Body.Bytes(), &created))
+	var ids []int64
+	for _, body := range []string{`{"title":"Done first","effort":2}`, `{"title":"Still open","effort":2}`} {
+		rec := humaRequest(t, e, http.MethodPost, fmt.Sprintf("/api/v2/projects/%d/tasks", created.ID), body, token, "")
+		require.Equal(t, http.StatusCreated, rec.Code, "%s", rec.Body.String())
+		var task models.Task
+		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &task))
+		ids = append(ids, task.ID)
+	}
+	rec := humaRequest(t, e, http.MethodPatch, fmt.Sprintf("/api/v2/tasks/%d", ids[0]), `{"done":true}`, token, "application/merge-patch+json")
+	require.Equal(t, http.StatusOK, rec.Code, "%s", rec.Body.String())
+
+	read := func(budget int) models.TaskPlan {
+		t.Helper()
+		rec := humaRequest(t, e, http.MethodGet, fmt.Sprintf("/api/v2/task-plan?budget=%d&timezone=UTC", budget), "", token, "")
+		require.Equal(t, http.StatusOK, rec.Code, "%s", rec.Body.String())
+		var plan models.TaskPlan
+		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &plan))
+		return plan
+	}
+
+	plan := read(4)
+	require.EqualValues(t, 2, plan.DoneToday)
+	require.True(t, slices.ContainsFunc(plan.Selected, func(item models.TaskPlanItem) bool { return item.ID == ids[1] }))
+
+	// Lowering the budget below what was already done leaves nothing to suggest.
+	plan = read(2)
+	require.EqualValues(t, 2, plan.DoneToday)
+	require.False(t, slices.ContainsFunc(plan.Selected, func(item models.TaskPlanItem) bool { return item.ID == ids[1] }))
 }

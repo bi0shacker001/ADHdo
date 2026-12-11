@@ -42,6 +42,7 @@ type TaskPlan struct {
 	Conflicts []TaskPlanItem `json:"conflicts" doc:"Tasks whose deadline conflicts with their recommendation date or today's available effort."`
 	Unfit     []TaskPlanItem `json:"unfit" doc:"Ready tasks that exceed the remaining effort budget and have no deadline conflict."`
 	Used      int64          `json:"used"`
+	DoneToday int64          `json:"done_today" doc:"Effort points the account completed today. They count against today's budget even if the budget is lowered later."`
 }
 
 func ReadTaskPlan(s *xorm.Session, a web.Auth, now time.Time, budget int64) (TaskPlan, error) {
@@ -95,7 +96,32 @@ func ReadTaskPlan(s *xorm.Session, a web.Auth, now time.Time, budget int64) (Tas
 			return TaskPlan{}, err
 		}
 	}
-	return buildTaskPlan(tasks, now, budget), nil
+	doneToday, err := effortDoneToday(s, a, now)
+	if err != nil {
+		return TaskPlan{}, err
+	}
+	plan := buildTaskPlan(tasks, now, max(0, budget-doneToday))
+	plan.DoneToday = doneToday
+	return plan, nil
+}
+
+// effortDoneToday sums the current effort of every task the account marked done
+// since the start of today in the caller's time zone.
+func effortDoneToday(s *xorm.Session, a web.Auth, now time.Time) (int64, error) {
+	if _, isLinkShare := a.(*LinkSharing); isLinkShare || a == nil {
+		return 0, nil
+	}
+	startOfDay := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+	var total struct {
+		Points int64 `xorm:"points"`
+	}
+	_, err := s.Table("task_completions").
+		Select("COALESCE(SUM(tasks.effort), 0) AS points").
+		Join("INNER", "tasks", "tasks.id = task_completions.task_id").
+		Where(builder.Eq{"task_completions.user_id": a.GetID()}).
+		And(builder.Gte{"task_completions.done_at": startOfDay}).
+		Get(&total)
+	return total.Points, err
 }
 
 func buildTaskPlan(tasks []*Task, now time.Time, budget int64) TaskPlan {

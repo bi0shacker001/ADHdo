@@ -40,6 +40,10 @@ export interface FrontendSettings {
 	quick_add_default_reminders: {relative_period?: number}[]
 	time_tracking_default_start?: string
 	default_due_time?: string
+	// Effort budget per weekday, keyed by Date.getDay() (0 = Sunday).
+	effort_budgets?: Partial<Record<string, number>> | null
+	// A budget change that applies to one day only.
+	effort_budget_today?: {date: string, budget: number, low?: boolean} | null
 }
 
 export function taskRemindersFromSettings(

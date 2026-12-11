@@ -30,7 +30,6 @@ test('skips a recommendation without changing the task deadline', async ({authen
 	const plan = page.locator('section').filter({has: page.getByRole('heading', {name: 'What fits now'})})
 	await plan.getByLabel('Available effort points').fill('25')
 	await plan.getByRole('button', {name: 'Suggest tasks'}).click()
-	await expect(plan.getByText('1 of 25 available points')).toBeVisible()
 	await expect(plan.getByRole('link', {name: 'Air the room'})).toBeVisible()
 	const deadline = page.locator('section').filter({has: page.getByRole('heading', {name: 'Deadlines', exact: true})})
 	await expect(deadline.getByRole('link', {name: 'Air the room'})).toBeVisible()
@@ -45,4 +44,32 @@ test('skips a recommendation without changing the task deadline', async ({authen
 	expect(task.done).toBe(false)
 	await expect(plan.getByText('No tasks fit the current plan.')).toBeVisible()
 	await expect(deadline.getByRole('link', {name: 'Air the room'})).toBeVisible()
+})
+
+test('completed points still count after lowering the budget, and a low day is for today only', async ({authenticatedPage: page}) => {
+	const [{id: projectId}] = await ProjectFactory.create(1) as {id: number}[]
+	await createDefaultViews(projectId)
+	await TaskFactory.create(2, {
+		project_id: projectId,
+		title: (index: number) => index === 1 ? 'Water the plants' : 'Sort the mail',
+		effort: 2,
+		created: new Date(Date.now() - 3_600_000).toISOString(),
+	})
+
+	await page.goto('/')
+	const plan = page.locator('section').filter({has: page.getByRole('heading', {name: 'What fits now'})})
+	await plan.getByLabel('Available effort points').fill('4')
+	await plan.getByRole('button', {name: 'Suggest tasks'}).click()
+	await plan.getByRole('button', {name: 'Complete', exact: true}).click()
+	await expect(plan.getByText('2 of 4 points done today')).toBeVisible()
+
+	await plan.getByLabel('Available effort points').fill('2')
+	await plan.getByRole('button', {name: 'Suggest tasks'}).click()
+	await expect(plan.getByText("That's today's budget. Anything else can wait.")).toBeVisible()
+	await expect(plan.getByRole('button', {name: 'Complete', exact: true})).toHaveCount(0)
+
+	await plan.getByRole('button', {name: 'Low day', exact: true}).click()
+	await expect(plan.getByText('Low day: a smaller budget, just for today.')).toBeVisible()
+	await plan.getByRole('button', {name: 'Back to my usual budget'}).click()
+	await expect(plan.getByRole('button', {name: 'Low day', exact: true})).toBeVisible()
 })

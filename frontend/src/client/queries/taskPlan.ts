@@ -21,6 +21,7 @@ interface TaskPlan {
 	conflicts: TaskPlanItem[]
 	unfit: TaskPlanItem[]
 	used: number
+	done_today: number
 }
 
 export const taskPlanKey = ['task-plan'] as const
