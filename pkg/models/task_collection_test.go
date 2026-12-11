@@ -1999,6 +1999,7 @@ func TestTaskCollection_ReadAll(t *testing.T) {
 					assert.NotEqual(t, int64(51), task.ID, "the soft-deleted task 51 must never appear in any result")
 				}
 			}
+			withStoredTaskDefaults(tt.want)
 			if diff, equal := messagediff.PrettyDiff(tt.want, got); !equal {
 				var is bool
 				var gotTasks []*Task
@@ -2851,4 +2852,20 @@ func TestTaskCollection_ReadAll_IncludeSubprojectsPositions(t *testing.T) {
 			IncludeSubprojects: true,
 		}), "default position sort")
 	})
+}
+
+// withStoredTaskDefaults fills in the column defaults a task gets when it is stored, so
+// expectations written before those columns existed still match what is read back.
+func withStoredTaskDefaults(tasks []*Task) {
+	for _, task := range tasks {
+		if task.TaskType == "" {
+			task.TaskType = TaskTypeOrdinary
+		}
+		if task.CarryOver == nil {
+			task.CarryOver = Ptr(false)
+		}
+		for _, related := range task.RelatedTasks {
+			withStoredTaskDefaults(related)
+		}
+	}
 }
