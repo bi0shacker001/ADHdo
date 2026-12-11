@@ -100,6 +100,13 @@
 						/>
 					</div>
 
+					<CompletionHistory
+						v-if="task.id && (taskType === 'self_care' || taskType === 'household_chore')"
+						:key="`history-${task.id}`"
+						:task-id="task.id"
+						class="details d-print-none"
+					/>
+
 					<TaskBreakdown
 						v-if="task.id"
 						:key="task.id"
@@ -667,6 +674,7 @@ import {REMINDER_PERIOD_RELATIVE_TO_TYPES} from '@/types/IReminderPeriodRelative
 import {playPopSound} from '@/helpers/playPop'
 import {isTypingTarget, matchesKey, parseKey} from '@/helpers/shortcut'
 import TaskBreakdown from './TaskBreakdown.vue'
+import CompletionHistory from '@/components/tasks/partials/CompletionHistory.vue'
 import {taskLoadErrorAction} from './taskDetailError'
 import TaskInTrashNotice from '@/components/tasks/partials/TaskInTrashNotice.vue'
 import ProjectInTrashNotice from '@/components/project/ProjectInTrashNotice.vue'

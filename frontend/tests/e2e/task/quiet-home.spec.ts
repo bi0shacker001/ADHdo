@@ -153,7 +153,11 @@ test('seven-day return keeps private care separate from household completion and
 			await accountPage.getByRole('link', {name: 'Self Care', exact: true}).click()
 			await expect(accountPage.getByRole('heading', {name: 'Self Care', exact: true})).toBeVisible()
 			await expect(accountPage.getByRole('link', {name: privateTitles[index], exact: true})).toBeVisible()
-			await expect(accountPage.locator('section.content li')).toHaveCount(index === 0 ? 2 : 1)
+			// Open now lists only the routine whose window is open; All routines lists every routine.
+			const openNow = accountPage.locator('section.content > ul').first()
+			await expect(openNow.getByRole('link', {name: privateTitles[index], exact: true})).toBeVisible()
+			await expect(openNow.getByText('Expired owner routine', {exact: true})).toHaveCount(0)
+			await expect(accountPage.locator('section.content details li')).toHaveCount(index === 0 ? 2 : 1)
 			await expect(accountPage.getByText(privateTitles[1 - index], {exact: true})).toHaveCount(0)
 		}
 
@@ -199,6 +203,7 @@ test('Self Care saves one private routine without project setup', async ({page, 
 	const title = page.getByLabel('Routine title')
 	const save = page.getByRole('button', {name: 'Save private routine'})
 	await title.fill('Take a quiet break')
+	await page.getByLabel('Repeat interval').selectOption({label: 'Once'})
 	await page.getByLabel('Window starts').fill('2026-12-04T09:00')
 	await page.getByLabel('Window ends').fill('2026-12-04T08:00')
 	await save.click()
@@ -206,16 +211,18 @@ test('Self Care saves one private routine without project setup', async ({page, 
 	await expect(title).toHaveValue('Take a quiet break')
 	expect(saves).toHaveLength(0)
 
-	await page.getByLabel('Window ends').fill('2026-12-04T10:00')
-	await page.getByLabel('Repeat interval').selectOption('86400')
+	await page.getByLabel('Repeat interval').selectOption({label: 'Every day'})
+	await page.getByLabel('From', {exact: true}).fill('09:00')
+	await page.getByLabel('Until', {exact: true}).fill('10:00')
 	const response = page.waitForResponse(response => response.request().method() === 'POST'
 		&& new URL(response.url()).pathname === '/api/v2/self-care/tasks')
 	await save.click()
 	const created = await response
 	expect(created.status()).toBe(201)
-	expect(await created.json()).toMatchObject({title: 'Take a quiet break', task_type: 'self_care', repeat_after: 86400})
-	await expect(page.getByRole('link', {name: 'Take a quiet break', exact: true})).toBeVisible()
+	expect(await created.json()).toMatchObject({title: 'Take a quiet break', task_type: 'self_care', repeat_after: 86400, carry_over: false})
 	await expect(title).toBeFocused()
+	await page.getByText('All routines', {exact: true}).click()
+	await expect(page.locator('section.content details').getByRole('link', {name: 'Take a quiet break', exact: true})).toBeVisible()
 	expect(saves).toHaveLength(1)
 })
 
@@ -244,6 +251,8 @@ test('a legacy private routine stays editable without occupying the Home suggest
 	await expect(page.getByText('Legacy routine without a window', {exact: true})).toHaveCount(0)
 
 	await page.getByRole('link', {name: 'Self Care', exact: true}).click()
+	await expect(page.getByText('Nothing is open right now.')).toBeVisible()
+	await page.getByText('All routines', {exact: true}).click()
 	await expect(page.getByRole('link', {name: 'Legacy routine without a window', exact: true})).toBeVisible()
 	await expect(page.getByText('Set a start and end time to include this routine in Home suggestions.')).toBeVisible()
 

@@ -256,3 +256,31 @@ func TestTaskPlanPrioritizesFlexibleChoreNeed(t *testing.T) {
 	require.Len(t, plan.Conflicts, 1)
 	require.Equal(t, hardDeadline.ID, plan.Conflicts[0].ID)
 }
+
+func TestTaskPlanSelfCareCarryOver(t *testing.T) {
+	start := time.Date(2026, time.December, 1, 7, 0, 0, 0, time.UTC)
+	routine := &Task{
+		ID: 1, TaskType: TaskTypeSelfCare, Effort: Ptr(1), RepeatAfter: 86400,
+		StartDate: start, EndDate: start.Add(2 * time.Hour),
+	}
+	afterWindow := time.Date(2026, time.December, 11, 12, 0, 0, 0, time.UTC)
+
+	// Expire is the default: a missed window is gone.
+	require.Empty(t, buildTaskPlan([]*Task{routine}, afterWindow, 1).Selected)
+
+	// Carry over keeps the missed routine available until it is done.
+	routine.CarryOver = Ptr(true)
+	require.Len(t, buildTaskPlan([]*Task{routine}, afterWindow, 1).Selected, 1)
+	require.Len(t, buildTaskPlan([]*Task{routine}, afterWindow.Add(18*time.Hour), 1).Selected, 1)
+
+	// Done inside today's window: nothing carries until the next window.
+	routine.DoneAt = time.Date(2026, time.December, 11, 7, 30, 0, 0, time.UTC)
+	require.Empty(t, buildTaskPlan([]*Task{routine}, afterWindow, 1).Selected)
+
+	// A one-time routine never carries over past its window.
+	once := &Task{
+		ID: 2, TaskType: TaskTypeSelfCare, Effort: Ptr(1), CarryOver: Ptr(true),
+		StartDate: start, EndDate: start.Add(2 * time.Hour),
+	}
+	require.Empty(t, buildTaskPlan([]*Task{once}, afterWindow, 1).Selected)
+}

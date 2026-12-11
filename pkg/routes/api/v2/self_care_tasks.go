@@ -48,6 +48,8 @@ func selfCareTasksCreate(ctx context.Context, in *struct {
 		EndDate     time.Time `json:"end_date" required:"true" doc:"Exclusive end of the recommendation window."`
 		Effort      *int      `json:"effort,omitempty" minimum:"1" maximum:"20" doc:"Optional estimate on the good-day effort scale."`
 		RepeatAfter int64     `json:"repeat_after,omitempty" minimum:"0" doc:"Optional fixed interval in seconds between windows."`
+		RepeatMode  int       `json:"repeat_mode,omitempty" enum:"0,1" doc:"0 repeats by repeat_after. 1 repeats monthly on the start date's day."`
+		CarryOver   bool      `json:"carry_over,omitempty" doc:"Keep a missed window available until the routine is done. Missed windows expire by default."`
 	}
 }) (*singleBody[models.Task], error) {
 	a, err := authFromCtx(ctx)
@@ -64,6 +66,8 @@ func selfCareTasksCreate(ctx context.Context, in *struct {
 		EndDate:     in.Body.EndDate,
 		Effort:      in.Body.Effort,
 		RepeatAfter: in.Body.RepeatAfter,
+		RepeatMode:  models.TaskRepeatMode(in.Body.RepeatMode),
+		CarryOver:   &in.Body.CarryOver,
 	}}
 	if err := handler.DoCreate(ctx, creation, a); err != nil {
 		return nil, translateDomainError(err)

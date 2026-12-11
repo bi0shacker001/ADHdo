@@ -136,6 +136,8 @@ type Task struct {
 	Effort *int `xorm:"INT null" json:"effort" required:"false" nullable:"true" minimum:"0" maximum:"20" doc:"Estimated effort in whole points (1–20). Null means unset. Send 0 to clear; omission preserves the estimate on update."`
 	// RecommendAfter defers recommendations without changing task dates or completion history.
 	RecommendAfter *time.Time `xorm:"DATETIME null" json:"recommend_after" required:"false" nullable:"true" doc:"Earliest time to recommend the task. Send the zero timestamp to clear; omission preserves the date on update."`
+	// CarryOver keeps a missed self-care window available until the routine is done.
+	CarryOver *bool `xorm:"bool not null default false" json:"carry_over,omitempty" required:"false" doc:"Self-care only. When true, a missed window stays available until the routine is done. When false (the default), a missed window simply expires. Omission preserves the setting on update."`
 
 	// The task identifier, based on the project identifier and the task's index
 	Identifier string `xorm:"-" json:"identifier" readOnly:"true" doc:"The textual task identifier, derived from the project identifier and the task index (e.g. \"PROJ-12\")."`
@@ -1487,7 +1489,7 @@ func (t *Task) updateSingleTaskInViews(s *xorm.Session, a web.Auth, fields []str
 		for _, c := range colsToUpdate {
 			allowed[c] = true
 		}
-		allowed["effort"], allowed["recommend_after"] = true, true
+		allowed["effort"], allowed["recommend_after"], allowed["carry_over"] = true, true, true
 		// Not task columns; written separately below.
 		relationFields := map[string]bool{
 			"assignees":   true,
@@ -1569,6 +1571,11 @@ func (t *Task) updateSingleTaskInViews(s *xorm.Session, a web.Auth, fields []str
 	if !writeRecommendation {
 		t.RecommendAfter = ot.RecommendAfter
 	}
+	writeCarryOver := (len(fields) == 0 && t.CarryOver != nil) || fieldSet["carry_over"]
+	if !writeCarryOver || t.CarryOver == nil {
+		t.CarryOver = ot.CarryOver
+		writeCarryOver = false
+	}
 	if err := t.validateEffort(); err != nil {
 		return err
 	}
@@ -1579,6 +1586,9 @@ func (t *Task) updateSingleTaskInViews(s *xorm.Session, a web.Auth, fields []str
 		}
 		if writeRecommendation {
 			colsToUpdate = append(colsToUpdate, "recommend_after")
+		}
+		if writeCarryOver {
+			colsToUpdate = append(colsToUpdate, "carry_over")
 		}
 	}
 
@@ -1702,6 +1712,13 @@ func (t *Task) updateSingleTaskInViews(s *xorm.Session, a web.Auth, fields []str
 	updateDoneAt := updateDone(&ot, t)
 	if updateDoneAt {
 		colsToUpdate = append(colsToUpdate, "done_at")
+	}
+	if !ot.Done && !t.DoneAt.IsZero() && !t.DoneAt.Equal(ot.DoneAt) {
+		// Keep a record of every completion, so repeating tasks have a history
+		// even though they reopen for their next occurrence.
+		if err := recordTaskCompletion(s, t.ID, a, t.DoneAt); err != nil {
+			return err
+		}
 	}
 
 	// updateDone reschedules after colsToUpdate was frozen from the caller's field list,
@@ -2480,6 +2497,11 @@ func hardDeleteTask(s *xorm.Session, t *Task) (err error) {
 
 	// Delete all reminders
 	_, err = s.Where("task_id = ?", t.ID).Delete(&TaskReminder{})
+	if err != nil {
+		return
+	}
+
+	_, err = s.Where("task_id = ?", t.ID).Delete(&TaskCompletion{})
 	if err != nil {
 		return
 	}

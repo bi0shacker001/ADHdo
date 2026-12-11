@@ -276,3 +276,41 @@ func TestTaskFilterUnsized(t *testing.T) {
 	require.Equal(t, []string{"Cleared estimate", "Nobody sized this"}, titles("done = false && unsized = true"))
 	require.Equal(t, []string{"Already sized"}, titles("done = false && unsized = false"))
 }
+
+func TestTaskCompletionHistoryV2(t *testing.T) {
+	e, err := setupTestEnv()
+	require.NoError(t, err)
+	owner := humaTokenFor(t, &testuser1)
+	stranger := humaTokenFor(t, &testuser2)
+
+	rec := humaRequest(t, e, http.MethodPost, "/api/v2/self-care/tasks",
+		`{"title":"Stretch","start_date":"2026-12-01T07:00:00Z","end_date":"2026-12-01T09:00:00Z","repeat_after":86400,"carry_over":true}`, owner, "")
+	require.Equal(t, http.StatusCreated, rec.Code, "%s", rec.Body.String())
+	var routine models.Task
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &routine))
+	require.NotNil(t, routine.CarryOver)
+	require.True(t, *routine.CarryOver)
+
+	for range 2 {
+		rec = humaRequest(t, e, http.MethodPatch, fmt.Sprintf("/api/v2/tasks/%d", routine.ID),
+			`{"done":true}`, owner, "application/merge-patch+json")
+		require.Equal(t, http.StatusOK, rec.Code, "%s", rec.Body.String())
+	}
+
+	rec = humaRequest(t, e, http.MethodGet, fmt.Sprintf("/api/v2/tasks/%d/completions", routine.ID), "", owner, "")
+	require.Equal(t, http.StatusOK, rec.Code, "%s", rec.Body.String())
+	var history struct {
+		Items []models.TaskCompletion `json:"items"`
+	}
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &history))
+	require.Len(t, history.Items, 2, "a repeating routine keeps one record per completion")
+	require.EqualValues(t, testuser1.ID, history.Items[0].UserID)
+
+	rec = humaRequest(t, e, http.MethodGet, fmt.Sprintf("/api/v2/tasks/%d", routine.ID), "", owner, "")
+	require.Equal(t, http.StatusOK, rec.Code, "%s", rec.Body.String())
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &routine))
+	require.True(t, *routine.CarryOver, "completing a routine keeps its carry-over setting")
+
+	rec = humaRequest(t, e, http.MethodGet, fmt.Sprintf("/api/v2/tasks/%d/completions", routine.ID), "", stranger, "")
+	require.NotEqual(t, http.StatusOK, rec.Code, "another account can't read a private routine's history")
+}

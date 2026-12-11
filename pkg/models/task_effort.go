@@ -30,4 +30,8 @@ func (t *Task) normalizePlanningFields() {
 	if t.RecommendAfter != nil && t.RecommendAfter.IsZero() {
 		t.RecommendAfter = nil
 	}
+	if t.CarryOver == nil {
+		// The column is not nullable; missed windows expire unless asked otherwise.
+		t.CarryOver = Ptr(false)
+	}
 }

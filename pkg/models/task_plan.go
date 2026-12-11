@@ -159,7 +159,10 @@ func buildTaskPlan(tasks []*Task, now time.Time, budget int64) TaskPlan {
 			if task.RecommendAfter != nil {
 				ready = laterDate(ready, *task.RecommendAfter)
 			}
-			if now.Before(ready) || !now.Before(end) {
+			// A missed window expires unless the routine carries over, in which
+			// case it stays available from the window's start until it is done.
+			missed := task.CarryOver != nil && *task.CarryOver && task.isRepeating() && !now.Before(start) && task.DoneAt.Before(start)
+			if now.Before(ready) || (!now.Before(end) && !missed) {
 				continue
 			}
 			skipUntil = next

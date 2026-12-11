@@ -9,20 +9,44 @@
 					<input id="self-care-title" ref="titleInput" v-model="title" class="input" required>
 				</div>
 				<div class="field">
-					<label for="self-care-start" class="label">{{ t('selfCare.startWindow') }}</label>
-					<input id="self-care-start" v-model="start" class="input" type="datetime-local" required>
-				</div>
-				<div class="field">
-					<label for="self-care-end" class="label">{{ t('selfCare.endWindow') }}</label>
-					<input id="self-care-end" v-model="end" class="input" type="datetime-local" required>
-				</div>
-				<div class="field">
 					<label for="self-care-repeat" class="label">{{ t('selfCare.repeat') }}</label>
-					<select id="self-care-repeat" v-model.number="repeatAfter" class="input">
-						<option :value="0">{{ t('selfCare.once') }}</option>
-						<option :value="86400">{{ t('selfCare.every24Hours') }}</option>
-						<option :value="604800">{{ t('selfCare.every7Days') }}</option>
+					<select id="self-care-repeat" v-model="repeatChoice" class="input">
+						<option
+							v-for="choice in REPEAT_CHOICES"
+							:key="choice.id"
+							:value="choice.id"
+						>
+							{{ t(choice.label) }}
+						</option>
 					</select>
+				</div>
+				<template v-if="repeatChoice === 'once'">
+					<div class="field">
+						<label for="self-care-start" class="label">{{ t('selfCare.startWindow') }}</label>
+						<input id="self-care-start" v-model="start" class="input" type="datetime-local" required>
+					</div>
+					<div class="field">
+						<label for="self-care-end" class="label">{{ t('selfCare.endWindow') }}</label>
+						<input id="self-care-end" v-model="end" class="input" type="datetime-local" required>
+					</div>
+				</template>
+				<template v-else>
+					<div class="field">
+						<label for="self-care-from" class="label">{{ t('selfCare.fromTime') }}</label>
+						<input id="self-care-from" v-model="fromTime" class="input" type="time" required>
+					</div>
+					<div class="field">
+						<label for="self-care-to" class="label">{{ t('selfCare.toTime') }}</label>
+						<input id="self-care-to" v-model="toTime" class="input" type="time" required>
+						<p class="help">{{ t('selfCare.timesHint') }}</p>
+					</div>
+				</template>
+				<div v-if="repeatChoice !== 'once'" class="field">
+					<label class="checkbox">
+						<input v-model="carryOver" type="checkbox">
+						{{ t('selfCare.carryOver') }}
+					</label>
+					<p class="help">{{ t('selfCare.carryOverHint') }}</p>
 				</div>
 				<div class="field">
 					<span class="label">{{ t('task.plan.effort') }}</span>
@@ -45,6 +69,17 @@
 			{{ t('selfCare.empty') }}
 		</p>
 		<template v-else>
+			<h2>{{ t('selfCare.openNow') }}</h2>
+			<ul v-if="openNow.length">
+				<li v-for="task in openNow" :key="task.id">
+					<RouterLink :to="{name: 'task.detail', params: {id: task.id}}">
+						{{ task.title }}
+					</RouterLink>
+				</li>
+			</ul>
+			<p v-else>{{ t('selfCare.nothingOpen') }}</p>
+			<details>
+				<summary>{{ t('selfCare.allRoutines') }}</summary>
 			<ul>
 				<li v-for="task in tasks" :key="task.id">
 					<RouterLink :to="{name: 'task.detail', params: {id: task.id}}">
@@ -88,6 +123,7 @@
 				</li>
 			</ul>
 			<Pagination :total-pages="totalPages" :current-page="page" />
+			</details>
 		</template>
 		<p v-if="windowSaved" role="status">{{ t('selfCare.windowSaved') }}</p>
 	</section>
@@ -110,6 +146,11 @@ import Pagination from '@/components/misc/Pagination.vue'
 import {useTasks} from '@/composables/useTasks'
 import {useTitle} from '@/composables/useTitle'
 import {parseDateOrNull} from '@/helpers/parseDateOrNull'
+import {isWindowOpen, windowFromTimes} from '@/helpers/selfCareWindow'
+import {useQuery} from '@tanstack/vue-query'
+import {tasksQuery} from '@/client/queries/tasks'
+import {useGlobalNow} from '@/composables/useGlobalNow'
+import {TASK_REPEAT_MODES} from '@/types/IRepeatMode'
 
 const {t} = useI18n()
 useTitle(() => t('selfCare.title'))
@@ -130,6 +171,26 @@ const scope: TaskScope = {
 	},
 }
 const {tasks, total, totalPages, isPending, isError} = useTasks(scope, {page})
+
+// The top of the page shows only routines whose window is open right now.
+// A window that passed without being done is gone; the next one starts fresh.
+const {now} = useGlobalNow()
+const {data: allRoutines} = useQuery(() => tasksQuery({
+	params: {...scope.params, per_page: 100},
+}))
+const openNow = computed(() => (allRoutines.value?.items ?? []).filter(task => isWindowOpen(task, now.value)))
+
+const DAY = 86400
+const REPEAT_CHOICES = [
+	{id: 'once', label: 'selfCare.once', repeatAfter: 0, repeatMode: TASK_REPEAT_MODES.REPEAT_MODE_DEFAULT},
+	{id: 'daily', label: 'selfCare.everyDay', repeatAfter: DAY, repeatMode: TASK_REPEAT_MODES.REPEAT_MODE_DEFAULT},
+	{id: 'every2days', label: 'selfCare.every2Days', repeatAfter: 2 * DAY, repeatMode: TASK_REPEAT_MODES.REPEAT_MODE_DEFAULT},
+	{id: 'every3days', label: 'selfCare.every3Days', repeatAfter: 3 * DAY, repeatMode: TASK_REPEAT_MODES.REPEAT_MODE_DEFAULT},
+	{id: 'weekly', label: 'selfCare.everyWeek', repeatAfter: 7 * DAY, repeatMode: TASK_REPEAT_MODES.REPEAT_MODE_DEFAULT},
+	{id: 'every2weeks', label: 'selfCare.every2Weeks', repeatAfter: 14 * DAY, repeatMode: TASK_REPEAT_MODES.REPEAT_MODE_DEFAULT},
+	{id: 'monthly', label: 'selfCare.everyMonth', repeatAfter: 0, repeatMode: TASK_REPEAT_MODES.REPEAT_MODE_MONTH},
+] as const
+type RepeatChoice = typeof REPEAT_CHOICES[number]['id']
 
 function hasWindow(task: Task) {
 	const startDate = parseDateOrNull(task.start_date)
@@ -195,7 +256,10 @@ const titleInput = ref<HTMLInputElement | null>(null)
 const start = ref('')
 const end = ref('')
 const effort = ref<number | null>(null)
-const repeatAfter = ref(0)
+const repeatChoice = ref<RepeatChoice>('daily')
+const carryOver = ref(false)
+const fromTime = ref('')
+const toTime = ref('')
 const saving = ref(false)
 const unconfirmed = ref(false)
 const saveError = ref('')
@@ -204,8 +268,10 @@ const savedTitle = ref('')
 async function save() {
 	if (saving.value || unconfirmed.value) return
 	const trimmedTitle = title.value.trim()
-	const startsAt = new Date(start.value)
-	const endsAt = new Date(end.value)
+	const choice = REPEAT_CHOICES.find(option => option.id === repeatChoice.value) ?? REPEAT_CHOICES[0]
+	const window = choice.id === 'once'
+		? {start: new Date(start.value), end: new Date(end.value)}
+		: windowFromTimes(new Date(), fromTime.value, toTime.value)
 	savedTitle.value = ''
 	saveError.value = ''
 	if (!trimmedTitle) {
@@ -213,10 +279,11 @@ async function save() {
 		titleInput.value?.focus()
 		return
 	}
-	if (!(endsAt.getTime() > startsAt.getTime())) {
+	if (!window || !(window.end.getTime() > window.start.getTime())) {
 		saveError.value = t('selfCare.invalidWindow')
 		return
 	}
+	const {start: startsAt, end: endsAt} = window
 	saving.value = true
 	try {
 		await create.mutateAsync({
@@ -224,7 +291,9 @@ async function save() {
 			start_date: startsAt.toISOString(),
 			end_date: endsAt.toISOString(),
 			effort: effort.value ?? undefined,
-			repeat_after: repeatAfter.value,
+			repeat_after: choice.repeatAfter,
+			repeat_mode: choice.repeatMode,
+			carry_over: choice.id !== 'once' && carryOver.value,
 		})
 	} catch (cause) {
 		unconfirmed.value = !(cause instanceof ApiError && cause.status >= 400 && cause.status < 500 && cause.status !== 408)
@@ -238,7 +307,9 @@ async function save() {
 	start.value = ''
 	end.value = ''
 	effort.value = null
-	repeatAfter.value = 0
+	fromTime.value = ''
+	toTime.value = ''
+	carryOver.value = false
 	if (page.value > 1) await router.replace({name: 'tasks.self-care'})
 	await nextTick()
 	titleInput.value?.focus()

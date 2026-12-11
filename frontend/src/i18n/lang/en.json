@@ -1252,8 +1252,20 @@
     "endWindow": "Window ends",
     "repeat": "Repeat interval",
     "once": "Once",
-    "every24Hours": "Every 24 hours",
-    "every7Days": "Every 7 days",
+    "everyDay": "Every day",
+    "every2Days": "Every 2 days",
+    "every3Days": "Every 3 days",
+    "everyWeek": "Every week",
+    "every2Weeks": "Every 2 weeks",
+    "everyMonth": "Every month",
+    "fromTime": "From",
+    "toTime": "Until",
+    "timesHint": "The routine shows up between these times. If you miss it, it waits for the next one.",
+    "openNow": "Open now",
+    "nothingOpen": "Nothing is open right now.",
+    "allRoutines": "All routines",
+    "carryOver": "If I miss it, keep it until I do it",
+    "carryOverHint": "Off by default: a missed time just goes away and the next one starts fresh.",
     "save": "Save private routine",
     "saved": "Saved {title}.",
     "invalidWindow": "Choose an end time after the start time.",
@@ -1303,6 +1315,9 @@
       "wasDue": "Was due {date}",
       "recommendAfter": "Recommend from",
       "clearRecommendation": "Clear recommendation date"
+    },
+    "history": {
+      "title": "Done on"
     },
     "breakdown": {
       "open": "Too big",
