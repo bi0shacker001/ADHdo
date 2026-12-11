@@ -147,7 +147,7 @@
 </template>
 
 <script setup lang="ts">
-import {computed, nextTick, ref} from 'vue'
+import {computed, nextTick, ref, watch} from 'vue'
 import {useMutation, useQuery} from '@tanstack/vue-query'
 import {saveTaskBreakdownOptions, taskBreakdownQuery} from '@/client/queries/taskBreakdown'
 import {useI18n} from 'vue-i18n'
@@ -165,8 +165,9 @@ import {
 	stepsFromScope,
 } from './taskBreakdown'
 
-const props = withDefaults(defineProps<{title: string, description: string, taskId?: number, canWrite?: boolean}>(), {
+const props = withDefaults(defineProps<{title: string, description: string, taskId?: number, canWrite?: boolean, startOpen?: boolean}>(), {
 	canWrite: true,
+	startOpen: false,
 })
 const {data: summary} = useQuery(computed(() => taskBreakdownQuery(props.taskId ?? 0, !!props.taskId)))
 const {mutateAsync, isPending: saving} = useMutation(saveTaskBreakdownOptions())
@@ -245,6 +246,17 @@ function moveUp(index: number) {
 		steps.value.splice(index - 1, 0, step)
 	}
 }
+
+// Opened from the home page's Too big button: go straight to the breakdown once we know it has no steps yet.
+const stopAutoOpen = watch(summary, value => {
+	if (!props.startOpen || !props.canWrite || (props.taskId && value === undefined)) {
+		return
+	}
+	stopAutoOpen()
+	if (!open.value && !value?.has_steps) {
+		void start()
+	}
+}, {immediate: true})
 
 async function start() {
 	const source = stepsFromDescription(props.description)

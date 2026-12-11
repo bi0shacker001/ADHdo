@@ -66,6 +66,12 @@
 								>
 									{{ $t('task.plan.skip') }}
 								</XButton>
+								<XButton
+									variant="tertiary"
+									:to="{name: 'task.detail', params: {id: item.id}, query: {breakdown: '1'}}"
+								>
+									{{ $t('task.breakdown.open') }}
+								</XButton>
 							</template>
 						</li>
 					</ul>

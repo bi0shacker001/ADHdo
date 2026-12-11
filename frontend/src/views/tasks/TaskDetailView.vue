@@ -105,6 +105,7 @@
 						:key="task.id"
 						:task-id="task.id"
 						:can-write="canWrite && !task.done"
+						:start-open="route.query.breakdown === '1'"
 						:title="task.title"
 						:description="task.description ?? ''"
 						class="details d-print-none"
