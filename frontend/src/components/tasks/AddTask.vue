@@ -97,6 +97,17 @@
 						{{ $t('task.quickAdd.privateAreaRequired') }}
 					</p>
 				</div>
+				<div v-if="draft.taskType === 'household_chore'" class="field">
+					<label class="label" :for="`${detailsId}-room`">{{ $t('household.room') }}</label>
+					<input
+						:id="`${detailsId}-room`"
+						v-model="draft.room"
+						class="input"
+						type="text"
+						maxlength="64"
+						:placeholder="$t('household.roomPlaceholder')"
+					>
+				</div>
 				<div class="field">
 					<span class="label">{{ $t('task.plan.effort') }}</span>
 					<TaskEffortInput v-model="draft.effort" :disabled="submitting" />
@@ -252,6 +263,7 @@ function emptyDraft() {
 		description: '',
 		taskType: 'ordinary' as TaskType,
 		effort: null as number | null,
+		room: '',
 		dueDate: undefined as Date | null | undefined,
 		useDateFromTitle: true,
 		recommendAfter: null as Date | null,
@@ -339,6 +351,7 @@ async function saveDetails() {
 			task_type: draft.taskType,
 			description: description.innerHTML.replace(/\n/g, '<br>'),
 			effort: draft.effort,
+			room: draft.taskType === 'household_chore' && draft.room.trim() ? draft.room : undefined,
 			due_date: dueDate,
 			reminders: buildDefaultRemindersForQuickAdd(
 				taskRemindersFromSettings(authStore.settings.frontend_settings.quick_add_default_reminders),

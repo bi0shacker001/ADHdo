@@ -16,6 +16,8 @@
 
 package models
 
+import "strings"
+
 func (t *Task) validateEffort() error {
 	if t.Effort != nil && (*t.Effort < 0 || *t.Effort > 20) {
 		return InvalidFieldErrorWithMessage([]string{"effort"}, "Effort must be a whole number from 1 to 20, or 0 to clear it.")
@@ -29,6 +31,14 @@ func (t *Task) normalizePlanningFields() {
 	}
 	if t.RecommendAfter != nil && t.RecommendAfter.IsZero() {
 		t.RecommendAfter = nil
+	}
+	if t.Room != nil {
+		room := strings.TrimSpace(*t.Room)
+		if room == "" {
+			t.Room = nil
+		} else {
+			t.Room = &room
+		}
 	}
 	if t.CarryOver == nil {
 		// The column is not nullable; missed windows expire unless asked otherwise.

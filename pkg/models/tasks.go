@@ -79,12 +79,19 @@ func validateTaskForCreation(t *Task) error {
 }
 
 const MaxTaskTitleLength = 1000
+
+// MaxTaskRoomLength matches the room column width.
+const MaxTaskRoomLength = 64
+
 const MaxRemindersPerTask = 100
 
 // validateTaskLimits only checks what an update changes, so tasks already over a limit stay editable. old is nil on create.
 func validateTaskLimits(t, old *Task) error {
 	if (old == nil || t.Title != old.Title) && utf8.RuneCountInString(t.Title) > MaxTaskTitleLength {
 		return InvalidFieldErrorWithMessage([]string{"title"}, fmt.Sprintf("The task title may be at most %d characters long.", MaxTaskTitleLength))
+	}
+	if t.Room != nil && (old == nil || old.Room == nil || *t.Room != *old.Room) && utf8.RuneCountInString(strings.TrimSpace(*t.Room)) > MaxTaskRoomLength {
+		return InvalidFieldErrorWithMessage([]string{"room"}, fmt.Sprintf("The room may be at most %d characters long.", MaxTaskRoomLength))
 	}
 	if (old == nil || len(t.Reminders) > len(old.Reminders)) && len(t.Reminders) > MaxRemindersPerTask {
 		return InvalidFieldErrorWithMessage([]string{"reminders"}, fmt.Sprintf("A task may have at most %d reminders.", MaxRemindersPerTask))
@@ -138,6 +145,8 @@ type Task struct {
 	RecommendAfter *time.Time `xorm:"DATETIME null" json:"recommend_after" required:"false" nullable:"true" doc:"Earliest time to recommend the task. Send the zero timestamp to clear; omission preserves the date on update."`
 	// CarryOver keeps a missed self-care window available until the routine is done.
 	CarryOver *bool `xorm:"bool not null default false" json:"carry_over,omitempty" required:"false" doc:"Self-care only. When true, a missed window stays available until the routine is done. When false (the default), a missed window simply expires. Omission preserves the setting on update."`
+	// Room groups household chores by where they happen, like Kitchen or Bathroom.
+	Room *string `xorm:"varchar(64) null" json:"room,omitempty" required:"false" nullable:"true" maxLength:"64" doc:"Where the task happens, such as Kitchen. Used to group chores. Send an empty string to clear; omission preserves the room on update."`
 
 	// The task identifier, based on the project identifier and the task's index
 	Identifier string `xorm:"-" json:"identifier" readOnly:"true" doc:"The textual task identifier, derived from the project identifier and the task index (e.g. \"PROJ-12\")."`
@@ -1489,7 +1498,7 @@ func (t *Task) updateSingleTaskInViews(s *xorm.Session, a web.Auth, fields []str
 		for _, c := range colsToUpdate {
 			allowed[c] = true
 		}
-		allowed["effort"], allowed["recommend_after"], allowed["carry_over"] = true, true, true
+		allowed["effort"], allowed["recommend_after"], allowed["carry_over"], allowed["room"] = true, true, true, true
 		// Not task columns; written separately below.
 		relationFields := map[string]bool{
 			"assignees":   true,
@@ -1576,11 +1585,18 @@ func (t *Task) updateSingleTaskInViews(s *xorm.Session, a web.Auth, fields []str
 		t.CarryOver = ot.CarryOver
 		writeCarryOver = false
 	}
+	writeRoom := (len(fields) == 0 && t.Room != nil) || fieldSet["room"]
+	if !writeRoom {
+		t.Room = ot.Room
+	}
 	if err := t.validateEffort(); err != nil {
 		return err
 	}
 	t.normalizePlanningFields()
 	if len(fields) == 0 {
+		if writeRoom {
+			colsToUpdate = append(colsToUpdate, "room")
+		}
 		if writeEffort {
 			colsToUpdate = append(colsToUpdate, "effort")
 		}

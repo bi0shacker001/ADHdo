@@ -4,6 +4,7 @@ import {taskPlanRead, type Task} from '@/client/generated'
 export type PlanningTask = Task & {
 	effort?: number | null
 	recommend_after?: string | null
+	room?: string | null
 }
 
 export interface TaskPlanItem {

@@ -44,6 +44,8 @@ export interface FrontendSettings {
 	effort_budgets?: Partial<Record<string, number>> | null
 	// A budget change that applies to one day only.
 	effort_budget_today?: {date: string, budget: number, low?: boolean} | null
+	// How the task catalog groups tasks: by room (the default) or by functional area.
+	task_grouping?: 'room' | 'area'
 }
 
 export function taskRemindersFromSettings(

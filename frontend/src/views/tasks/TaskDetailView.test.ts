@@ -371,6 +371,18 @@ describe('Household cadence in task details', () => {
 		expect(wrapper.get('.property-household-condition').text()).toContain('household.conditions.due')
 	})
 
+	it('shows the room of a chore', async () => {
+		sdk.tasksRead.mockResolvedValueOnce({data: serverTask(1, {task_type: 'household_chore', room: 'Kitchen', max_permission: 0})})
+		const wrapper = await mountDetail()
+		expect((wrapper.get('.property-room input').element as HTMLInputElement).value).toBe('Kitchen')
+	})
+
+	it('has no room row for an ordinary task without a room', async () => {
+		sdk.tasksRead.mockResolvedValueOnce({data: serverTask(1, {task_type: 'ordinary', max_permission: 0})})
+		const wrapper = await mountDetail()
+		expect(wrapper.find('.property-room').exists()).toBe(false)
+	})
+
 	it.each(['ordinary', 'self_care'])('omits household history for a %s task', async taskType => {
 		sdk.tasksRead.mockResolvedValueOnce({data: serverTask(1, {
 			task_type: taskType,

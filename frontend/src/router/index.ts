@@ -257,6 +257,7 @@ const router = createRouter({
 			path: '/tasks/catalog',
 			name: 'tasks.catalog',
 			component: UpcomingTasks,
+			props: {grouped: true},
 		},
 		{
 			path: '/tasks/by/upcoming',

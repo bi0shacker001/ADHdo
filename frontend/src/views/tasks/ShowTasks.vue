@@ -78,27 +78,57 @@
 			<LlamaCool class="llama-cool" />
 		</template>
 
-		<Card
-			v-if="hasTasks"
-			:padding="false"
-			class="has-overflow"
-			:has-content="false"
-			:loading="loading"
+		<div
+			v-if="grouped && hasTasks"
+			class="task-grouping buttons has-addons mbe-2"
+			role="group"
+			:aria-label="$t('task.show.groupBy')"
 		>
-			<ul class="p-2 tasks">
-				<li
-					v-for="task in tasks"
-					:key="task.id"
+			<XButton
+				v-for="choice in GROUPINGS"
+				:key="choice"
+				:variant="grouping === choice ? 'primary' : 'secondary'"
+				:shadow="false"
+				:aria-pressed="grouping === choice"
+				@click="setGrouping(choice)"
+			>
+				{{ $t(`task.show.groupBy_${choice}`) }}
+			</XButton>
+		</div>
+		<template v-if="hasTasks">
+			<section
+				v-for="group in taskGroups"
+				:key="group.key"
+				class="task-group"
+			>
+				<h3
+					v-if="grouped"
+					class="task-group-title"
 				>
-					<SingleTaskInProject
-						:show-project="true"
-						:the-task="task"
-						:can-mark-as-done="(projectList.projects[task.project_id]?.max_permission ?? 0) > PERMISSIONS.READ"
-						@taskUpdated="updateTasks"
-					/>
-				</li>
-			</ul>
-		</Card>
+					{{ group.title ?? $t(grouping === 'room' ? 'task.show.noRoom' : 'task.show.noArea') }}
+				</h3>
+				<Card
+					:padding="false"
+					class="has-overflow"
+					:has-content="false"
+					:loading="loading"
+				>
+					<ul class="p-2 tasks">
+						<li
+							v-for="task in group.tasks"
+							:key="task.id"
+						>
+							<SingleTaskInProject
+								:show-project="true"
+								:the-task="task"
+								:can-mark-as-done="(projectList.projects[task.project_id]?.max_permission ?? 0) > PERMISSIONS.READ"
+								@taskUpdated="updateTasks"
+							/>
+						</li>
+					</ul>
+				</Card>
+			</section>
+		</template>
 		<div
 			v-else
 			:class="{ 'is-loading': showLoading}"
@@ -132,6 +162,9 @@ import {useTasks} from '@/composables/useTasks'
 import {useDelayedLoading} from '@/composables/useDelayedLoading'
 import type {TaskScope} from '@/client/queries/tasks'
 import {PERMISSIONS} from '@/constants/permissions'
+import {groupTasks, topLevelProject, type TaskGrouping} from '@/helpers/taskGroups'
+import {useUpdateFrontendSettingsMutation} from '@/client/queries/account'
+import type {PlanningTask} from '@/client/queries/taskPlan'
 
 const props = withDefaults(defineProps<{
 	dateFrom?: Date | string,
@@ -139,12 +172,14 @@ const props = withDefaults(defineProps<{
 	showNulls?: boolean,
 	showOverdue?: boolean,
 	labelIds?: string[],
+	grouped?: boolean,
 }>(), {
 	showNulls: false,
 	showOverdue: false,
 	dateFrom: undefined,
 	dateTo: undefined,
 	labelIds: undefined,
+	grouped: false,
 })
 
 const emit = defineEmits<{
@@ -205,6 +240,31 @@ const pageTitle = computed(() => {
 		})
 })
 const hasTasks = computed(() => tasks.value && tasks.value.length > 0)
+
+const GROUPINGS: TaskGrouping[] = ['room', 'area']
+const updateFrontendSettings = useUpdateFrontendSettingsMutation()
+// A link share has no settings to save into, so its choice lives only on this page.
+const localGrouping = ref<TaskGrouping | null>(null)
+const grouping = computed<TaskGrouping>(() => localGrouping.value
+	?? authStore.settings?.frontend_settings?.task_grouping
+	?? 'room')
+const taskGroups = computed(() => {
+	const list = (tasks.value ?? []) as PlanningTask[]
+	if (!props.grouped) {
+		return [{key: 'all', title: null, tasks: list}]
+	}
+	return groupTasks(list, grouping.value, id => topLevelProject(projectList.projects, id))
+})
+
+function setGrouping(choice: TaskGrouping) {
+	const session = authStore.session
+	if (!session || authStore.isLinkShareAuth) {
+		localGrouping.value = choice
+		return
+	}
+	localGrouping.value = null
+	updateFrontendSettings.mutate({id: session.id, type: session.type, frontendSettings: {task_grouping: choice}})
+}
 const userAuthenticated = computed(() => authStore.authenticated)
 const loading = taskQuery.isFetching
 const showLoading = useDelayedLoading(loading)
@@ -322,6 +382,16 @@ watchEffect(() => setTitle(pageTitle.value))
 .tasks {
 	list-style: none;
 	margin: 0;
+}
+
+.task-group + .task-group {
+	margin-block-start: 1.5rem;
+}
+
+.task-group-title {
+	font-size: 1rem;
+	font-weight: 600;
+	margin-block-end: .5rem;
 }
 
 .show-tasks-options {

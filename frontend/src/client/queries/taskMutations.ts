@@ -67,7 +67,7 @@ const writableFields = [
 export type TaskType = 'ordinary' | 'household_chore' | 'self_care'
 
 export type TypedTask = PlanningTask & {task_type?: TaskType}
-type TypedTaskWritable = TaskWritable & Pick<TypedTask, 'task_type' | 'effort' | 'recommend_after'>
+type TypedTaskWritable = TaskWritable & Pick<TypedTask, 'task_type' | 'effort' | 'recommend_after' | 'room'>
 
 export function taskWriteBody(task: TypedTask): TypedTaskWritable {
 	const body: TypedTaskWritable = Object.fromEntries(
@@ -87,6 +87,8 @@ export function taskWriteBody(task: TypedTask): TypedTaskWritable {
 		reminder: reminder.reminder === '' ? API_ZERO_DATE : reminder.reminder,
 	}))
 	if (task.task_type !== undefined) body.task_type = task.task_type
+	// An empty room clears it on the server; leaving the field out keeps it.
+	if (task.room !== undefined) body.room = task.room?.trim() ?? ''
 	return body
 }
 

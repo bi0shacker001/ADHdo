@@ -401,6 +401,26 @@
 						</TaskPropertyRow>
 
 						<TaskPropertyRow
+							v-if="taskType === 'household_chore' || task.room"
+							name="room"
+							icon="layer-group"
+							:label="$t('household.room')"
+							:is-set="!!task.room"
+							:can-write="canWrite"
+						>
+							<input
+								class="input"
+								type="text"
+								maxlength="64"
+								aria-labelledby="task-property-room-label"
+								:value="task.room ?? ''"
+								:placeholder="$t('household.roomPlaceholder')"
+								:disabled="!canWrite || taskMutating"
+								@change="setRoom"
+							>
+						</TaskPropertyRow>
+
+						<TaskPropertyRow
 							v-if="task.effort != null || task.recommend_after"
 							name="recommend-after"
 							icon="calendar"
@@ -1209,7 +1229,7 @@ async function saveTask(
 	}
 
 	// Planner settings are saved independently so ordinary edits do not replay an old estimate.
-	const {effort: _effort, recommend_after: _recommendAfter, ...changes} = currentTask
+	const {effort: _effort, recommend_after: _recommendAfter, room: _room, ...changes} = currentTask
 	seedTask(mergeTask(task.value, await updateTask.mutateAsync({...changes, id: currentTask.id!})))
 	revealSectionsWithData()
 
@@ -1333,6 +1353,16 @@ async function duplicateCurrentTask() {
 
 function setEffort(effort: number | null) {
 	updateTask.mutate({id: task.value.id, effort: effort ?? 0})
+}
+
+function setRoom(event: Event) {
+	const input = event.target as HTMLInputElement
+	const room = input.value.trim()
+	if (room === (task.value.room ?? '')) {
+		input.value = room
+		return
+	}
+	updateTask.mutate({id: task.value.id, room})
 }
 
 function setRecommendationDate(value: Date | string | null) {
