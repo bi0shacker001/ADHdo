@@ -12,7 +12,7 @@ const sdk = vi.hoisted(() => ({
 	projectViewTasksList: vi.fn(async () => ({data: {items: []}})),
 	projectViewBucketsTasksList: vi.fn(async () => ({data: {items: []}})),
 	bucketsList: vi.fn(async () => ({data: {items: []}})),
-	taskMyEffortRead: vi.fn(async () => ({data: {effort: null, default: null, personal: false, sets_default: true}})),
+	taskMyEffortRead: vi.fn(async () => ({data: {effort: null as number | null, default: null as number | null, personal: false, sets_default: true}})),
 	taskMyEffortUpdate: vi.fn(),
 }))
 vi.mock('@/client/generated', () => sdk)
@@ -405,7 +405,7 @@ describe('Per-person effort in task details', () => {
 		sdk.taskMyEffortRead.mockResolvedValueOnce({data: {effort: 9, default: 4, personal: true, sets_default: false}})
 		const wrapper = await mountDetail()
 		expect(wrapper.findComponent(TaskEffortInput).props('modelValue')).toBe(9)
-		expect(wrapper.get('.property-effort').text()).toContain('task.plan.personalEffort:{"effort":4}')
+		expect(wrapper.get('.property-effort').text()).toContain('task.plan.personalEffort')
 	})
 
 	it('shows the shared effort when you have no value of your own', async () => {

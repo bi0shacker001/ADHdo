@@ -89,7 +89,7 @@ describe('inline breakdown draft', () => {
 		const {wrapper, click} = screen('<ol><li>Paint the whole house</li></ol>')
 		await click('Too big')
 		await wrapper.get('input[aria-label="Conditions for step 1"]').setValue('Takes several days')
-		expect(wrapper.text()).toContain('20 points means this task would take you the entire day to finish even if you maintained your own good-day pace the whole day.')
+		expect(wrapper.text()).toContain('1 is a few minutes. 20 is a whole good day.')
 		expect(wrapper.text()).toContain('Break it into smaller actions.')
 		expect(wrapper.get<HTMLInputElement>('input[type="number"]').element.value).toBe('')
 		expect(wrapper.text()).not.toContain('Ready first')

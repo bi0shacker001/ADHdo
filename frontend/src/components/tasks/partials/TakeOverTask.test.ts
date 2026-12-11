@@ -23,7 +23,10 @@ const partner = {id: 2, username: 'sam', name: 'Sam'}
 function screen(assignees: Array<{id: number, username: string, name: string}>) {
 	return mount(TakeOverTask, {
 		props: {taskId: 7, assignees},
-		global: {plugins: [[VueQueryPlugin, {queryClient: new QueryClient()}], createI18n({legacy: false, locale: 'en', messages: {en}})]},
+		global: {
+			plugins: [[VueQueryPlugin, {queryClient: new QueryClient()}], createI18n({legacy: false, locale: 'en', messages: {en}})],
+			stubs: {XButton: {template: '<button type="button"><slot /></button>'}},
+		},
 	})
 }
 
