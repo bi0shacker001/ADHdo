@@ -17,7 +17,7 @@ export function taskBreakdownQuery(task: number, enabled: boolean) {
 
 export function saveTaskBreakdownOptions() {
 	return contextMutationOptions({
-		mutationFn: async ({task, steps}: {task: number, steps: {title: string, effort: number}[]}) =>
+		mutationFn: async ({task, steps}: {task: number, steps: {title: string, effort: number, depends_on?: number[], assignee_id?: number}[]}) =>
 			(await taskBreakdownCreate({
 				path: {task},
 				body: {steps},

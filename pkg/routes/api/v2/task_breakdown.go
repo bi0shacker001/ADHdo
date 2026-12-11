@@ -39,7 +39,7 @@ func RegisterTaskBreakdownRoutes(api huma.API) {
 	Register(api, huma.Operation{
 		OperationID: "task-breakdown-create",
 		Summary: "Save an ordered task breakdown",
-		Description: "Creates all steps, effort estimates and predecessor relations atomically. Requires write access to the parent, and keeps existing subtasks intact.",
+		Description: "Creates all steps, effort estimates, the dependencies and assignees each step names, atomically. Requires write access to the parent, and keeps existing subtasks intact.",
 		Method: http.MethodPost,
 		Path: "/tasks/{task}/breakdown",
 		Tags: []string{"tasks"},
@@ -78,7 +78,9 @@ func taskBreakdownCreate(ctx context.Context, in *struct {
 		Steps []struct {
 			Title string `json:"title" minLength:"1" doc:"Actionable step title."`
 			Effort int `json:"effort" minimum:"1" maximum:"20" doc:"Estimated effort for this step."`
-		} `json:"steps" minItems:"1" maxItems:"100" doc:"Steps in dependency order."`
+			DependsOn []int `json:"depends_on,omitempty" required:"false" doc:"Zero-based indexes of earlier steps this step waits for. Steps without dependencies can be done in any order."`
+			AssigneeID int64 `json:"assignee_id,omitempty" required:"false" doc:"The user this step goes to. They need access to the project. Omit to leave the step unassigned."`
+		} `json:"steps" minItems:"1" maxItems:"100" doc:"Steps in their suggested order."`
 	}
 }) (*singleBody[taskBreakdownSummary], error) {
 	a, err := authFromCtx(ctx)
@@ -90,6 +92,8 @@ func taskBreakdownCreate(ctx context.Context, in *struct {
 	for _, step := range in.Body.Steps {
 		plan.Steps = append(plan.Steps, step.Title)
 		plan.Efforts = append(plan.Efforts, step.Effort)
+		plan.DependsOn = append(plan.DependsOn, step.DependsOn)
+		plan.AssigneeIDs = append(plan.AssigneeIDs, step.AssigneeID)
 		total += int64(step.Effort)
 	}
 	s := db.NewSession()

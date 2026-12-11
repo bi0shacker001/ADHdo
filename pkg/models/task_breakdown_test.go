@@ -30,9 +30,14 @@ import (
 func TestCreateTaskBreakdown(t *testing.T) {
 	const parentID = 4
 	owner := &user.User{ID: 1}
-	plan := TaskBreakdownPlan{Steps: []string{"  Gather receipts  ", "Sort receipts", "File receipts", "Check payment", "Submit return"}, Efforts: []int{2, 3, 4, 5, 6}}
+	plan := TaskBreakdownPlan{
+		Steps:       []string{"  Gather receipts  ", "Sort receipts", "File receipts", "Check payment", "Submit return"},
+		Efforts:     []int{2, 3, 4, 5, 6},
+		DependsOn:   [][]int{nil, nil, {0, 1}, nil, {3}},
+		AssigneeIDs: []int64{0, 1},
+	}
 
-	t.Run("creates independently scored subtasks and one unblocked first step", func(t *testing.T) {
+	t.Run("creates independently scored subtasks with only the dependencies asked for", func(t *testing.T) {
 		db.LoadAndAssertFixtures(t)
 		s := db.NewSession()
 		defer s.Close()
@@ -48,17 +53,26 @@ func TestCreateTaskBreakdown(t *testing.T) {
 		require.NoError(t, s.Commit())
 		events.CleanupPending(s)
 
-		for i, task := range tasks {
+		for _, task := range tasks {
 			assert.EqualValues(t, 1, task.ProjectID)
 			db.AssertExists(t, "task_relations", map[string]interface{}{
 				"task_id": parentID, "other_task_id": task.ID, "relation_kind": RelationKindSubtask,
 			}, false)
-			if i > 0 {
+		}
+		for step, waitsFor := range map[int][]int{2: {0, 1}, 4: {3}} {
+			for _, dependency := range waitsFor {
 				db.AssertExists(t, "task_relations", map[string]interface{}{
-					"task_id": task.ID, "other_task_id": tasks[i-1].ID, "relation_kind": RelationKindBlocked,
+					"task_id": tasks[step].ID, "other_task_id": tasks[dependency].ID, "relation_kind": RelationKindBlocked,
 				}, false)
 			}
 		}
+		for _, step := range []int{0, 1, 3} {
+			db.AssertMissing(t, "task_relations", map[string]interface{}{
+				"task_id": tasks[step].ID, "relation_kind": RelationKindBlocked,
+			})
+		}
+		db.AssertExists(t, "task_assignees", map[string]interface{}{"task_id": tasks[1].ID, "user_id": 1}, false)
+		db.AssertMissing(t, "task_assignees", map[string]interface{}{"task_id": tasks[0].ID})
 
 		retry := db.NewSession()
 		defer retry.Close()
@@ -104,6 +118,9 @@ func TestCreateTaskBreakdown(t *testing.T) {
 		{"no steps", TaskBreakdownPlan{}},
 		{"missing estimate", TaskBreakdownPlan{Steps: []string{"A", "B"}, Efforts: []int{2}}},
 		{"blank step", TaskBreakdownPlan{Steps: []string{"  "}, Efforts: []int{1}}},
+		{"depends on a later step", TaskBreakdownPlan{Steps: []string{"A", "B"}, Efforts: []int{1, 1}, DependsOn: [][]int{{1}}}},
+		{"depends on itself", TaskBreakdownPlan{Steps: []string{"A", "B"}, Efforts: []int{1, 1}, DependsOn: [][]int{nil, {1}}}},
+		{"repeated dependency", TaskBreakdownPlan{Steps: []string{"A", "B"}, Efforts: []int{1, 1}, DependsOn: [][]int{nil, {0, 0}}}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			db.LoadAndAssertFixtures(t)

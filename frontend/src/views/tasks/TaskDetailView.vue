@@ -111,6 +111,7 @@
 						v-if="task.id"
 						:key="task.id"
 						:task-id="task.id"
+						:project-id="task.project_id"
 						:can-write="canWrite && !task.done"
 						:start-open="route.query.breakdown === '1'"
 						:title="task.title"

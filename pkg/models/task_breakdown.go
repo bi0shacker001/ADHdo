@@ -20,16 +20,22 @@ import (
 	"fmt"
 	"strings"
 
+	"code.vikunja.io/api/pkg/user"
 	"code.vikunja.io/api/pkg/web"
 	"xorm.io/xorm"
 )
 
 const maxBreakdownEffort = 20
 
-// TaskBreakdownPlan is the explicitly confirmed input. Slice order is execution order.
+// TaskBreakdownPlan is the explicitly confirmed input. Slice order is the suggested order;
+// only DependsOn makes one step wait for another.
 type TaskBreakdownPlan struct {
 	Steps   []string
 	Efforts []int
+	// DependsOn lists, per step, the zero-based indexes of earlier steps it waits for. Optional.
+	DependsOn [][]int
+	// AssigneeIDs names, per step, who the step goes to. Zero or a missing entry leaves it unassigned.
+	AssigneeIDs []int64
 }
 
 func (plan TaskBreakdownPlan) tasks() ([]*Task, error) {
@@ -54,13 +60,26 @@ func (plan TaskBreakdownPlan) tasks() ([]*Task, error) {
 		if err := validateTaskLimits(task, nil); err != nil {
 			return nil, ErrInvalidTaskInBulkCreation{Index: i, Err: err}
 		}
+		if i < len(plan.DependsOn) {
+			seen := map[int]bool{}
+			for _, dependency := range plan.DependsOn[i] {
+				// Only earlier steps can be waited for, which also rules out loops.
+				if dependency < 0 || dependency >= i || seen[dependency] {
+					return nil, InvalidFieldErrorWithMessage([]string{"depends_on"}, fmt.Sprintf("Step %d can only depend on earlier steps, each once.", i+1))
+				}
+				seen[dependency] = true
+			}
+		}
+		if i < len(plan.AssigneeIDs) && plan.AssigneeIDs[i] > 0 {
+			task.Assignees = []*user.User{{ID: plan.AssigneeIDs[i]}}
+		}
 		tasks = append(tasks, task)
 	}
 	return tasks, nil
 }
 
-// CreateTaskBreakdown creates native subtasks and an immediate predecessor for each
-// step after the first. The caller owns the transaction and must roll back on error.
+// CreateTaskBreakdown creates native subtasks, a blocking relation for each dependency
+// the plan names, and an assignee for each step that goes to someone. The caller owns the transaction and must roll back on error.
 // assignEffort sets the scheduler-owned effort field on a new task before insertion.
 func CreateTaskBreakdown(s *xorm.Session, a web.Auth, parentID int64, plan TaskBreakdownPlan, assignEffort func(*Task, int)) ([]*Task, error) {
 	parent := &Task{ID: parentID}
@@ -104,8 +123,11 @@ func CreateTaskBreakdown(s *xorm.Session, a web.Auth, parentID int64, plan TaskB
 		if err := relation.create(s, a, false); err != nil {
 			return nil, err
 		}
-		if i > 0 {
-			block := TaskRelation{TaskID: tasks[i-1].ID, OtherTaskID: task.ID, RelationKind: RelationKindBlocking}
+		if i >= len(plan.DependsOn) {
+			continue
+		}
+		for _, dependency := range plan.DependsOn[i] {
+			block := TaskRelation{TaskID: tasks[dependency].ID, OtherTaskID: task.ID, RelationKind: RelationKindBlocking}
 			if err := block.create(s, a, false); err != nil {
 				return nil, err
 			}

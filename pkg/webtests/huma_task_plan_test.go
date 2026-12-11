@@ -103,7 +103,8 @@ func TestTaskBreakdownV2(t *testing.T) {
 	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &parent))
 	path := fmt.Sprintf("/api/v2/tasks/%d/breakdown", parent.ID)
 
-	steps := `{"steps":[{"title":"Room A","effort":2},{"title":"Room B","effort":3},{"title":"Room C","effort":4},{"title":"Room D","effort":5},{"title":"Room E","effort":6},{"title":"Room F","effort":7},{"title":"Room G","effort":8}]}`
+	// Steps only wait for one another when asked; chain them here so only the first is ready.
+	steps := `{"steps":[{"title":"Room A","effort":2},{"title":"Room B","effort":3,"depends_on":[0]},{"title":"Room C","effort":4,"depends_on":[1]},{"title":"Room D","effort":5,"depends_on":[2]},{"title":"Room E","effort":6,"depends_on":[3]},{"title":"Room F","effort":7,"depends_on":[4]},{"title":"Room G","effort":8,"depends_on":[5]}]}`
 	rec = humaRequest(t, e, http.MethodPost, path, steps, token, "")
 	require.Equal(t, http.StatusCreated, rec.Code, "%s", rec.Body.String())
 	rec = humaRequest(t, e, http.MethodGet, path, "", token, "")

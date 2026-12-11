@@ -95,6 +95,18 @@ describe('inline breakdown draft', () => {
 		expect(wrapper.text()).not.toContain('Ready first')
 	})
 
+	it('lets steps wait for earlier steps only when asked, and drops a wait when the order changes', async () => {
+		const {wrapper, click} = screen('<ol><li>Find receipts</li><li>Sort receipts</li></ol>')
+		await click('Too big')
+		const steps = () => wrapper.findAll('ol > li')
+		expect(steps()[0]!.find('details').exists()).toBe(false)
+		expect(steps()[1]!.find('input[type="checkbox"]').element).toHaveProperty('checked', false)
+		await steps()[1]!.get('input[type="checkbox"]').setValue(true)
+		expect(steps()[1]!.get('summary').text()).toContain('(step 1)')
+		await wrapper.get('button[aria-label="Move step 2 up"]').trigger('click')
+		expect(steps()[1]!.get('summary').text()).not.toContain('(step')
+	})
+
 	it('validates the estimate for each step', async () => {
 		const {wrapper, click} = screen('<ol><li>Find receipts</li></ol>')
 		await click('Too big')

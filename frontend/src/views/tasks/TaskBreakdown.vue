@@ -65,6 +65,46 @@
 					<p v-if="step.title.trim()">
 						{{ stepEstimateNote(index) }}
 					</p>
+					<label v-if="people.length > 1">
+						{{ t('task.breakdown.goesTo') }}
+						<select
+							v-model.number="step.assigneeId"
+							class="input"
+							:aria-label="t('task.breakdown.goesToForStep', {number: index + 1})"
+						>
+							<option :value="0">{{ t('task.breakdown.nobodyYet') }}</option>
+							<option
+								v-for="person in people"
+								:key="person.id"
+								:value="person.id"
+							>
+								{{ person.name || person.username }}
+							</option>
+						</select>
+					</label>
+					<details v-if="index > 0">
+						<summary>
+							{{ t('task.breakdown.waitsFor') }}
+							<template v-if="dependencyIndexes(index).length">
+								{{ t('task.breakdown.waitsForSummary', {steps: dependencyIndexes(index).map(i => i + 1).join(', ')}) }}
+							</template>
+						</summary>
+						<p class="help">
+							{{ t('task.breakdown.waitsForHint') }}
+						</p>
+						<label
+							v-for="(earlier, earlierIndex) in steps.slice(0, index)"
+							:key="earlier.id"
+							class="checkbox is-block"
+						>
+							<input
+								type="checkbox"
+								:checked="step.dependsOn.includes(earlier.id)"
+								@change="toggleDependency(step, earlier.id)"
+							>
+							{{ t('task.breakdown.step', {number: earlierIndex + 1}) }}: {{ earlier.title.trim() }}
+						</label>
+					</details>
 					<XButton
 						variant="secondary"
 						:disabled="index === 0"
@@ -150,6 +190,7 @@
 import {computed, nextTick, ref, watch} from 'vue'
 import {useMutation, useQuery} from '@tanstack/vue-query'
 import {saveTaskBreakdownOptions, taskBreakdownQuery} from '@/client/queries/taskBreakdown'
+import {projectUserSearchQuery} from '@/client/queries/userSearch'
 import {useI18n} from 'vue-i18n'
 
 import XButton from '@/components/input/Button.vue'
@@ -165,14 +206,21 @@ import {
 	stepsFromScope,
 } from './taskBreakdown'
 
-const props = withDefaults(defineProps<{title: string, description: string, taskId?: number, canWrite?: boolean, startOpen?: boolean}>(), {
+const props = withDefaults(defineProps<{title: string, description: string, taskId?: number, projectId?: number, canWrite?: boolean, startOpen?: boolean}>(), {
+	projectId: undefined,
 	canWrite: true,
 	startOpen: false,
 })
+const open = ref(false)
 const {data: summary} = useQuery(computed(() => taskBreakdownQuery(props.taskId ?? 0, !!props.taskId)))
 const {mutateAsync, isPending: saving} = useMutation(saveTaskBreakdownOptions())
+// People who can see the project; a step can go to one of them.
+const {data: projectUsers} = useQuery(computed(() => ({
+	...projectUserSearchQuery(props.projectId ?? 0, ''),
+	enabled: open.value && !!props.projectId,
+})))
+const people = computed(() => projectUsers.value ?? [])
 const {t} = useI18n()
-const open = ref(false)
 const openButton = ref<InstanceType<typeof XButton> | null>(null)
 const scopeInput = ref<HTMLTextAreaElement | null>(null)
 const scope = ref('')
@@ -181,6 +229,9 @@ interface DraftStep {
 	title: string
 	conditions: string
 	override: number | '' | null
+	// Ids of the steps this one waits for. Steps wait for nothing unless asked.
+	dependsOn: number[]
+	assigneeId: number
 }
 
 const steps = ref<DraftStep[]>([])
@@ -209,7 +260,7 @@ const readyStep = computed(() => {
 })
 
 function addStep(title: string) {
-	steps.value.push({id: nextStepId++, title, conditions: '', override: null})
+	steps.value.push({id: nextStepId++, title, conditions: '', override: null, dependsOn: [], assigneeId: 0})
 }
 
 function setStepEffort(step: DraftStep, event: Event) {
@@ -237,6 +288,19 @@ function stepEstimateNote(index: number) {
 	return t('task.breakdown.stepAssumptions', {
 		signals: estimate.signals.map(signal => t(`task.breakdown.stepSignals.${signal}`)).join(', '),
 	})
+}
+
+// Only earlier steps count, so moving a step above one it waited for drops that wait.
+function dependencyIndexes(index: number) {
+	const step = steps.value[index]
+	if (!step) return []
+	return steps.value.slice(0, index).flatMap((earlier, earlierIndex) => step.dependsOn.includes(earlier.id) ? [earlierIndex] : [])
+}
+
+function toggleDependency(step: DraftStep, earlierId: number) {
+	step.dependsOn = step.dependsOn.includes(earlierId)
+		? step.dependsOn.filter(id => id !== earlierId)
+		: [...step.dependsOn, earlierId]
 }
 
 function moveUp(index: number) {
@@ -285,7 +349,15 @@ async function save() {
 	try {
 		await mutateAsync({
 			task: props.taskId,
-			steps: steps.value.map((step, index) => ({title: step.title.trim(), effort: Number(stepEfforts.value[index])})),
+			steps: steps.value.map((step, index) => {
+				const dependsOn = dependencyIndexes(index)
+				return {
+					title: step.title.trim(),
+					effort: Number(stepEfforts.value[index]),
+					...(dependsOn.length ? {depends_on: dependsOn} : {}),
+					...(step.assigneeId ? {assignee_id: step.assigneeId} : {}),
+				}
+			}),
 		})
 	} catch {
 		return // The task mutation surfaces the error and preserves the draft.
