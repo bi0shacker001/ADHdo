@@ -1,6 +1,11 @@
 <template>
 	<section class="is-max-width-desktop has-text-start mbs-4">
-		<h2 ref="planHeading" tabindex="-1">{{ $t('home.whatFitsNow') }}</h2>
+		<h2
+			ref="planHeading"
+			tabindex="-1"
+		>
+			{{ $t('home.whatFitsNow') }}
+		</h2>
 		<p
 			v-if="error"
 			role="alert"
@@ -14,9 +19,15 @@
 			:aria-busy="pending"
 		>
 			<p aria-live="polite">
-				<template v-if="dayComplete">{{ $t('task.plan.dayComplete') }}</template>
-				<template v-else-if="plan.done_today">{{ $t('task.plan.doneToday', {done: plan.done_today, budget}) }}</template>
-				<template v-else-if="!plan.selected.length">{{ $t('task.plan.empty') }}</template>
+				<template v-if="dayComplete">
+					{{ $t('task.plan.dayComplete') }}
+				</template>
+				<template v-else-if="plan.done_today">
+					{{ $t('task.plan.doneToday', {done: plan.done_today, budget}) }}
+				</template>
+				<template v-else-if="!plan.selected.length">
+					{{ $t('task.plan.empty') }}
+				</template>
 			</p>
 			<template
 				v-for="group in groups"
@@ -180,10 +191,10 @@ const budgetSettings = computed(() => ({
 }))
 const dayBudget = computed(() => budgetForDay(budgetSettings.value, now.value))
 const budget = computed(() => dayBudget.value.budget)
-const draftBudget = ref<number | ''>(budget.value)
+const draftBudget = ref<number | ''>('')
 watch(budget, value => {
 	draftBudget.value = value
-})
+}, {immediate: true})
 const everyWeekday = ref(false)
 const weekdayName = computed(() => formatDate(now.value, 'dddd'))
 

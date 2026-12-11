@@ -1,5 +1,5 @@
 import {queryOptions} from '@tanstack/vue-query'
-import {taskMyEffortRead, taskMyEffortUpdate} from '@/client/generated'
+import {taskMyEffortRead, taskMyEffortUpdate, type MyTaskEffort as MyTaskEffortResponse} from '@/client/generated'
 import {contextMutationOptions} from './contextMutation'
 import {invalidateTaskMembership} from './taskCache'
 
@@ -13,15 +13,24 @@ export interface MyTaskEffort {
 	sets_default: boolean
 }
 
+function normalize(data: MyTaskEffortResponse): MyTaskEffort {
+	return {
+		effort: data.effort ?? null,
+		default: data.default ?? null,
+		personal: data.personal ?? false,
+		sets_default: data.sets_default ?? false,
+	}
+}
+
 export function taskMyEffortQuery(task: number, enabled: boolean) {
 	return queryOptions({
 		queryKey: [...taskMyEffortKey, task],
 		enabled,
-		queryFn: async ({signal}): Promise<MyTaskEffort> => (await taskMyEffortRead({
+		queryFn: async ({signal}): Promise<MyTaskEffort> => normalize((await taskMyEffortRead({
 			path: {task},
 			signal,
 			throwOnError: true,
-		})).data,
+		})).data),
 	})
 }
 
@@ -29,11 +38,11 @@ export function taskMyEffortQuery(task: number, enabled: boolean) {
 // Zero goes back to the shared default.
 export function setMyTaskEffortOptions() {
 	return contextMutationOptions({
-		mutationFn: async ({task, effort}: {task: number, effort: number}): Promise<MyTaskEffort> => (await taskMyEffortUpdate({
+		mutationFn: async ({task, effort}: {task: number, effort: number}): Promise<MyTaskEffort> => normalize((await taskMyEffortUpdate({
 			path: {task},
 			body: {effort},
 			throwOnError: true,
-		})).data,
+		})).data),
 		onSuccess: (mine, {task}, client) => client.setQueryData([...taskMyEffortKey, task], mine),
 		// Sizing an unsized task changes its shared effort, which lists and the plan show.
 		onSettled: ({task}, client) => invalidateTaskMembership(client, task, 'active'),
