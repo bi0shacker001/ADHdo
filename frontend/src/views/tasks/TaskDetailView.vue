@@ -554,14 +554,14 @@
 						</TaskPropertyRow>
 
 						<TaskPropertyRow
-							v-if="householdNextNeed"
-							name="household-next-need"
+							v-if="householdCondition"
+							name="household-condition"
 							icon="history"
-							:label="$t('household.nextNeed')"
+							:label="$t('household.condition')"
 							:is-set="true"
 							:can-write="false"
 						>
-							<time :datetime="householdNextNeed.toISOString()">{{ formatDate(householdNextNeed, 'lll') }}</time>
+							<span class="has-text-grey">{{ $t(`household.conditions.${householdCondition}`) }}</span>
 						</TaskPropertyRow>
 
 						<TaskPropertyRow
@@ -608,6 +608,8 @@
 <script lang="ts" setup>
 import TaskEffortInput from '@/components/tasks/partials/TaskEffortInput.vue'
 import {parseDateOrNull} from '@/helpers/parseDateOrNull'
+import {choreCondition} from '@/helpers/choreCondition'
+import {useGlobalNow} from '@/composables/useGlobalNow'
 import {ref, reactive, computed, watch, nextTick, onBeforeUnmount, onMounted, useTemplateRef, type ComponentPublicInstance} from 'vue'
 import {useRouter, useRoute, type RouteLocation, onBeforeRouteLeave} from 'vue-router'
 import {useI18n} from 'vue-i18n'
@@ -856,17 +858,15 @@ const visible = ref(false)
 const project = computed(() => projectList.projects[task.value.project_id ?? 0])
 const taskType = computed(() => (task.value as ITask).task_type ?? 'ordinary')
 const householdLastDone = computed(() => taskType.value === 'household_chore' ? parseDateOrNull(task.value.done_at) : null)
-const householdNextNeed = computed(() => {
-	const {done, repeat_after, repeat_mode, start_date} = task.value
+const {now} = useGlobalNow()
+const householdCondition = computed(() => {
+	const {done, repeat_after} = task.value
 	const lastDone = householdLastDone.value
-	if (done || !lastDone || repeat_mode !== TASK_REPEAT_MODES.REPEAT_MODE_FROM_CURRENT_DATE || repeat_after <= 0) {
+	if (done || !lastDone || repeat_after <= 0) {
 		return null
 	}
-
-	// A flexible chore becomes needed after its interval. Snooze only changes the recommendation.
-	const cadence = lastDone.getTime() + repeat_after * 1000
-	const start = parseDateOrNull(start_date)?.getTime() ?? cadence
-	return parseDateOrNull(new Date(Math.max(cadence, start)))
+	// Repeating maintenance shows how fresh it is, never a due date or an overdue warning.
+	return choreCondition(lastDone, repeat_after, now.value)
 })
 
 async function saveTaskType(event: Event) {

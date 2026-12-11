@@ -69,7 +69,8 @@ test('return after one week surfaces a ready action and an independent deadline'
 	await expect(plan.getByRole('button', {name: 'Complete', exact: true})).toBeFocused()
 	const deadlines = page.locator('section').filter({has: page.getByRole('heading', {name: 'Deadlines', exact: true})})
 	await expect(deadlines.getByRole('link', {name: 'Submit the school form'})).toBeVisible()
-	await expect(deadlines.getByText('Overdue', {exact: false})).toBeVisible()
+	await expect(deadlines.getByText(/^Was due /)).toBeVisible()
+	await expect(deadlines.getByText('Overdue', {exact: false})).toHaveCount(0)
 	await expect(page.getByRole('heading', {level: 2, name: /^(What fits now|Deadlines|Last viewed)$/}))
 		.toHaveText(['What fits now', 'Deadlines', 'Last viewed'])
 	await expect(page.getByText(/Inbox entry|Expired routine|Weekly cleaning cadence/)).toHaveCount(0)
@@ -157,9 +158,9 @@ test('seven-day return keeps private care separate from household completion and
 
 		await otherPage.goto('/tasks/4')
 		const lastDone = otherPage.locator('.property-household-last-done time')
-		const nextNeed = otherPage.locator('.property-household-next-need time')
+		const condition = otherPage.locator('.property-household-condition')
 		await expect(lastDone).toHaveAttribute('datetime', oldCompletion)
-		await expect(nextNeed).toHaveAttribute('datetime', new Date(Date.parse(oldCompletion) + day).toISOString())
+		await expect(condition).toContainText('Fresh')
 		const completion = otherPage.waitForResponse(response =>
 			response.request().method() === 'PATCH' && new URL(response.url()).pathname === '/api/v2/tasks/4',
 		)
@@ -168,16 +169,15 @@ test('seven-day return keeps private care separate from household completion and
 		expect(response.ok()).toBe(true)
 		const updated = await response.json()
 		const completedAt = new Date(updated.done_at).toISOString()
-		const neededAt = new Date(Date.parse(completedAt) + day).toISOString()
 		expect(Date.parse(completedAt)).toBeGreaterThan(Date.parse(oldCompletion))
 		await expect(lastDone).toHaveAttribute('datetime', completedAt)
-		await expect(nextNeed).toHaveAttribute('datetime', neededAt)
+		await expect(condition).toContainText('Fresh')
 
 		await page.goto('/tasks/4')
 		// The write response retains milliseconds; persisted SQLite task times use whole seconds.
 		const persistedCompletion = Math.floor(Date.parse(completedAt) / 1000) * 1000
 		await expect(page.locator('.property-household-last-done time')).toHaveAttribute('datetime', new Date(persistedCompletion).toISOString())
-		await expect(page.locator('.property-household-next-need time')).toHaveAttribute('datetime', new Date(persistedCompletion + day).toISOString())
+		await expect(page.locator('.property-household-condition')).toContainText('Fresh')
 	} finally {
 		await otherContext.close()
 	}

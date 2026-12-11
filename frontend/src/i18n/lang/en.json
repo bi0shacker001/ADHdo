@@ -27,7 +27,12 @@
   },
   "household": {
     "lastDone": "Last completed",
-    "nextNeed": "Next needed"
+    "condition": "Condition",
+    "conditions": {
+      "fresh": "Fresh",
+      "soon": "Soon",
+      "due": "Due"
+    }
   },
   "home": {
     "whatFitsNow": "What fits now",
@@ -1284,9 +1289,9 @@
       "deadline": "Due {date}",
       "complete": "Complete",
       "skip": "Skip",
-      "more": "More suggestions ({count})",
-      "conflicts": "Deadline conflicts ({count})",
-      "unfit": "Over the remaining budget ({count})",
+      "more": "More suggestions",
+      "notPlanned": "Not planned today",
+      "wasDue": "Was due {date}",
       "recommendAfter": "Recommend from",
       "clearRecommendation": "Clear recommendation date"
     },

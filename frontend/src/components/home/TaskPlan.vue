@@ -26,7 +26,7 @@
 					class="mbe-2"
 				>
 					<summary v-if="group.collapsed">
-						{{ $t(group.label, {count: group.items.length}) }}
+						{{ $t(group.label) }}
 					</summary>
 					<ul>
 						<li
@@ -43,7 +43,7 @@
 								v-if="item.deadline"
 								class="mie-2"
 							>
-								{{ $t('task.plan.deadline', {date: formatDate(item.deadline, 'lll')}) }}
+								{{ deadlineText($t, item.deadline, now) }}
 							</span>
 							<span
 								v-if="item.deadline && Date.parse(item.recommended_at) > Date.parse(item.deadline)"
@@ -104,7 +104,10 @@ import {useUpdateTaskMutation} from '@/client/queries/taskMutations'
 import {useProjects} from '@/composables/useProjects'
 import {PERMISSIONS} from '@/constants/permissions'
 import {formatDate} from '@/helpers/time/formatDate'
+import {deadlineText} from '@/helpers/time/deadlineText'
+import {useGlobalNow} from '@/composables/useGlobalNow'
 
+const {now} = useGlobalNow()
 const planHeading = ref<HTMLHeadingElement | null>(null)
 const startingBudget = 3
 const draftBudget = ref<number | ''>(startingBudget)
@@ -116,8 +119,8 @@ const projectList = useProjects()
 const pending = computed(() => isFetching.value || update.isPending.value)
 const groups = computed(() => [
 	{label: 'home.whatFitsNow', items: plan.value?.selected.slice(0, 1) ?? [], collapsed: false, actionable: true},
-	{label: 'task.plan.conflicts', items: plan.value?.conflicts ?? [], collapsed: true, actionable: false},
-	{label: 'task.plan.unfit', items: plan.value?.unfit ?? [], collapsed: true, actionable: false},
+	// Tasks that did not fit are listed quietly, without counts or a reason that reads as a failure.
+	{label: 'task.plan.notPlanned', items: [...(plan.value?.conflicts ?? []), ...(plan.value?.unfit ?? [])], collapsed: true, actionable: false},
 ])
 
 function planToday() {

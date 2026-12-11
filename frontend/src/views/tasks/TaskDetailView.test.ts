@@ -344,7 +344,7 @@ describe('TaskDetailView property sidebar', () => {
 })
 
 describe('Household cadence in task details', () => {
-	it('shows last completion and next need for a read-only flexible chore, independent of snooze', async () => {
+	it('shows last completion and a condition word, not a date, for a read-only flexible chore', async () => {
 		sdk.tasksRead.mockResolvedValueOnce({data: serverTask(1, {
 			task_type: 'household_chore',
 			done_at: '2026-03-07T15:00:00Z',
@@ -355,10 +355,11 @@ describe('Household cadence in task details', () => {
 		})})
 		const wrapper = await mountDetail()
 		expect(wrapper.get('.property-household-last-done time').attributes('datetime')).toBe('2026-03-07T15:00:00.000Z')
-		expect(wrapper.get('.property-household-next-need time').attributes('datetime')).toBe('2026-03-08T15:00:00.000Z')
+		expect(wrapper.get('.property-household-condition').text()).toContain('household.conditions.due')
+		expect(wrapper.find('.property-household-condition time').exists()).toBe(false)
 	})
 
-	it('does not infer a next need from an ordinary due date on a fixed chore', async () => {
+	it('shows a condition word for a fixed repeating chore too', async () => {
 		sdk.tasksRead.mockResolvedValueOnce({data: serverTask(1, {
 			task_type: 'household_chore',
 			done_at: '2026-03-07T15:00:00Z',
@@ -367,7 +368,7 @@ describe('Household cadence in task details', () => {
 		})})
 		const wrapper = await mountDetail()
 		expect(wrapper.find('.property-household-last-done').exists()).toBe(true)
-		expect(wrapper.find('.property-household-next-need').exists()).toBe(false)
+		expect(wrapper.get('.property-household-condition').text()).toContain('household.conditions.due')
 	})
 
 	it.each(['ordinary', 'self_care'])('omits household history for a %s task', async taskType => {
@@ -379,6 +380,6 @@ describe('Household cadence in task details', () => {
 		})})
 		const wrapper = await mountDetail()
 		expect(wrapper.find('.property-household-last-done').exists()).toBe(false)
-		expect(wrapper.find('.property-household-next-need').exists()).toBe(false)
+		expect(wrapper.find('.property-household-condition').exists()).toBe(false)
 	})
 })

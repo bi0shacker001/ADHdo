@@ -7,13 +7,13 @@
 			<RouterLink :to="{name: 'task.detail', params: {id: deadline.id}}">
 				{{ deadline.title }}
 			</RouterLink>
-			· <span v-if="overdue">{{ t('task.detail.overdue') }} · </span>
+			·
 			<time :datetime="deadline.due_date">
-				{{ t('task.plan.deadline', {date: formatDate(deadline.due_date, 'lll')}) }}
+				{{ deadlineText(t, deadline.due_date, now) }}
 			</time>
 		</p>
 		<p v-else>{{ t('home.noDeadlines') }}</p>
-		<RouterLink :to="{name: 'tasks.range', query: {showOverdue: 'true'}}">
+		<RouterLink :to="{name: 'tasks.range'}">
 			{{ t('navigation.upcoming') }}
 		</RouterLink>
 	</section>
@@ -25,7 +25,7 @@ import {useQuery} from '@tanstack/vue-query'
 import {useI18n} from 'vue-i18n'
 import {tasksQuery, type TaskScope} from '@/client/queries/tasks'
 import {useGlobalNow} from '@/composables/useGlobalNow'
-import {formatDate} from '@/helpers/time/formatDate'
+import {deadlineText} from '@/helpers/time/deadlineText'
 
 const {t} = useI18n()
 const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone
@@ -41,8 +41,4 @@ const scope: TaskScope = {
 const {data, isError, isPending} = useQuery({...tasksQuery(scope), refetchInterval: 60_000})
 const deadline = computed(() => data.value?.items[0])
 const {now} = useGlobalNow()
-const overdue = computed(() => {
-	const due = deadline.value?.due_date
-	return Boolean(due && Date.parse(due) <= now.value.getTime())
-})
 </script>
