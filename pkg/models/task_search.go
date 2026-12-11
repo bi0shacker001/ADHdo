@@ -231,6 +231,18 @@ func convertFiltersToDBFilterCondWithAlias(rawFilters []*taskFilter, includeNull
 			continue
 		}
 
+		if f.field == "unsized" {
+			// A task nobody has given an effort estimate yet. Zero is stored as NULL.
+			effort := taskAlias + ".effort"
+			var sized builder.Cond = builder.Gt{effort: 0}
+			if f.value == true {
+				sized = builder.Or(builder.IsNull{effort}, builder.Lte{effort: 0})
+			}
+			dbFilters = append(dbFilters, sized)
+			dbFilterJoins = append(dbFilterJoins, f.join)
+			continue
+		}
+
 		subTableFilterParams, ok := subTableFilters[f.field]
 		if ok {
 			if (f.field == "assignees" || f.field == "created_by") && (f.comparator == taskFilterComparatorLike) {

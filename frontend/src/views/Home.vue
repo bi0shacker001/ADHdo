@@ -28,6 +28,7 @@
 		<template v-if="projectList.hasProjects">
 			<TaskPlan />
 			<NextDeadline />
+			<UnsizedTasks />
 			<p class="is-max-width-desktop has-text-start mbs-4">
 				<RouterLink :to="{name: 'tasks.catalog'}">{{ $t('home.taskCatalog') }}</RouterLink>
 			</p>
@@ -63,6 +64,7 @@ import ProjectCardGrid from '@/components/project/partials/ProjectCardGrid.vue'
 import AddTask from '@/components/tasks/AddTask.vue'
 import TaskPlan from '@/components/home/TaskPlan.vue'
 import NextDeadline from '@/components/home/NextDeadline.vue'
+import UnsizedTasks from '@/components/home/UnsizedTasks.vue'
 import ImportHint from '@/components/home/ImportHint.vue'
 
 import {getHistory} from '@/modules/projectHistory'

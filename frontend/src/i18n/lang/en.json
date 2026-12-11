@@ -40,6 +40,15 @@
     "deadlinesLoadError": "Could not load deadlines.",
     "noDeadlines": "No open one-time deadlines through today.",
     "taskCatalog": "Browse all tasks",
+    "unsized": {
+      "title": "No effort yet",
+      "hint": "These can't be suggested until they have an effort. Set one, or pick a day for them.",
+      "setEffort": "Effort for {title}",
+      "effortPlaceholder": "Set effort",
+      "pickDay": "or pick a day",
+      "pickDayFor": "Day for {title}",
+      "showAll": "Show the rest"
+    },
     "welcomeNight": "Good Night {username}!",
     "welcomeNightOwl": "Hello, night owl {username}",
     "welcomeNightBurning": "Burning the midnight oil, {username}?",

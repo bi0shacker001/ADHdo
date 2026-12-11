@@ -151,7 +151,7 @@ func parseFilterFromExpression(f fexpr.ExprGroup, loc *time.Location, budget *bu
 		return
 	}
 
-	if filter.field == "recurring" {
+	if filter.field == "recurring" || filter.field == "unsized" {
 		recurring, parseErr := strconv.ParseBool(value)
 		if parseErr != nil || filter.comparator != taskFilterComparatorEquals {
 			return nil, ErrInvalidTaskFilterValue{Field: filter.field, Value: value}

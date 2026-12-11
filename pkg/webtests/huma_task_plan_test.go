@@ -237,3 +237,42 @@ func TestTaskPlanQuietHomeDeadlineIgnoresRecurrenceCadence(t *testing.T) {
 	require.Equal(t, "Return the keys", page.Items[0].Title)
 	require.Nil(t, page.Items[0].Effort)
 }
+
+func TestTaskFilterUnsized(t *testing.T) {
+	e, err := setupTestEnv()
+	require.NoError(t, err)
+	token := humaTokenFor(t, &testuser1)
+
+	project := humaRequest(t, e, http.MethodPost, "/api/v2/projects", `{"title":"Unsized check"}`, token, "")
+	require.Equal(t, http.StatusCreated, project.Code, "%s", project.Body.String())
+	var created models.Project
+	require.NoError(t, json.Unmarshal(project.Body.Bytes(), &created))
+
+	for _, body := range []string{
+		`{"title":"Nobody sized this"}`,
+		`{"title":"Already sized","effort":3}`,
+		`{"title":"Cleared estimate","effort":0}`,
+	} {
+		rec := humaRequest(t, e, http.MethodPost, fmt.Sprintf("/api/v2/projects/%d/tasks", created.ID), body, token, "")
+		require.Equal(t, http.StatusCreated, rec.Code, "%s", rec.Body.String())
+	}
+
+	titles := func(filter string) []string {
+		t.Helper()
+		query := url.Values{"filter": {filter}, "sort_by": {"title"}}
+		rec := humaRequest(t, e, http.MethodGet, fmt.Sprintf("/api/v2/projects/%d/tasks?", created.ID)+query.Encode(), "", token, "")
+		require.Equal(t, http.StatusOK, rec.Code, "%s", rec.Body.String())
+		var page struct {
+			Items []models.Task `json:"items"`
+		}
+		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &page))
+		out := make([]string, 0, len(page.Items))
+		for _, task := range page.Items {
+			out = append(out, task.Title)
+		}
+		return out
+	}
+
+	require.Equal(t, []string{"Cleared estimate", "Nobody sized this"}, titles("done = false && unsized = true"))
+	require.Equal(t, []string{"Already sized"}, titles("done = false && unsized = false"))
+}
