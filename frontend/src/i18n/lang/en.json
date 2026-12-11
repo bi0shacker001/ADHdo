@@ -1278,7 +1278,7 @@
       "title": "Plan today",
       "availableFrom": "Recommended from {date}",
       "effort": "Effort points",
-      "effortScale": "20 points means this task would take you the entire day to finish even if you maintained your own good-day pace the whole day.",
+      "effortScale": "1 is a few minutes. 20 is a whole good day.",
       "unset": "No estimate",
       "budget": "Available effort points",
       "submit": "Suggest tasks",

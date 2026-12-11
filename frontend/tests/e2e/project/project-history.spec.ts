@@ -22,7 +22,7 @@ async function visitProjectsToBuildHistory(page: Page, projects: any[]) {
 }
 
 test.describe('Project History', () => {
-	test('should show a project history on the home page', async ({authenticatedPage: page}) => {
+	test('should show a project history on the home page once enabled', async ({authenticatedPage: page, apiContext}) => {
 		test.setTimeout(60000)
 		const projects = await ProjectFactory.create(7)
 		for (const p of projects) {
@@ -55,6 +55,16 @@ test.describe('Project History', () => {
 
 		await page.locator('nav.menu.top-menu a').filter({hasText: 'Overview'}).click()
 
+		// Last viewed is off by default to keep the home page quiet.
+		await expect(page.locator('body')).not.toContainText('Last viewed')
+		const token = await page.evaluate(() => localStorage.getItem('token'))
+		await updateUserSettings(apiContext, token!, {
+			frontend_settings: {
+				show_last_viewed: true,
+			},
+		})
+		await page.reload()
+
 		await expect(page.locator('body')).toContainText('Last viewed')
 		await expect(page.locator('.project-grid')).not.toContainText(projects[0].title)
 		await expect(page.locator('.project-grid')).toContainText(projects[1].title)
@@ -79,12 +89,17 @@ test.describe('Project History', () => {
 		// Visit projects to build up history
 		await visitProjectsToBuildHistory(page, projects)
 
-		// Go to overview and verify section is visible
+		// Enable the setting, then verify the section is visible
+		const token = await page.evaluate(() => localStorage.getItem('token'))
+		await updateUserSettings(apiContext, token!, {
+			frontend_settings: {
+				show_last_viewed: true,
+			},
+		})
 		await page.goto('/')
 		await expect(page.locator('body')).toContainText('Last viewed')
 
 		// Disable the setting via API
-		const token = await page.evaluate(() => localStorage.getItem('token'))
 		await updateUserSettings(apiContext, token!, {
 			frontend_settings: {
 				show_last_viewed: false,

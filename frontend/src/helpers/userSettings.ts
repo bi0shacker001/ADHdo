@@ -92,7 +92,7 @@ export function defaultFrontendSettings(): FrontendSettings {
 		background_brightness: null,
 		always_show_bucket_task_count: false,
 		show_kanban_card_updated: false,
-		show_last_viewed: true,
+		show_last_viewed: false,
 		sidebar_width: null,
 		comment_sort_order: 'asc',
 		filter_editor_mode: 'simple',

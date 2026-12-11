@@ -17,7 +17,7 @@ test('skips a recommendation without changing the task deadline', async ({authen
 	await page.goto(`/tasks/${id}`)
 	const effort = page.getByLabel('Effort points', {exact: true})
 	await expect(effort).toHaveValue('')
-	await expect(effort).toHaveAccessibleDescription(/entire day to finish.*good-day pace/)
+	await expect(effort).toHaveAccessibleDescription('1 is a few minutes. 20 is a whole good day.')
 	const saved = page.waitForResponse(response =>
 		response.url().endsWith(`/api/v2/tasks/${id}`) && response.request().method() === 'PATCH',
 	)

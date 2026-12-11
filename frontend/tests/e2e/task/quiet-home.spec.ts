@@ -71,8 +71,9 @@ test('return after one week surfaces a ready action and an independent deadline'
 	await expect(deadlines.getByRole('link', {name: 'Submit the school form'})).toBeVisible()
 	await expect(deadlines.getByText(/^Was due /)).toBeVisible()
 	await expect(deadlines.getByText('Overdue', {exact: false})).toHaveCount(0)
+	// Project history exists, but Last viewed stays hidden until the user turns it on.
 	await expect(page.getByRole('heading', {level: 2, name: /^(What fits now|Deadlines|Last viewed)$/}))
-		.toHaveText(['What fits now', 'Deadlines', 'Last viewed'])
+		.toHaveText(['What fits now', 'Deadlines'])
 	await expect(page.getByText(/Inbox entry|Expired routine|Weekly cleaning cadence/)).toHaveCount(0)
 
 	for (const budget of ['8', '3', '0']) {
