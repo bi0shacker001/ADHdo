@@ -844,6 +844,14 @@ export type InviteLinkTeam = {
 
 export type Item = {
     /**
+     * The user this step goes to. They need access to the project. Omit to leave the step unassigned.
+     */
+    assignee_id?: number;
+    /**
+     * Zero-based indexes of earlier steps this step waits for. Steps without dependencies can be done in any order.
+     */
+    depends_on?: Array<number> | null;
+    /**
      * Estimated effort for this step.
      */
     effort?: number;
@@ -1337,6 +1345,29 @@ export type MigrationTokenBody = {
      * The base url of the instance to import from.
      */
     url: string;
+};
+
+export type MyTaskEffort = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * The shared default, set by whoever sized the task first. Null when nobody has sized it.
+     */
+    default?: number | null;
+    /**
+     * The effort that counts for you: your own value if you set one, otherwise the shared default. Null when nobody has sized the task.
+     */
+    effort?: number | null;
+    /**
+     * Whether effort is your own value rather than the shared default.
+     */
+    personal?: boolean;
+    /**
+     * Whether your changes update the shared default, because you sized the task first.
+     */
+    sets_default?: boolean;
 };
 
 export type OpenIdAuthInfo = {
@@ -2290,6 +2321,10 @@ export type SelfCareTasksCreateRequest = {
      */
     readonly $schema?: string;
     /**
+     * Keep a missed window available until the routine is done. Missed windows expire by default.
+     */
+    carry_over?: boolean;
+    /**
      * Optional estimate on the good-day effort scale.
      */
     effort?: number;
@@ -2301,6 +2336,10 @@ export type SelfCareTasksCreateRequest = {
      * Optional fixed interval in seconds between windows.
      */
     repeat_after?: number;
+    /**
+     * 0 repeats by repeat_after. 1 repeats monthly on the start date's day.
+     */
+    repeat_mode?: 0 | 1;
     /**
      * Start of the recommendation window.
      */
@@ -2448,6 +2487,10 @@ export type Task = {
      */
     readonly buckets?: Array<Bucket> | null;
     /**
+     * Self-care only. When true, a missed window stays available until the routine is done. When false (the default), a missed window simply expires. Omission preserves the setting on update.
+     */
+    carry_over?: boolean;
+    /**
      * The number of comments on this task. Only present when requested via the comment_count expand option.
      */
     readonly comment_count?: number;
@@ -2557,6 +2600,10 @@ export type Task = {
      * How the task repeats when marked done: 0 = after repeat_after seconds, 1 = monthly (ignores repeat_after), 2 = from the current date rather than the last set date.
      */
     repeat_mode?: number;
+    /**
+     * Where the task happens, such as Kitchen. Used to group chores. Send an empty string to clear; omission preserves the room on update.
+     */
+    room?: string | null;
     start_date?: string;
     /**
      * The requesting user's subscription to this task. Read-only here; use the subscription endpoints to change it. Only present when reading a single task.
@@ -2586,9 +2633,20 @@ export type TaskBreakdownCreateRequest = {
      */
     readonly $schema?: string;
     /**
-     * Steps in dependency order.
+     * Steps in their suggested order.
      */
     steps?: Array<Item> | null;
+};
+
+export type TaskMyEffortUpdateRequest = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * Your effort from 1 to 20, or 0 to use the shared default.
+     */
+    effort?: number;
 };
 
 export type TaskAssginee = {
@@ -2765,6 +2823,36 @@ export type TaskCommentReadBody = {
     readonly updated?: string;
 };
 
+export type TaskCompletion = {
+    /**
+     * When the task was marked done.
+     */
+    readonly done_at?: string;
+    /**
+     * The unique completion id.
+     */
+    readonly id?: number;
+    /**
+     * The task that was completed.
+     */
+    readonly task_id?: number;
+    /**
+     * The account that marked the task done. Zero for link shares.
+     */
+    readonly user_id?: number;
+};
+
+export type TaskCompletionList = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * Completions, newest first.
+     */
+    items?: Array<TaskCompletion> | null;
+};
+
 export type TaskDuplicate = {
     /**
      * A URL to the JSON Schema for this object.
@@ -2785,6 +2873,10 @@ export type TaskPlan = {
      * Tasks whose deadline conflicts with their recommendation date or today's available effort.
      */
     conflicts?: Array<TaskPlanItem> | null;
+    /**
+     * Effort points the account completed today. They count against today's budget even if the budget is lowered later.
+     */
+    done_today?: number;
     selected?: Array<TaskPlanItem> | null;
     /**
      * Ready tasks that exceed the remaining effort budget and have no deadline conflict.
@@ -2794,11 +2886,19 @@ export type TaskPlan = {
 };
 
 export type TaskPlanItem = {
+    /**
+     * Nobody is assigned to this task yet, so you can claim it.
+     */
+    claimable?: boolean;
     deadline?: string;
     effort?: number;
     id?: number;
     project_id?: number;
     recommended_at?: string;
+    /**
+     * This unclaimed household chore is your share of today's chores in a shared project. Everyone who can do the project's chores gets a share that fits their own budget.
+     */
+    shared_today?: boolean;
     /**
      * Send this value as the task's recommend_after to skip its current recommendation.
      */
@@ -2857,6 +2957,10 @@ export type TaskReadOneBody = {
      * The task's buckets across all views. Only present when requested via the buckets expand option.
      */
     readonly buckets?: Array<Bucket> | null;
+    /**
+     * Self-care only. When true, a missed window stays available until the routine is done. When false (the default), a missed window simply expires. Omission preserves the setting on update.
+     */
+    carry_over?: boolean;
     /**
      * The number of comments on this task. Only present when requested via the comment_count expand option.
      */
@@ -2971,6 +3075,10 @@ export type TaskReadOneBody = {
      * How the task repeats when marked done: 0 = after repeat_after seconds, 1 = monthly (ignores repeat_after), 2 = from the current date rather than the last set date.
      */
     repeat_mode?: number;
+    /**
+     * Where the task happens, such as Kitchen. Used to group chores. Send an empty string to clear; omission preserves the room on update.
+     */
+    room?: string | null;
     start_date?: string;
     /**
      * The requesting user's subscription to this task. Read-only here; use the subscription endpoints to change it. Only present when reading a single task.
@@ -3606,6 +3714,10 @@ export type TrashedTask = {
      */
     readonly can_delete_permanently?: boolean;
     /**
+     * Self-care only. When true, a missed window stays available until the routine is done. When false (the default), a missed window simply expires. Omission preserves the setting on update.
+     */
+    carry_over?: boolean;
+    /**
      * The number of comments on this task. Only present when requested via the comment_count expand option.
      */
     readonly comment_count?: number;
@@ -3715,6 +3827,10 @@ export type TrashedTask = {
      * How the task repeats when marked done: 0 = after repeat_after seconds, 1 = monthly (ignores repeat_after), 2 = from the current date rather than the last set date.
      */
     repeat_mode?: number;
+    /**
+     * Where the task happens, such as Kitchen. Used to group chores. Send an empty string to clear; omission preserves the room on update.
+     */
+    room?: string | null;
     start_date?: string;
     /**
      * The requesting user's subscription to this task. Read-only here; use the subscription endpoints to change it. Only present when reading a single task.
@@ -4889,6 +5005,25 @@ export type MigrationTokenBodyWritable = {
     url: string;
 };
 
+export type MyTaskEffortWritable = {
+    /**
+     * The shared default, set by whoever sized the task first. Null when nobody has sized it.
+     */
+    default?: number | null;
+    /**
+     * The effort that counts for you: your own value if you set one, otherwise the shared default. Null when nobody has sized the task.
+     */
+    effort?: number | null;
+    /**
+     * Whether effort is your own value rather than the shared default.
+     */
+    personal?: boolean;
+    /**
+     * Whether your changes update the shared default, because you sized the task first.
+     */
+    sets_default?: boolean;
+};
+
 export type OverviewWritable = {
     [key: string]: never;
 };
@@ -5386,6 +5521,10 @@ export type SavedFilterReadBodyWritable = {
 
 export type SelfCareTasksCreateRequestWritable = {
     /**
+     * Keep a missed window available until the routine is done. Missed windows expire by default.
+     */
+    carry_over?: boolean;
+    /**
      * Optional estimate on the good-day effort scale.
      */
     effort?: number;
@@ -5397,6 +5536,10 @@ export type SelfCareTasksCreateRequestWritable = {
      * Optional fixed interval in seconds between windows.
      */
     repeat_after?: number;
+    /**
+     * 0 repeats by repeat_after. 1 repeats monthly on the start date's day.
+     */
+    repeat_mode?: 0 | 1;
     /**
      * Start of the recommendation window.
      */
@@ -5412,6 +5555,10 @@ export type TaskWritable = {
      * The bucket the task is in. Only populated when the task is accessed via a view with buckets. To move a task between buckets, the new bucket must be in the same view as the old one.
      */
     bucket_id?: number;
+    /**
+     * Self-care only. When true, a missed window stays available until the routine is done. When false (the default), a missed window simply expires. Omission preserves the setting on update.
+     */
+    carry_over?: boolean;
     /**
      * The id of the attachment used as this task's cover image, or 0 for none.
      */
@@ -5454,6 +5601,10 @@ export type TaskWritable = {
      * How the task repeats when marked done: 0 = after repeat_after seconds, 1 = monthly (ignores repeat_after), 2 = from the current date rather than the last set date.
      */
     repeat_mode?: number;
+    /**
+     * Where the task happens, such as Kitchen. Used to group chores. Send an empty string to clear; omission preserves the room on update.
+     */
+    room?: string | null;
     start_date?: string;
     /**
      * Task behavior independent of functional area. Self-care requires a private area. Omit on create for ordinary or on update to preserve the current type.
@@ -5467,9 +5618,16 @@ export type TaskWritable = {
 
 export type TaskBreakdownCreateRequestWritable = {
     /**
-     * Steps in dependency order.
+     * Steps in their suggested order.
      */
     steps?: Array<Item> | null;
+};
+
+export type TaskMyEffortUpdateRequestWritable = {
+    /**
+     * Your effort from 1 to 20, or 0 to use the shared default.
+     */
+    effort?: number;
 };
 
 export type TaskAssgineeWritable = {
@@ -5523,6 +5681,13 @@ export type TaskCommentReadBodyWritable = {
     comment?: string;
 };
 
+export type TaskCompletionListWritable = {
+    /**
+     * Completions, newest first.
+     */
+    items?: Array<unknown> | null;
+};
+
 export type TaskDuplicateWritable = {
     [key: string]: never;
 };
@@ -5532,6 +5697,10 @@ export type TaskPlanWritable = {
      * Tasks whose deadline conflicts with their recommendation date or today's available effort.
      */
     conflicts?: Array<TaskPlanItem> | null;
+    /**
+     * Effort points the account completed today. They count against today's budget even if the budget is lowered later.
+     */
+    done_today?: number;
     selected?: Array<TaskPlanItem> | null;
     /**
      * Ready tasks that exceed the remaining effort budget and have no deadline conflict.
@@ -5556,6 +5725,10 @@ export type TaskReadOneBodyWritable = {
      * The bucket the task is in. Only populated when the task is accessed via a view with buckets. To move a task between buckets, the new bucket must be in the same view as the old one.
      */
     bucket_id?: number;
+    /**
+     * Self-care only. When true, a missed window stays available until the routine is done. When false (the default), a missed window simply expires. Omission preserves the setting on update.
+     */
+    carry_over?: boolean;
     /**
      * The id of the attachment used as this task's cover image, or 0 for none.
      */
@@ -5598,6 +5771,10 @@ export type TaskReadOneBodyWritable = {
      * How the task repeats when marked done: 0 = after repeat_after seconds, 1 = monthly (ignores repeat_after), 2 = from the current date rather than the last set date.
      */
     repeat_mode?: number;
+    /**
+     * Where the task happens, such as Kitchen. Used to group chores. Send an empty string to clear; omission preserves the room on update.
+     */
+    room?: string | null;
     start_date?: string;
     /**
      * Task behavior independent of functional area. Self-care requires a private area. Omit on create for ordinary or on update to preserve the current type.
@@ -5830,6 +6007,10 @@ export type TrashedTaskWritable = {
      */
     bucket_id?: number;
     /**
+     * Self-care only. When true, a missed window stays available until the routine is done. When false (the default), a missed window simply expires. Omission preserves the setting on update.
+     */
+    carry_over?: boolean;
+    /**
      * The id of the attachment used as this task's cover image, or 0 for none.
      */
     cover_image_attachment_id?: number;
@@ -5871,6 +6052,10 @@ export type TrashedTaskWritable = {
      * How the task repeats when marked done: 0 = after repeat_after seconds, 1 = monthly (ignores repeat_after), 2 = from the current date rather than the last set date.
      */
     repeat_mode?: number;
+    /**
+     * Where the task happens, such as Kitchen. Used to group chores. Send an empty string to clear; omission preserves the room on update.
+     */
+    room?: string | null;
     start_date?: string;
     /**
      * Task behavior independent of functional area. Self-care requires a private area. Omit on create for ordinary or on update to preserve the current type.
@@ -11280,6 +11465,36 @@ export type TaskCommentsUpdateResponses = {
 
 export type TaskCommentsUpdateResponse = TaskCommentsUpdateResponses[keyof TaskCommentsUpdateResponses];
 
+export type TaskCompletionsListData = {
+    body?: never;
+    path: {
+        /**
+         * Numeric task ID.
+         */
+        task: number;
+    };
+    query?: never;
+    url: '/tasks/{task}/completions';
+};
+
+export type TaskCompletionsListErrors = {
+    /**
+     * Error
+     */
+    default: VikunjaErrorModel;
+};
+
+export type TaskCompletionsListError = TaskCompletionsListErrors[keyof TaskCompletionsListErrors];
+
+export type TaskCompletionsListResponses = {
+    /**
+     * OK
+     */
+    200: TaskCompletionList;
+};
+
+export type TaskCompletionsListResponse = TaskCompletionsListResponses[keyof TaskCompletionsListResponses];
+
 export type TasksDuplicateData = {
     body?: never;
     path: {
@@ -11434,6 +11649,96 @@ export type TaskLabelsDeleteResponses = {
 };
 
 export type TaskLabelsDeleteResponse = TaskLabelsDeleteResponses[keyof TaskLabelsDeleteResponses];
+
+export type TaskMyEffortReadData = {
+    body?: never;
+    path: {
+        /**
+         * Numeric task ID.
+         */
+        task: number;
+    };
+    query?: never;
+    url: '/tasks/{task}/my-effort';
+};
+
+export type TaskMyEffortReadErrors = {
+    /**
+     * Error
+     */
+    default: VikunjaErrorModel;
+};
+
+export type TaskMyEffortReadError = TaskMyEffortReadErrors[keyof TaskMyEffortReadErrors];
+
+export type TaskMyEffortReadResponses = {
+    /**
+     * OK
+     */
+    200: MyTaskEffort;
+};
+
+export type TaskMyEffortReadResponse = TaskMyEffortReadResponses[keyof TaskMyEffortReadResponses];
+
+export type PatchTaskMyEffortReadData = {
+    body: Array<JsonPatchOp> | null;
+    path: {
+        /**
+         * Numeric task ID.
+         */
+        task: number;
+    };
+    query?: never;
+    url: '/tasks/{task}/my-effort';
+};
+
+export type PatchTaskMyEffortReadErrors = {
+    /**
+     * Error
+     */
+    default: VikunjaErrorModel;
+};
+
+export type PatchTaskMyEffortReadError = PatchTaskMyEffortReadErrors[keyof PatchTaskMyEffortReadErrors];
+
+export type PatchTaskMyEffortReadResponses = {
+    /**
+     * OK
+     */
+    200: MyTaskEffort;
+};
+
+export type PatchTaskMyEffortReadResponse = PatchTaskMyEffortReadResponses[keyof PatchTaskMyEffortReadResponses];
+
+export type TaskMyEffortUpdateData = {
+    body: TaskMyEffortUpdateRequestWritable;
+    path: {
+        /**
+         * Numeric task ID.
+         */
+        task: number;
+    };
+    query?: never;
+    url: '/tasks/{task}/my-effort';
+};
+
+export type TaskMyEffortUpdateErrors = {
+    /**
+     * Error
+     */
+    default: VikunjaErrorModel;
+};
+
+export type TaskMyEffortUpdateError = TaskMyEffortUpdateErrors[keyof TaskMyEffortUpdateErrors];
+
+export type TaskMyEffortUpdateResponses = {
+    /**
+     * OK
+     */
+    200: MyTaskEffort;
+};
+
+export type TaskMyEffortUpdateResponse = TaskMyEffortUpdateResponses[keyof TaskMyEffortUpdateResponses];
 
 export type TasksDeletePermanentlyData = {
     body?: never;
