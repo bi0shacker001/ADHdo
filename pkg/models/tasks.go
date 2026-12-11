@@ -1877,9 +1877,11 @@ func (t *Task) updateSingleTaskInViews(s *xorm.Session, a web.Auth, fields []str
 
 	ot.Effort = t.Effort
 	ot.RecommendAfter = t.RecommendAfter
+	// A nil room clears it, which the merge above would skip.
+	ot.Room = t.Room
 	_, err = s.ID(t.ID).
 		Cols(colsToUpdate...).
-		Nullable("effort", "recommend_after").
+		Nullable("effort", "recommend_after", "room").
 		Update(&ot)
 	*t = ot
 	if err != nil {
