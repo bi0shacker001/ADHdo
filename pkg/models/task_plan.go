@@ -257,7 +257,7 @@ func householdNeed(task *Task, now time.Time) float64 {
 
 func taskHasPlanningDeadline(task *Task) bool {
 	// A repeating household task's legacy due date tracks its next occurrence.
-	return !task.DueDate.IsZero() && !(task.TaskType == TaskTypeHouseholdChore && task.isRepeating())
+	return !task.DueDate.IsZero() && (task.TaskType != TaskTypeHouseholdChore || !task.isRepeating())
 }
 
 func deadlineBefore(task *Task, limit time.Time) bool {

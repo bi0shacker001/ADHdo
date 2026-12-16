@@ -1300,6 +1300,19 @@ func checkProjectParentBeforeUpdate(s *xorm.Session, project, storedProject *Pro
 	return nil
 }
 
+// keepAreaVisibility keeps the area visibility chosen at creation and keeps
+// functional areas at the top level.
+func keepAreaVisibility(project, storedProject *Project) error {
+	if project.AreaVisibility != "" && project.AreaVisibility != storedProject.AreaVisibility {
+		return InvalidFieldErrorWithMessage([]string{"area_visibility"}, "Area visibility is set at creation")
+	}
+	project.AreaVisibility = storedProject.AreaVisibility
+	if project.AreaVisibility != "" && effectiveParentID(project, storedProject) != 0 {
+		return InvalidFieldErrorWithMessage([]string{"parent_project_id"}, "Functional areas must be top-level projects")
+	}
+	return nil
+}
+
 func UpdateProject(s *xorm.Session, project *Project, auth web.Auth, updateProjectBackground bool) (err error) {
 	err = checkProjectBeforeUpdateOrDelete(s, project)
 	if err != nil {
@@ -1311,12 +1324,8 @@ func UpdateProject(s *xorm.Session, project *Project, auth web.Auth, updateProje
 		return err
 	}
 
-	if project.AreaVisibility != "" && project.AreaVisibility != storedProject.AreaVisibility {
-		return InvalidFieldErrorWithMessage([]string{"area_visibility"}, "Area visibility is set at creation")
-	}
-	project.AreaVisibility = storedProject.AreaVisibility
-	if project.AreaVisibility != "" && effectiveParentID(project, storedProject) != 0 {
-		return InvalidFieldErrorWithMessage([]string{"parent_project_id"}, "Functional areas must be top-level projects")
+	if err := keepAreaVisibility(project, storedProject); err != nil {
+		return err
 	}
 
 	// Only on change: a collision caused by a later share must not block unrelated edits.

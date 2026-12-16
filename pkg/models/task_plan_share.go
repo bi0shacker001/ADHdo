@@ -95,61 +95,17 @@ func keepTasksForPerson(s *xorm.Session, a web.Auth, tasks []*Task, now time.Tim
 	for _, projectID := range projectOrder {
 		chores := make([]*Task, 0)
 		for _, task := range byProject[projectID] {
-			if len(assignees[task.ID]) == 0 && isPlanCandidate(task) && !taskRecommendation(task).After(now) {
+			if len(assignees[task.ID]) == 0 && readyForPlan(task, now) {
 				chores = append(chores, task)
 			}
 		}
-		if len(chores) == 0 {
-			continue
-		}
-		members, err := household.members(projectID)
+		split, err := splitProjectChores(s, household, projectID, chores, all, assignees, viewerID, now)
 		if err != nil {
 			return nil, own, err
 		}
-		if len(members) < 2 || !slices.Contains(members, viewerID) {
+		if split == nil {
 			continue
 		}
-
-		// Ready tasks each person already holds in this project count against their room.
-		held := make([]*Task, 0)
-		for _, task := range all {
-			if task.ProjectID == projectID && task.TaskType != TaskTypeSelfCare && len(assignees[task.ID]) > 0 &&
-				isPlanCandidate(task) && !taskRecommendation(task).After(now) {
-				held = append(held, task)
-			}
-		}
-		allTaskIDs := make([]int64, 0, len(chores)+len(held))
-		for _, task := range append(slices.Clone(chores), held...) {
-			allTaskIDs = append(allTaskIDs, task.ID)
-		}
-		overrides, err := memberEfforts(s, allTaskIDs, members)
-		if err != nil {
-			return nil, own, err
-		}
-		effortFor := func(task *Task, member int64) int64 {
-			if effort, ok := overrides[member][task.ID]; ok {
-				return int64(effort)
-			}
-			return int64(*task.Effort)
-		}
-
-		room := make(map[int64]int64, len(members))
-		load := make(map[int64]int64, len(members))
-		for _, member := range members {
-			if room[member], err = household.room(member); err != nil {
-				return nil, own, err
-			}
-		}
-		for _, task := range held {
-			for _, member := range assignees[task.ID] {
-				if _, isMember := room[member]; isMember {
-					load[member] += effortFor(task, member)
-				}
-			}
-		}
-
-		sortPlanCandidates(chores, now)
-		split := splitHouseholdChores(chores, members, room, load, effortFor)
 		for _, task := range chores {
 			if split[task.ID] == viewerID {
 				own.sharedToday[task.ID] = true
@@ -161,6 +117,74 @@ func keepTasksForPerson(s *xorm.Session, a web.Auth, tasks []*Task, now time.Tim
 
 	tasks = slices.DeleteFunc(tasks, func(task *Task) bool { return drop[task.ID] })
 	return tasks, own, nil
+}
+
+// readyForPlan reports whether a task could be suggested now.
+func readyForPlan(task *Task, now time.Time) bool {
+	return isPlanCandidate(task) && !taskRecommendation(task).After(now)
+}
+
+// splitProjectChores splits one project's ready, unclaimed chores among the people who can
+// do them. It returns nil when the project isn't shared, or the viewer isn't one of them.
+func splitProjectChores(
+	s *xorm.Session,
+	household *householdBudgets,
+	projectID int64,
+	chores, all []*Task,
+	assignees map[int64][]int64,
+	viewerID int64,
+	now time.Time,
+) (map[int64]int64, error) {
+	if len(chores) == 0 {
+		return nil, nil
+	}
+	members, err := household.members(projectID)
+	if err != nil {
+		return nil, err
+	}
+	if len(members) < 2 || !slices.Contains(members, viewerID) {
+		return nil, nil
+	}
+
+	// Ready tasks each person already holds in this project count against their room.
+	held := make([]*Task, 0)
+	for _, task := range all {
+		if task.ProjectID == projectID && task.TaskType != TaskTypeSelfCare && len(assignees[task.ID]) > 0 && readyForPlan(task, now) {
+			held = append(held, task)
+		}
+	}
+	allTaskIDs := make([]int64, 0, len(chores)+len(held))
+	for _, task := range append(slices.Clone(chores), held...) {
+		allTaskIDs = append(allTaskIDs, task.ID)
+	}
+	overrides, err := memberEfforts(s, allTaskIDs, members)
+	if err != nil {
+		return nil, err
+	}
+	effortFor := func(task *Task, member int64) int64 {
+		if effort, ok := overrides[member][task.ID]; ok {
+			return int64(effort)
+		}
+		return int64(*task.Effort)
+	}
+
+	room := make(map[int64]int64, len(members))
+	load := make(map[int64]int64, len(members))
+	for _, member := range members {
+		if room[member], err = household.room(member); err != nil {
+			return nil, err
+		}
+	}
+	for _, task := range held {
+		for _, member := range assignees[task.ID] {
+			if _, isMember := room[member]; isMember {
+				load[member] += effortFor(task, member)
+			}
+		}
+	}
+
+	sortPlanCandidates(chores, now)
+	return splitHouseholdChores(chores, members, room, load, effortFor), nil
 }
 
 // splitHouseholdChores gives each chore, in order, to the person with the most room left for

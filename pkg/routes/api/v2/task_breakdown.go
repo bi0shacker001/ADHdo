@@ -30,25 +30,25 @@ func init() { AddRouteRegistrar(RegisterTaskBreakdownRoutes) }
 func RegisterTaskBreakdownRoutes(api huma.API) {
 	Register(api, huma.Operation{
 		OperationID: "task-breakdown-read",
-		Summary: "Read breakdown effort",
+		Summary:     "Read breakdown effort",
 		Description: "Sums current effort for visible leaf subtasks, excluding trashed tasks and intermediate parents.",
-		Method: http.MethodGet,
-		Path: "/tasks/{task}/breakdown",
-		Tags: []string{"tasks"},
+		Method:      http.MethodGet,
+		Path:        "/tasks/{task}/breakdown",
+		Tags:        []string{"tasks"},
 	}, taskBreakdownRead)
 	Register(api, huma.Operation{
 		OperationID: "task-breakdown-create",
-		Summary: "Save an ordered task breakdown",
+		Summary:     "Save an ordered task breakdown",
 		Description: "Creates all steps, effort estimates, the dependencies and assignees each step names, atomically. Requires write access to the parent, and keeps existing subtasks intact.",
-		Method: http.MethodPost,
-		Path: "/tasks/{task}/breakdown",
-		Tags: []string{"tasks"},
+		Method:      http.MethodPost,
+		Path:        "/tasks/{task}/breakdown",
+		Tags:        []string{"tasks"},
 	}, taskBreakdownCreate)
 }
 
 type taskBreakdownSummary struct {
-	Effort int64 `json:"effort" doc:"Current sum of visible leaf estimates."`
-	HasSteps bool `json:"has_steps" doc:"Whether the task has visible, non-trashed subtasks."`
+	Effort   int64 `json:"effort" doc:"Current sum of visible leaf estimates."`
+	HasSteps bool  `json:"has_steps" doc:"Whether the task has visible, non-trashed subtasks."`
 }
 
 func taskBreakdownRead(ctx context.Context, in *struct {
@@ -76,10 +76,10 @@ func taskBreakdownCreate(ctx context.Context, in *struct {
 	Task int64 `path:"task" doc:"Numeric parent task ID."`
 	Body struct {
 		Steps []struct {
-			Title string `json:"title" minLength:"1" doc:"Actionable step title."`
-			Effort int `json:"effort" minimum:"1" maximum:"20" doc:"Estimated effort for this step."`
-			DependsOn []int `json:"depends_on,omitempty" required:"false" doc:"Zero-based indexes of earlier steps this step waits for. Steps without dependencies can be done in any order."`
-			AssigneeID int64 `json:"assignee_id,omitempty" required:"false" doc:"The user this step goes to. They need access to the project. Omit to leave the step unassigned."`
+			Title      string `json:"title" minLength:"1" doc:"Actionable step title."`
+			Effort     int    `json:"effort" minimum:"1" maximum:"20" doc:"Estimated effort for this step."`
+			DependsOn  []int  `json:"depends_on,omitempty" required:"false" doc:"Zero-based indexes of earlier steps this step waits for. Steps without dependencies can be done in any order."`
+			AssigneeID int64  `json:"assignee_id,omitempty" required:"false" doc:"The user this step goes to. They need access to the project. Omit to leave the step unassigned."`
 		} `json:"steps" minItems:"1" maxItems:"100" doc:"Steps in their suggested order."`
 	}
 }) (*singleBody[taskBreakdownSummary], error) {

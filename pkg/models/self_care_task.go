@@ -30,7 +30,7 @@ type SelfCareTaskCreation struct {
 	Task
 }
 
-func (creation *SelfCareTaskCreation) CanCreate(s *xorm.Session, a web.Auth) (bool, error) {
+func (creation *SelfCareTaskCreation) CanCreate(_ *xorm.Session, a web.Auth) (bool, error) {
 	account, err := user.GetFromAuth(a)
 	if err != nil {
 		return false, err

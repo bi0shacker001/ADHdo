@@ -57,6 +57,5 @@ func migrateSelfCareHistory(tx *xorm.Engine) error {
 	if err := partialSync(tx, tasks20261211120000{}); err != nil {
 		return err
 	}
-	// A brand-new table, so a plain Sync is safe here.
-	return tx.Sync(taskCompletions20261211120000{})
+	return tx.Sync(taskCompletions20261211120000{}) //nolint:forbidigo // brand-new table, nothing to drop
 }

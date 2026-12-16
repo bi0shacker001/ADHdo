@@ -306,7 +306,7 @@ func TestTaskCompletionHistoryV2(t *testing.T) {
 	}
 	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &history))
 	require.Len(t, history.Items, 2, "a repeating routine keeps one record per completion")
-	require.EqualValues(t, testuser1.ID, history.Items[0].UserID)
+	require.Equal(t, testuser1.ID, history.Items[0].UserID)
 
 	rec = humaRequest(t, e, http.MethodGet, fmt.Sprintf("/api/v2/tasks/%d", routine.ID), "", owner, "")
 	require.Equal(t, http.StatusOK, rec.Code, "%s", rec.Body.String())

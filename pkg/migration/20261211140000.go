@@ -52,8 +52,7 @@ func init() {
 			if err := partialSync(tx, tasks20261211140000{}); err != nil {
 				return err
 			}
-			// A brand-new table, so a plain Sync is safe here.
-			return tx.Sync(taskUserEfforts20261211140000{})
+			return tx.Sync(taskUserEfforts20261211140000{}) //nolint:forbidigo // brand-new table, nothing to drop
 		},
 		Rollback: func(tx *xorm.Engine) error {
 			return tx.DropTables(taskUserEfforts20261211140000{})
