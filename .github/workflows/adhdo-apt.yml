@@ -134,7 +134,7 @@ jobs:
         run: |
           start_adhdo() {
             # The containers have no systemd, so this runs what the service runs.
-            su -s /bin/sh adhdo -c 'cd /var/lib/adhdo && VIKUNJA_SERVICE_ENABLEREGISTRATION=true VIKUNJA_SERVICE_PUBLICURL=http://127.0.0.1:3456/ adhdo >>/tmp/adhdo.log 2>&1 & echo $! > /tmp/adhdo.pid'
+            su -s /bin/sh adhdo -c 'cd /var/lib/adhdo && VIKUNJA_SERVICE_ENABLEREGISTRATION=true adhdo >>/tmp/adhdo.log 2>&1 & echo $! > /tmp/adhdo.pid'
             curl --silent --fail --retry 30 --retry-all-errors --retry-delay 2 "$BASE/api/v1/info" >/dev/null
           }
           trap 'cat /tmp/adhdo.log' EXIT

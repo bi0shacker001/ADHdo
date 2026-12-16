@@ -17,6 +17,11 @@ service:
   enableregistration: false
   # timezone: America/New_York
 
+cors:
+  # The web page comes from ADHdo itself, so cross-site requests stay off.
+  # Turning this on needs publicurl set.
+  enable: false
+
 database:
   type: sqlite
   path: /var/lib/adhdo/adhdo.db
