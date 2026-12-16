@@ -1,0 +1,226 @@
+name: ADHdo apt package
+
+# Builds the ADHdo .deb from main after CI passes, installs it in clean Debian
+# containers, and publishes it as an apt repository on GitHub Pages.
+
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: adhdo-apt
+  cancel-in-progress: false
+
+env:
+  DO_NOT_TRACK: 1
+  NFPM_VERSION: v2.49.2
+
+jobs:
+  frontend:
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push') }}
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      sha: ${{ steps.version.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          persist-credentials: false
+      - name: Work out the package version
+        id: version
+        # There are no version tags yet. The commit time keeps each build newer
+        # than the last, and "~" sorts below a future 0.1.0 release.
+        run: |
+          stamp=$(TZ=UTC git log -1 --format=%cd --date=format-local:%Y%m%d%H%M%S)
+          sha=$(git rev-parse HEAD)
+          echo "version=0.1.0~git${stamp}.${sha:0:10}" >> "$GITHUB_OUTPUT"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+      - uses: ./.github/actions/setup-frontend
+      - name: Build frontend
+        working-directory: frontend
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          printf '{"VERSION": "%s"}\n' "$VERSION" > src/version.json
+          pnpm build
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: adhdo_frontend_dist
+          path: frontend/dist
+          retention-days: 3
+
+  deb:
+    needs: frontend
+    runs-on: ubuntu-latest
+    # Built on Debian 12 so the binary's glibc needs are met by Debian 12 and 13.
+    container: golang:1.27-bookworm
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.frontend.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: adhdo_frontend_dist
+          path: frontend/dist
+      - name: Build the server with the frontend inside
+        env:
+          RELEASE_VERSION: ${{ needs.frontend.outputs.version }}
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          go tool mage build
+          mv vikunja adhdo-bin
+          ./adhdo-bin version
+      - name: Build the .deb
+        env:
+          ADHDO_VERSION: ${{ needs.frontend.outputs.version }}
+        run: |
+          go install "github.com/goreleaser/nfpm/v2/cmd/nfpm@${NFPM_VERSION}"
+          mkdir -p dist
+          "$(go env GOPATH)/bin/nfpm" package --config build/adhdo/nfpm.yaml --packager deb --target dist/
+          ls -l dist
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: adhdo_deb
+          path: dist/*.deb
+          retention-days: 14
+
+  install-test:
+    needs: [frontend, deb]
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        debian: [bookworm, trixie]
+    container: debian:${{ matrix.debian }}
+    env:
+      DEBIAN_FRONTEND: noninteractive
+      BASE: http://127.0.0.1:3456
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.frontend.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: adhdo_deb
+          path: deb
+      - name: Install the package
+        run: |
+          apt-get update
+          apt-get install -y curl python3 ca-certificates
+          apt-get install -y ./deb/adhdo_*.deb
+          id adhdo
+          test -x /usr/bin/adhdo
+          test -s /etc/adhdo/secret.env
+          test "$(stat -c '%U:%G %a' /etc/adhdo/secret.env)" = "root:adhdo 640"
+          test "$(stat -c '%U %a' /var/lib/adhdo)" = "adhdo 750"
+          adhdo version
+      - name: Start it, make an account and sign in
+        run: |
+          start_adhdo() {
+            # The containers have no systemd, so this runs what the service runs.
+            su -s /bin/sh adhdo -c 'cd /var/lib/adhdo && VIKUNJA_SERVICE_ENABLEREGISTRATION=true VIKUNJA_SERVICE_PUBLICURL=http://127.0.0.1:3456/ adhdo >>/tmp/adhdo.log 2>&1 & echo $! > /tmp/adhdo.pid'
+            curl --silent --fail --retry 30 --retry-all-errors --retry-delay 2 "$BASE/api/v1/info" >/dev/null
+          }
+          trap 'cat /tmp/adhdo.log' EXIT
+          start_adhdo
+          python3 .github/adhdo-http-smoke.py "$BASE/"
+          su -s /bin/sh adhdo -c 'adhdo user create -u lxctest -e lxctest@example.com -p Correct-horse-battery-1'
+          curl --silent --fail -X POST -H 'Content-Type: application/json' \
+            -d '{"username":"lxctest","password":"Correct-horse-battery-1"}' "$BASE/api/v1/login" >/dev/null
+          kill "$(cat /tmp/adhdo.pid)"
+          sleep 2
+          test -s /var/lib/adhdo/adhdo.db
+      - name: Reinstall and check nothing was reset
+        run: |
+          trap 'cat /tmp/adhdo.log' EXIT
+          echo '# local change that must survive upgrades' >> /etc/adhdo/config.yml
+          secret_before=$(sha256sum /etc/adhdo/secret.env)
+          db_before=$(sha256sum /var/lib/adhdo/adhdo.db)
+          apt-get install -y --reinstall -o Dpkg::Options::=--force-confold ./deb/adhdo_*.deb
+          grep -q 'local change that must survive upgrades' /etc/adhdo/config.yml
+          test "$(sha256sum /etc/adhdo/secret.env)" = "$secret_before"
+          test "$(sha256sum /var/lib/adhdo/adhdo.db)" = "$db_before"
+          su -s /bin/sh adhdo -c 'cd /var/lib/adhdo && adhdo >>/tmp/adhdo.log 2>&1 &'
+          curl --silent --fail --retry 30 --retry-all-errors --retry-delay 2 "$BASE/api/v1/info" >/dev/null
+          curl --silent --fail -X POST -H 'Content-Type: application/json' \
+            -d '{"username":"lxctest","password":"Correct-horse-battery-1"}' "$BASE/api/v1/login" >/dev/null
+      - name: Remove keeps the data
+        run: |
+          pkill -f /usr/lib/adhdo/adhdo || true
+          sleep 2
+          apt-get remove -y adhdo
+          test -s /var/lib/adhdo/adhdo.db
+          test -f /etc/adhdo/config.yml
+
+  publish:
+    needs: [frontend, deb, install-test]
+    if: ${{ github.event_name == 'workflow_run' || github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    env:
+      HAS_SIGNING_KEY: ${{ secrets.ADHDO_APT_SIGNING_KEY != '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.frontend.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: adhdo_deb
+          path: site/pool/main
+      - name: Build the apt repository
+        working-directory: site
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y apt-utils
+          mkdir -p dists/stable/main/binary-amd64
+          apt-ftparchive packages pool > dists/stable/main/binary-amd64/Packages
+          gzip -9 -k dists/stable/main/binary-amd64/Packages
+          apt-ftparchive \
+            -o APT::FTPArchive::Release::Origin=ADHdo \
+            -o APT::FTPArchive::Release::Label=ADHdo \
+            -o APT::FTPArchive::Release::Suite=stable \
+            -o APT::FTPArchive::Release::Codename=stable \
+            -o APT::FTPArchive::Release::Architectures=amd64 \
+            -o APT::FTPArchive::Release::Components=main \
+            -o "APT::FTPArchive::Release::Description=ADHdo packages built from the main branch" \
+            release dists/stable > dists/stable/Release
+          cp ../build/adhdo/site-index.html index.html
+          touch .nojekyll
+          cat dists/stable/main/binary-amd64/Packages
+      - name: Sign the repository
+        # Signing turns on once an ADHDO_APT_SIGNING_KEY secret (an armored,
+        # passphrase-free private key) exists. Until then the repo is unsigned.
+        env:
+          SIGNING_KEY: ${{ secrets.ADHDO_APT_SIGNING_KEY }}
+        if: ${{ env.HAS_SIGNING_KEY == 'true' }}
+        working-directory: site
+        run: |
+          export GNUPGHOME="$RUNNER_TEMP/gnupg"
+          install -d -m 700 "$GNUPGHOME"
+          printf '%s\n' "$SIGNING_KEY" | gpg --batch --import
+          gpg --batch --yes --armor --detach-sign -o dists/stable/Release.gpg dists/stable/Release
+          gpg --batch --yes --clearsign -o dists/stable/InRelease dists/stable/Release
+          gpg --batch --armor --export > adhdo.asc
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: site
+      - name: Deploy to GitHub Pages
+        id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

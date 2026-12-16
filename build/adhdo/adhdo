@@ -1,0 +1,8 @@
+#!/bin/sh
+# Runs ADHdo with the packaged config and its generated secret.
+if [ -r /etc/adhdo/secret.env ]; then
+	set -a
+	. /etc/adhdo/secret.env
+	set +a
+fi
+exec /usr/lib/adhdo/adhdo --config /etc/adhdo/config.yml "$@"

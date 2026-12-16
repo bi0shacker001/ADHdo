@@ -15,7 +15,7 @@
 
 ADHdo is in early development. This baseline keeps Vikunja's projects, tasks, recurring tasks, sharing, API, and OpenID Connect support. The ADHdo scheduling and task-breakdown features below are planned; they are not part of this baseline yet.
 
-For local development, see the [repository's contribution guide](CONTRIBUTING.md). The [Vikunja documentation](https://vikunja.io/docs/) covers the inherited setup and configuration. There is no ADHdo release yet.
+For local development, see the [repository's contribution guide](CONTRIBUTING.md). The [Vikunja documentation](https://vikunja.io/docs/) covers the inherited setup and configuration. There is no ADHdo release yet. To run the current build on a server, see [Install ADHdo in a Debian container on Proxmox](docs/install-debian-lxc.md).
 
 ## What we're building
 

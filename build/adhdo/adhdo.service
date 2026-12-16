@@ -1,0 +1,33 @@
+[Unit]
+Description=ADHdo task manager
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=adhdo
+Group=adhdo
+WorkingDirectory=/var/lib/adhdo
+EnvironmentFile=/etc/adhdo/secret.env
+ExecStart=/usr/lib/adhdo/adhdo --config /etc/adhdo/config.yml
+Restart=always
+RestartSec=2s
+# Keeps the database and uploads private to the service user.
+UMask=0077
+
+# Hardening that also works in unprivileged Proxmox containers. Options that
+# need mount namespaces (ProtectSystem, PrivateDevices and the like) are left
+# out because they fail in containers without nesting.
+NoNewPrivileges=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+SystemCallErrorNumber=ENOSYS
+
+[Install]
+WantedBy=multi-user.target
