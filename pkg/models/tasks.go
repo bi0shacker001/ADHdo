@@ -72,16 +72,26 @@ func validateTaskForCreation(t *Task) error {
 		return ErrTaskCannotBeEmpty{}
 	}
 
+	if err := t.validateEffort(); err != nil {
+		return err
+	}
 	return validateRepeatAfter(t.RepeatAfter)
 }
 
 const MaxTaskTitleLength = 1000
+
+// MaxTaskRoomLength matches the room column width.
+const MaxTaskRoomLength = 64
+
 const MaxRemindersPerTask = 100
 
 // validateTaskLimits only checks what an update changes, so tasks already over a limit stay editable. old is nil on create.
 func validateTaskLimits(t, old *Task) error {
 	if (old == nil || t.Title != old.Title) && utf8.RuneCountInString(t.Title) > MaxTaskTitleLength {
 		return InvalidFieldErrorWithMessage([]string{"title"}, fmt.Sprintf("The task title may be at most %d characters long.", MaxTaskTitleLength))
+	}
+	if t.Room != nil && (old == nil || old.Room == nil || *t.Room != *old.Room) && utf8.RuneCountInString(strings.TrimSpace(*t.Room)) > MaxTaskRoomLength {
+		return InvalidFieldErrorWithMessage([]string{"room"}, fmt.Sprintf("The room may be at most %d characters long.", MaxTaskRoomLength))
 	}
 	if (old == nil || len(t.Reminders) > len(old.Reminders)) && len(t.Reminders) > MaxRemindersPerTask {
 		return InvalidFieldErrorWithMessage([]string{"reminders"}, fmt.Sprintf("A task may have at most %d reminders.", MaxRemindersPerTask))
@@ -97,6 +107,8 @@ type Task struct {
 	Title string `xorm:"TEXT not null" json:"title" valid:"minstringlength(1)" minLength:"1" doc:"The task title. This is what you'll see in the project."`
 	// The task description.
 	Description string `xorm:"longtext null" json:"description"`
+	TaskType    string `xorm:"varchar(24) not null default 'ordinary'" json:"task_type,omitempty" enum:"ordinary,household_chore,self_care" doc:"Task behavior independent of functional area. Self-care requires a private area. Omit on create for ordinary or on update to preserve the current type."`
+
 	// The project this task belongs to.
 	// Must precede done/due_date: xorm orders composite index columns by struct field order.
 	ProjectID int64 `xorm:"bigint INDEX not null unique(tasks_project_index) index(project_done_due_date)" json:"project_id" param:"project" doc:"The id of the project this task belongs to. On create it is taken from the URL; on update, setting it to a different project moves the task (requires write access to the target project)."`
@@ -126,6 +138,18 @@ type Task struct {
 	HexColor string `xorm:"varchar(6) null" json:"hex_color" valid:"hexcolor" maxLength:"7" doc:"The task color as a hex string without the leading '#'."`
 	// Determines how far a task is left from being done
 	PercentDone float64 `xorm:"DOUBLE null" json:"percent_done" doc:"How far the task is from done, between 0 and 1."`
+
+	// Effort is the optional estimate in points. Zero explicitly clears the estimate on write.
+	Effort *int `xorm:"INT null" json:"effort" required:"false" nullable:"true" minimum:"0" maximum:"20" doc:"Estimated effort in whole points (1–20). Null means unset. Send 0 to clear; omission preserves the estimate on update."`
+	// RecommendAfter defers recommendations without changing task dates or completion history.
+	RecommendAfter *time.Time `xorm:"DATETIME null" json:"recommend_after" required:"false" nullable:"true" doc:"Earliest time to recommend the task. Send the zero timestamp to clear; omission preserves the date on update."`
+	// CarryOver keeps a missed self-care window available until the routine is done.
+	CarryOver *bool `xorm:"bool null default false" json:"carry_over,omitempty" required:"false" doc:"Self-care only. When true, a missed window stays available until the routine is done. When false (the default), a missed window simply expires. Omission preserves the setting on update."`
+	// EffortSetBy is the account that set the shared effort; its later changes update it, while
+	// everyone else keeps their own value in task_user_efforts. Zero when unknown.
+	EffortSetBy int64 `xorm:"bigint not null default 0" json:"-"`
+	// Room groups household chores by where they happen, like Kitchen or Bathroom.
+	Room *string `xorm:"varchar(64) null" json:"room,omitempty" required:"false" nullable:"true" maxLength:"64" doc:"Where the task happens, such as Kitchen. Used to group chores. Send an empty string to clear; omission preserves the room on update."`
 
 	// The task identifier, based on the project identifier and the task's index
 	Identifier string `xorm:"-" json:"identifier" readOnly:"true" doc:"The textual task identifier, derived from the project identifier and the task index (e.g. \"PROJ-12\")."`
@@ -1178,6 +1202,7 @@ func createTasksInViews(s *xorm.Session, projectID int64, tasks []*Task, a web.A
 			return ErrInvalidTaskInBulkCreation{Index: i, Err: err}
 		}
 
+		t.normalizePlanningFields()
 		t.ProjectID = projectID
 		t.ID = 0
 		if !preserveIndexes {
@@ -1189,6 +1214,15 @@ func createTasksInViews(s *xorm.Session, projectID int64, tasks []*Task, a web.A
 	p, err := GetProjectSimpleByID(s, projectID)
 	if err != nil {
 		return err
+	}
+
+	for i, task := range tasks {
+		if task.TaskType == "" {
+			task.TaskType = TaskTypeOrdinary
+		}
+		if err := task.validateTypeForProject(p); err != nil {
+			return ErrInvalidTaskInBulkCreation{Index: i, Err: err}
+		}
 	}
 
 	createdBy, err := GetUserOrLinkShareUser(s, a)
@@ -1210,6 +1244,10 @@ func createTasksInViews(s *xorm.Session, projectID int64, tasks []*Task, a web.A
 		}
 
 		t.HexColor = utils.NormalizeHex(t.HexColor)
+		if t.Effort != nil {
+			// Whoever sizes a task first sets the shared default.
+			t.EffortSetBy = personalEffortUserID(a)
+		}
 
 		_, err = s.Insert(t)
 		if err != nil {
@@ -1457,6 +1495,7 @@ func (t *Task) updateSingleTaskInViews(s *xorm.Session, a web.Auth, fields []str
 		"bucket_id",
 		"repeat_mode",
 		"cover_image_attachment_id",
+		"task_type",
 	}
 
 	// Validate fields if provided
@@ -1466,6 +1505,7 @@ func (t *Task) updateSingleTaskInViews(s *xorm.Session, a web.Auth, fields []str
 		for _, c := range colsToUpdate {
 			allowed[c] = true
 		}
+		allowed["effort"], allowed["recommend_after"], allowed["carry_over"], allowed["room"] = true, true, true, true
 		// Not task columns; written separately below.
 		relationFields := map[string]bool{
 			"assignees":   true,
@@ -1529,6 +1569,59 @@ func (t *Task) updateSingleTaskInViews(s *xorm.Session, a web.Auth, fields []str
 		}
 		if !fieldSet["reminders"] {
 			t.Reminders = ot.Reminders
+		}
+	}
+
+	if t.TaskType == "" || (len(fields) > 0 && !fieldSet["task_type"]) {
+		t.TaskType = ot.TaskType
+	}
+	if err := t.validateAreaUpdate(s, &ot); err != nil {
+		return err
+	}
+
+	writeEffort := (len(fields) == 0 && t.Effort != nil) || fieldSet["effort"]
+	writeRecommendation := (len(fields) == 0 && t.RecommendAfter != nil) || fieldSet["recommend_after"]
+	if !writeEffort {
+		t.Effort = ot.Effort
+	}
+	if !writeRecommendation {
+		t.RecommendAfter = ot.RecommendAfter
+	}
+	writeCarryOver := (len(fields) == 0 && t.CarryOver != nil) || fieldSet["carry_over"]
+	if !writeCarryOver || t.CarryOver == nil {
+		t.CarryOver = ot.CarryOver
+		writeCarryOver = false
+	}
+	t.EffortSetBy = ot.EffortSetBy
+	if writeEffort {
+		switch {
+		case t.Effort == nil || *t.Effort == 0:
+			t.EffortSetBy = 0
+		case ot.Effort == nil:
+			t.EffortSetBy = personalEffortUserID(a)
+		}
+		colsToUpdate = append(colsToUpdate, "effort_set_by")
+	}
+	writeRoom := (len(fields) == 0 && t.Room != nil) || fieldSet["room"]
+	if !writeRoom {
+		t.Room = ot.Room
+	}
+	if err := t.validateEffort(); err != nil {
+		return err
+	}
+	t.normalizePlanningFields()
+	if len(fields) == 0 {
+		if writeRoom {
+			colsToUpdate = append(colsToUpdate, "room")
+		}
+		if writeEffort {
+			colsToUpdate = append(colsToUpdate, "effort")
+		}
+		if writeRecommendation {
+			colsToUpdate = append(colsToUpdate, "recommend_after")
+		}
+		if writeCarryOver {
+			colsToUpdate = append(colsToUpdate, "carry_over")
 		}
 	}
 
@@ -1652,6 +1745,13 @@ func (t *Task) updateSingleTaskInViews(s *xorm.Session, a web.Auth, fields []str
 	updateDoneAt := updateDone(&ot, t)
 	if updateDoneAt {
 		colsToUpdate = append(colsToUpdate, "done_at")
+	}
+	if !ot.Done && !t.DoneAt.IsZero() && !t.DoneAt.Equal(ot.DoneAt) {
+		// Keep a record of every completion, so repeating tasks have a history
+		// even though they reopen for their next occurrence.
+		if err := recordTaskCompletion(s, t.ID, a, t.DoneAt); err != nil {
+			return err
+		}
 	}
 
 	// updateDone reschedules after colsToUpdate was frozen from the caller's field list,
@@ -1792,8 +1892,14 @@ func (t *Task) updateSingleTaskInViews(s *xorm.Session, a web.Auth, fields []str
 		ot.CoverImageAttachmentID = 0
 	}
 
+	ot.Effort = t.Effort
+	ot.RecommendAfter = t.RecommendAfter
+	// A nil room clears it, which the merge above would skip.
+	ot.Room = t.Room
+	ot.EffortSetBy = t.EffortSetBy
 	_, err = s.ID(t.ID).
 		Cols(colsToUpdate...).
+		Nullable("effort", "recommend_after", "room").
 		Update(&ot)
 	*t = ot
 	if err != nil {
@@ -1979,13 +2085,10 @@ func addRepeatIntervalToTime(now, t time.Time, duration time.Duration) time.Time
 	return t.Add(time.Duration(intervals) * duration)
 }
 
-func setTaskDatesDefault(oldTask, newTask *Task) {
+func setTaskDatesDefault(oldTask, newTask *Task, now time.Time) {
 	if oldTask.RepeatAfter == 0 {
 		return
 	}
-
-	// Current time in an extra variable to base all calculations on the same time
-	now := time.Now()
 
 	repeatDuration := time.Duration(oldTask.RepeatAfter) * time.Second
 
@@ -2008,49 +2111,65 @@ func setTaskDatesDefault(oldTask, newTask *Task) {
 		newTask.StartDate = addRepeatIntervalToTime(now, oldTask.StartDate, repeatDuration)
 	}
 
-	if !oldTask.EndDate.IsZero() {
+	if oldTask.hasSelfCareWindow() {
+		// A late completion may leave the old end in the current window.
+		// Carry its duration forward from the new start.
+		newTask.EndDate = newTask.StartDate.Add(oldTask.EndDate.Sub(oldTask.StartDate))
+	} else if !oldTask.EndDate.IsZero() {
 		newTask.EndDate = addRepeatIntervalToTime(now, oldTask.EndDate, repeatDuration)
 	}
 
 	newTask.Done = false
 }
 
-func setTaskDatesMonthRepeat(oldTask, newTask *Task) {
+func setTaskDatesMonthRepeat(oldTask, newTask *Task, now time.Time) {
+	advance := addOneMonthToDate
+	if oldTask.Effort != nil {
+		anchor := oldTask.StartDate
+		if anchor.IsZero() {
+			anchor = oldTask.DueDate
+		}
+		months := 1
+		if !anchor.IsZero() && !anchor.After(now) {
+			next := nextPlanMonth(anchor, now)
+			months = (next.Year()-anchor.Year())*12 + int(next.Month()-anchor.Month())
+		}
+		advance = func(date time.Time) time.Time {
+			return planDateInMonth(date, date.Year(), date.Month()+time.Month(max(1, months)))
+		}
+	}
 	if !oldTask.DueDate.IsZero() {
-		newTask.DueDate = addOneMonthToDate(oldTask.DueDate)
+		newTask.DueDate = advance(oldTask.DueDate)
 	}
 
 	newTask.Reminders = oldTask.Reminders
 	if len(oldTask.Reminders) > 0 {
 		for in, r := range oldTask.Reminders {
-			newTask.Reminders[in].Reminder = addOneMonthToDate(r.Reminder)
+			newTask.Reminders[in].Reminder = advance(r.Reminder)
 		}
 	}
 
 	if !oldTask.StartDate.IsZero() && !oldTask.EndDate.IsZero() {
 		diff := oldTask.EndDate.Sub(oldTask.StartDate)
-		newTask.StartDate = addOneMonthToDate(oldTask.StartDate)
+		newTask.StartDate = advance(oldTask.StartDate)
 		newTask.EndDate = newTask.StartDate.Add(diff)
 	} else {
 		if !oldTask.StartDate.IsZero() {
-			newTask.StartDate = addOneMonthToDate(oldTask.StartDate)
+			newTask.StartDate = advance(oldTask.StartDate)
 		}
 
 		if !oldTask.EndDate.IsZero() {
-			newTask.EndDate = addOneMonthToDate(oldTask.EndDate)
+			newTask.EndDate = advance(oldTask.EndDate)
 		}
 	}
 
 	newTask.Done = false
 }
 
-func setTaskDatesFromCurrentDateRepeat(oldTask, newTask *Task) {
+func setTaskDatesFromCurrentDateRepeat(oldTask, newTask *Task, now time.Time) {
 	if oldTask.RepeatAfter == 0 {
 		return
 	}
-
-	// Current time in an extra variable to base all calculations on the same time
-	now := time.Now()
 
 	repeatDuration := time.Duration(oldTask.RepeatAfter) * time.Second
 
@@ -2147,13 +2266,14 @@ func updateDone(oldTask *Task, newTask *Task) (updateDoneAt bool) {
 	doneStatusChanged := oldTask.Done != newTask.Done
 
 	if !oldTask.Done && newTask.Done {
+		now := time.Now()
 		switch oldTask.RepeatMode {
 		case TaskRepeatModeMonth:
-			setTaskDatesMonthRepeat(oldTask, newTask)
+			setTaskDatesMonthRepeat(oldTask, newTask, now)
 		case TaskRepeatModeFromCurrentDate:
-			setTaskDatesFromCurrentDateRepeat(oldTask, newTask)
+			setTaskDatesFromCurrentDateRepeat(oldTask, newTask, now)
 		case TaskRepeatModeDefault:
-			setTaskDatesDefault(oldTask, newTask)
+			setTaskDatesDefault(oldTask, newTask, now)
 		}
 
 		// A recurring task reopens for its next occurrence, so its checklist starts fresh.
@@ -2161,7 +2281,7 @@ func updateDone(oldTask *Task, newTask *Task) (updateDoneAt bool) {
 			newTask.Description = resetDescriptionChecklist(newTask.Description)
 		}
 
-		newTask.DoneAt = time.Now()
+		newTask.DoneAt = now
 	}
 
 	// When unmarking a task as done, reset the timestamp
@@ -2413,6 +2533,16 @@ func hardDeleteTask(s *xorm.Session, t *Task) (err error) {
 
 	// Delete all reminders
 	_, err = s.Where("task_id = ?", t.ID).Delete(&TaskReminder{})
+	if err != nil {
+		return
+	}
+
+	_, err = s.Where("task_id = ?", t.ID).Delete(&TaskCompletion{})
+	if err != nil {
+		return
+	}
+
+	_, err = s.Where("task_id = ?", t.ID).Delete(&TaskUserEffort{})
 	if err != nil {
 		return
 	}

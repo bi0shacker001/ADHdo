@@ -205,6 +205,7 @@ func deleteUserInViews(s *xorm.Session, u *user.User, views []*ProjectView) (err
 		{"owner_id", &SavedFilter{}},
 		{"user_id", &Reaction{}},
 		{"user_id", &Favorite{}},
+		{"user_id", &TaskUserEffort{}},
 		{"owner_id", &APIToken{}},
 		{"created_by_id", &Webhook{}},
 		{"user_id", &user.Identity{}},

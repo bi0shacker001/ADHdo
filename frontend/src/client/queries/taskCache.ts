@@ -10,10 +10,13 @@ import {
 } from './tasks'
 import {kanbanKeys, type BoardData} from './kanban'
 import {totalPagesFor} from './pagination'
+import {taskPlanKey} from './taskPlan'
 import {getCachedProject} from './projects'
 
 // Applies `update` to every cached copy of task `id` (detail, lists, boards, nested relations),
 // so a mutation response patches all mounted views without refetching them.
+export const taskBreakdownKey = ['task-breakdown'] as const
+
 export function mapTaskEverywhere(
 	client: QueryClient,
 	id: number,
@@ -206,6 +209,8 @@ export async function invalidateTaskMembership(
 	await Promise.all([
 		client.invalidateQueries({queryKey: taskKeys.lists, refetchType}),
 		client.invalidateQueries({queryKey: taskKeys.allLists, refetchType}),
+		client.invalidateQueries({queryKey: taskPlanKey}),
+		client.invalidateQueries({queryKey: taskBreakdownKey}),
 		// Refetching a board returns only the first page per bucket, so mutations patch it instead of refetching.
 		client.invalidateQueries({queryKey: kanbanKeys.all, refetchType: 'none'}),
 		...(id === undefined ? [] : [client.invalidateQueries({queryKey: [...taskKeys.details, id], refetchType})]),

@@ -1,4 +1,5 @@
 import type {Bucket, ProjectView, Task, TaskReminder, User} from '@/client/generated'
+import type {PlanningTask} from '@/client/queries/taskPlan'
 import {REPEAT_TYPES, type IRepeatAfter} from '@/types/IRepeatAfter'
 import {TASK_REPEAT_MODES} from '@/types/IRepeatMode'
 import {REMINDER_PERIOD_RELATIVE_TO_TYPES} from '@/types/IReminderPeriodRelativeTo'
@@ -6,7 +7,7 @@ import {secondsToPeriod, periodToSeconds} from '@/helpers/time/period'
 import {getDateWithTime} from '@/helpers/time/getDateWithTime'
 import {cleanupItemText, PREFIXES, type ParsedTaskText, type PrefixMode} from '@/modules/quickAddMagic'
 
-export function createTaskDraft(data: Partial<Task> = {}) {
+export function createTaskDraft(data: Partial<PlanningTask> = {}) {
 	return {
 		...data,
 		id: data.id ?? 0,

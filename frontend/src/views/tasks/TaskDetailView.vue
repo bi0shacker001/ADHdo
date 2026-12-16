@@ -100,6 +100,25 @@
 						/>
 					</div>
 
+					<CompletionHistory
+						v-if="task.id && (taskType === 'self_care' || taskType === 'household_chore')"
+						:key="`history-${task.id}`"
+						:task-id="task.id"
+						class="details d-print-none"
+					/>
+
+					<TaskBreakdown
+						v-if="task.id"
+						:key="task.id"
+						:task-id="task.id"
+						:project-id="task.project_id"
+						:can-write="canWrite && !task.done"
+						:start-open="route.query.breakdown === '1'"
+						:title="task.title"
+						:description="task.description ?? ''"
+						class="details d-print-none"
+					/>
+
 					<!-- Reactions -->
 					<Reactions
 						:model-value="task.reactions"
@@ -289,9 +308,32 @@
 					</div>
 
 					<dl
-						v-if="canWrite || hasAnyProperty"
+						v-if="canWrite || hasAnyProperty || taskType !== 'ordinary'"
 						class="property-list"
 					>
+						<TaskPropertyRow
+							name="taskType"
+							icon="tasks"
+							:label="$t('functionalArea.taskType')"
+							:is-set="true"
+							:can-write="canWrite"
+						>
+							<select
+								v-if="canWrite"
+								class="input"
+								:aria-label="$t('functionalArea.taskType')"
+								:value="taskType"
+								:disabled="taskBusy"
+								@change="saveTaskType"
+							>
+								<option value="ordinary">{{ $t('functionalArea.ordinary') }}</option>
+								<option value="household_chore">{{ $t('functionalArea.household_chore') }}</option>
+								<option v-if="project?.area_visibility === 'private'" value="self_care">
+									{{ $t('functionalArea.self_care') }}
+								</option>
+							</select>
+							<span v-else>{{ $t('functionalArea.' + taskType) }}</span>
+						</TaskPropertyRow>
 						<TaskPropertyRow
 							name="assignees"
 							icon="users"
@@ -309,6 +351,12 @@
 							<AssigneeList
 								v-else
 								:assignees="task.assignees ?? []"
+							/>
+							<TakeOverTask
+								v-if="canWrite"
+								:task-id="task.id"
+								:assignees="task.assignees ?? []"
+								@taken-over="assignees => task.assignees = assignees"
 							/>
 						</TaskPropertyRow>
 
@@ -342,6 +390,74 @@
 								v-model="task.priority"
 								:disabled="!canWrite"
 								@update:modelValue="setPriority"
+							/>
+						</TaskPropertyRow>
+
+						<TaskPropertyRow
+							name="effort"
+							icon="bolt"
+							:label="$t('task.plan.effort')"
+							:is-set="myEffort != null"
+							:can-write="canWrite"
+						>
+							<TaskEffortInput
+								:model-value="myEffort"
+								:disabled="!canWrite || taskMutating || settingMyEffort"
+								@update:modelValue="setEffort"
+							/>
+							<p
+								v-if="myEffortInfo?.personal"
+								class="help has-text-grey"
+							>
+								{{ $t('task.plan.personalEffort', {effort: myEffortInfo.default}) }}
+								<BaseButton
+									v-if="canWrite"
+									class="is-underlined"
+									:disabled="settingMyEffort"
+									@click="setEffort(null)"
+								>
+									{{ $t('task.plan.useSharedEffort') }}
+								</BaseButton>
+							</p>
+						</TaskPropertyRow>
+
+						<TaskPropertyRow
+							v-if="taskType === 'household_chore' || task.room"
+							name="room"
+							icon="layer-group"
+							:label="$t('household.room')"
+							:is-set="!!task.room"
+							:can-write="canWrite"
+						>
+							<input
+								class="input"
+								type="text"
+								maxlength="64"
+								aria-labelledby="task-property-room-label"
+								:value="task.room ?? ''"
+								:placeholder="$t('household.roomPlaceholder')"
+								:disabled="!canWrite || taskMutating"
+								@change="setRoom"
+							>
+						</TaskPropertyRow>
+
+						<TaskPropertyRow
+							v-if="task.effort != null || task.recommend_after"
+							name="recommend-after"
+							icon="calendar"
+							:label="$t('task.plan.recommendAfter')"
+							:is-set="!!task.recommend_after"
+							:can-write="canWrite"
+							:remove-label="$t('task.plan.clearRecommendation')"
+							@remove="setRecommendationDate(null)"
+						>
+							<Datepicker
+								:model-value="parseDateOrNull(task.recommend_after)"
+								aria-labelledby="task-property-recommend-after-label"
+								:empty-label="$t('misc.notSet')"
+								:choose-date-label="$t('task.plan.recommendAfter')"
+								:disabled="!canWrite || taskMutating"
+								@update:modelValue="setRecommendationDate"
 							/>
 						</TaskPropertyRow>
 
@@ -476,6 +592,28 @@
 						</TaskPropertyRow>
 
 						<TaskPropertyRow
+							v-if="householdLastDone"
+							name="household-last-done"
+							icon="history"
+							:label="$t('household.lastDone')"
+							:is-set="true"
+							:can-write="false"
+						>
+							<time :datetime="householdLastDone.toISOString()">{{ formatDate(householdLastDone, 'lll') }}</time>
+						</TaskPropertyRow>
+
+						<TaskPropertyRow
+							v-if="householdCondition"
+							name="household-condition"
+							icon="history"
+							:label="$t('household.condition')"
+							:is-set="true"
+							:can-write="false"
+						>
+							<span class="has-text-grey">{{ $t(`household.conditions.${householdCondition}`) }}</span>
+						</TaskPropertyRow>
+
+						<TaskPropertyRow
 							name="color"
 							icon="fill-drip"
 							:label="$t('task.attributes.color')"
@@ -517,7 +655,10 @@
 </template>
 
 <script lang="ts" setup>
+import TaskEffortInput from '@/components/tasks/partials/TaskEffortInput.vue'
 import {parseDateOrNull} from '@/helpers/parseDateOrNull'
+import {choreCondition} from '@/helpers/choreCondition'
+import {useGlobalNow} from '@/composables/useGlobalNow'
 import {ref, reactive, computed, watch, nextTick, onBeforeUnmount, onMounted, useTemplateRef, type ComponentPublicInstance} from 'vue'
 import {useRouter, useRoute, type RouteLocation, onBeforeRouteLeave} from 'vue-router'
 import {useI18n} from 'vue-i18n'
@@ -527,8 +668,8 @@ import {klona} from 'klona/lite'
 import {useTask} from '@/composables/useTask'
 import {getHexColor} from '@/helpers/task'
 import {createTaskDraft, mergeTask, parseRepeatAfter} from '@/helpers/task'
+import {formatDate} from '@/helpers/time/formatDate'
 
-import type {Task as ITask} from '@/client/generated'
 import type {ProjectResponse} from '@/client/queries/projects'
 
 import {PRIORITIES} from '@/constants/priorities'
@@ -562,6 +703,7 @@ import Dropdown from '@/components/misc/Dropdown.vue'
 import DropdownItem from '@/components/misc/DropdownItem.vue'
 import ColorBubble from '@/components/misc/ColorBubble.vue'
 import AssigneeList from '@/components/tasks/partials/AssigneeList.vue'
+import TakeOverTask from '@/components/tasks/partials/TakeOverTask.vue'
 import BucketSelect from '@/components/tasks/partials/BucketSelect.vue'
 import Reactions from '@/components/input/Reactions.vue'
 
@@ -573,6 +715,10 @@ import {TASK_REPEAT_MODES} from '@/types/IRepeatMode'
 import {REMINDER_PERIOD_RELATIVE_TO_TYPES} from '@/types/IReminderPeriodRelativeTo'
 import {playPopSound} from '@/helpers/playPop'
 import {isTypingTarget, matchesKey, parseKey} from '@/helpers/shortcut'
+import TaskBreakdown from './TaskBreakdown.vue'
+import CompletionHistory from '@/components/tasks/partials/CompletionHistory.vue'
+import {useMutation, useQuery} from '@tanstack/vue-query'
+import {setMyTaskEffortOptions, taskMyEffortQuery} from '@/client/queries/taskMyEffort'
 import {taskLoadErrorAction} from './taskDetailError'
 import TaskInTrashNotice from '@/components/tasks/partials/TaskInTrashNotice.vue'
 import ProjectInTrashNotice from '@/components/project/ProjectInTrashNotice.vue'
@@ -583,6 +729,8 @@ import {
 	useFavoriteTaskMutation,
 	useDuplicateTaskMutation,
 	useMarkTaskReadMutation,
+	type TaskType,
+	type TypedTask as ITask,
 } from '@/client/queries/taskMutations'
 import {useProjects} from '@/composables/useProjects'
 import {useAuthStore} from '@/stores/auth'
@@ -761,6 +909,39 @@ const taskColor = ref('')
 const visible = ref(false)
 
 const project = computed(() => projectList.projects[task.value.project_id ?? 0])
+const taskType = computed(() => (task.value as ITask).task_type ?? 'ordinary')
+const {data: myEffortInfo} = useQuery(computed(() => taskMyEffortQuery(task.value.id ?? 0, !!task.value.id)))
+const setMyEffortMutation = useMutation(setMyTaskEffortOptions())
+const settingMyEffort = setMyEffortMutation.isPending
+const myEffort = computed(() => myEffortInfo.value ? myEffortInfo.value.effort : (task.value.effort ?? null))
+const householdLastDone = computed(() => taskType.value === 'household_chore' ? parseDateOrNull(task.value.done_at) : null)
+const {now} = useGlobalNow()
+const householdCondition = computed(() => {
+	const {done, repeat_after} = task.value
+	const lastDone = householdLastDone.value
+	if (done || !lastDone || repeat_after <= 0) {
+		return null
+	}
+	// Repeating maintenance shows how fresh it is, never a due date or an overdue warning.
+	return choreCondition(lastDone, repeat_after, now.value)
+})
+
+async function saveTaskType(event: Event) {
+	const select = event.target as HTMLSelectElement
+	const id = task.value.id
+	if (id === undefined || !canWrite.value) {
+		return
+	}
+	const type = select.value as TaskType
+	try {
+		const updated = await updateTask.mutateAsync({id, task_type: type})
+		if (task.value.id === id) {
+			seedTask(mergeTask(task.value, updated))
+		}
+	} finally {
+		select.value = taskType.value
+	}
+}
 
 const projectRoute = computed(() => ({
 	name: 'project.index',
@@ -1075,7 +1256,9 @@ async function saveTask(
 		currentTask.end_date = currentTask.due_date
 	}
 
-	seedTask(mergeTask(task.value, await updateTask.mutateAsync({...currentTask, id: currentTask.id!})))
+	// Planner settings are saved independently so ordinary edits do not replay an old estimate.
+	const {effort: _effort, recommend_after: _recommendAfter, room: _room, ...changes} = currentTask
+	seedTask(mergeTask(task.value, await updateTask.mutateAsync({...changes, id: currentTask.id!})))
 	revealSectionsWithData()
 
 	let actions: MessageAction[] = []
@@ -1194,6 +1377,28 @@ async function duplicateCurrentTask() {
 			params: {id: duplicatedTask.id},
 		})
 	}
+}
+
+// Effort is per person: the first value set becomes everyone's default, and later changes by
+// anyone else are kept for them only. Clearing goes back to the default.
+function setEffort(effort: number | null) {
+	if (!task.value.id) return
+	setMyEffortMutation.mutate({task: task.value.id, effort: effort ?? 0})
+}
+
+function setRoom(event: Event) {
+	const input = event.target as HTMLInputElement
+	const room = input.value.trim()
+	if (room === (task.value.room ?? '')) {
+		input.value = room
+		return
+	}
+	updateTask.mutate({id: task.value.id, room})
+}
+
+function setRecommendationDate(value: Date | string | null) {
+	const recommendAfter = parseDateOrNull(value)?.toISOString() ?? '0001-01-01T00:00:00Z'
+	updateTask.mutate({id: task.value.id, recommend_after: recommendAfter})
 }
 
 async function setPriority(priority: number) {

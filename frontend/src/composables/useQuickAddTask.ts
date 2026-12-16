@@ -6,6 +6,7 @@ import {
 	useBulkCreateTasksMutation,
 	useAddTaskAssigneeMutation,
 	useAddTaskLabelMutation,
+	type TypedTask,
 } from '@/client/queries/taskMutations'
 import {ensureLabels, refreshLabels, getLabelByExactTitle, useCreateLabelMutation} from '@/client/queries/labels'
 import {ensureProjects, findProjectByExactTitle} from '@/client/queries/projects'
@@ -87,13 +88,13 @@ export function useQuickAddTask() {
 		}
 	}
 
-	async function build(input: Partial<Task>, context: ClientRequestContext) {
+	async function build(input: Partial<TypedTask>, context: ClientRequestContext, keepProject = false) {
 		const mode = auth.settings.frontend_settings.quick_add_magic_mode
 		const parsed = parseTaskText(input.title ?? '', mode)
 		// A title that is only magic stays a literal title: nothing parsed out of it may move or decorate the task.
 		const magicOnly = !parsed.text
 		const project_id = await findProjectId({
-			project: magicOnly ? null : parsed.project,
+			project: magicOnly || keepProject ? null : parsed.project,
 			projectId: input.project_id ?? 0,
 		})
 		assertClientRequestContext(context)
@@ -153,9 +154,9 @@ export function useQuickAddTask() {
 		return task
 	}
 
-	async function createNewTasksBulk(entries: {title: string, project_id: number}[]) {
+	async function createNewTasksBulk(entries: (Required<Pick<Task, 'title' | 'project_id'>> & Pick<TypedTask, 'task_type'> & {keepProject?: boolean})[]) {
 		const context = captureClientRequestContext()
-		const built = await Promise.all(entries.map(entry => build(entry, context)))
+		const built = await Promise.all(entries.map(({keepProject, ...entry}) => build(entry, context, keepProject)))
 		assertClientRequestContext(context)
 		const result = await bulk.mutateAsync(built.map(item => item.task))
 		await runWrites(built.map((item, index) => ({item, index})), async ({item, index}) => {

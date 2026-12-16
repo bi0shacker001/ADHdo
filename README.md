@@ -1,66 +1,42 @@
-<img src="https://vikunja.io/images/vikunja-logo.svg" alt="" style="display: block;width: 50%;margin: 0 auto;" width="50%"/>
+<div align="center">
+  <img src="frontend/src/assets/logo.svg" alt="" width="104" height="104" />
+  <h1>ADHdo</h1>
+  <p><strong>Keep track of everything. See what you can do next.</strong></p>
+  <p>An open-source, self-hosted task manager for ADHD brains, built on Vikunja.</p>
+  <p>
+    <a href="#project-status">Project status</a> ·
+    <a href="#what-were-building">Roadmap</a> ·
+    <a href="#development">Development</a> ·
+    <a href="#credits-and-license">Credits</a>
+  </p>
+</div>
 
-[![Build Status](https://github.com/go-vikunja/vikunja/actions/workflows/ci.yml/badge.svg)](https://github.com/go-vikunja/vikunja/actions/workflows/ci.yml)
-[![License: AGPL-3.0-or-later](https://img.shields.io/badge/License-AGPL--3.0--or--later-blue.svg)](LICENSE)
-[![Install](https://img.shields.io/badge/download-v2.8.0-brightgreen.svg)](https://vikunja.io/docs/installing)
-[![Docker Pulls](https://img.shields.io/docker/pulls/vikunja/vikunja.svg)](https://hub.docker.com/r/vikunja/vikunja/)
-[![OpenAPI Docs](https://img.shields.io/badge/swagger-docs-brightgreen.svg)](https://try.vikunja.io/api/v2/docs)
+## Project status
 
-# Vikunja
+ADHdo is in early development. This baseline keeps Vikunja's projects, tasks, recurring tasks, sharing, API, and OpenID Connect support. The ADHdo scheduling and task-breakdown features below are planned; they are not part of this baseline yet.
 
-> The task manager you actually own. 
+For local development, see the [repository's contribution guide](CONTRIBUTING.md). The [Vikunja documentation](https://vikunja.io/docs/) covers the inherited setup and configuration. There is no ADHdo release yet.
 
-If Vikunja is useful to you, please consider [supporting the project](https://vikunja.io/support/). You can [buy a coffee](https://www.buymeacoffee.com/kolaente), [sponsor on GitHub](https://github.com/sponsors/kolaente) or buy [a sticker pack](https://vikunja.io/stickers).
-We're also offering [a hosted version of Vikunja](https://vikunja.cloud/) if you want a hassle-free solution for yourself or your team.
-If you or your company needs admin panel, audit logs or time tracking, check out [Vikunja Pro](https://vikunja.io/pro/).
+## What we're building
 
-> [!NOTE]
-> For the development of Vikunja, we're using LLM-Assisted coding tools in various parts of the codebase.
-> Most contributions made @tink-bot are built that way.
+| Area | Direction |
+| --- | --- |
+| Household chores | Track when things were last done, when they need attention, and how much effort they take. Suggest chores that fit the energy you have. |
+| Self-care | Surface recurring tasks in useful time windows without stacking up every missed occurrence. |
+| Task breakdown | A **Too big** action that turns an overwhelming task into editable steps, each with its own effort estimate, and surfaces the next step. |
+| Functional areas | Organize tasks by household, work, homelab, or other areas independently of task type. Share responsibility where it makes sense while keeping private tasks private. |
+| Integrations | Give the UI and integrations the same API capabilities. Let integrations update or resolve their existing items without flooding Today. |
 
-## Table of contents
+## Development
 
-- [Security Reports](#security-reports)
-- [Features](#features)
-- [Docs](#docs)
-	- [Roadmap](#roadmap)
-- [Contributing](#contributing)
-- [License](#license)
-	- [Unsplash Images](#unsplash-images)
+**ADHdo itself is developed with substantial LLM assistance.** That includes the fork's own changes, not just the code inherited from Vikunja. LLM-assisted development does not mean an LLM is required to run the task manager.
 
-## Security Reports
+**Upgrades should preserve your data.** Starting with ADHdo's first baseline, schema changes should ship with migrations and upgrade tests. Updating should not require resetting your database or exporting and re-importing your tasks.
 
-If you find any security-related issues you don't want to disclose publicly, please use [the contact information on our website](https://vikunja.io/contact/#security).
+## Credits and license
 
-## Features
+ADHdo is a fork of [Vikunja](https://github.com/go-vikunja/vikunja). Most of the code is Vikunja, and the original work belongs to its [contributors and maintainers](https://github.com/go-vikunja/vikunja/graphs/contributors). Vikunja also documents its own LLM-assisted development, including contributions from [@tink-bot](https://github.com/tink-bot).
 
-See [the features page](https://vikunja.io/features/) on our website for a more exhaustive list or 
-try it on [try.vikunja.io](https://try.vikunja.io)!
+To support the **original Vikunja project and developers**, see [Vikunja project support](https://vikunja.io/support/), [Buy Me a Coffee](https://www.buymeacoffee.com/kolaente), [GitHub Sponsors](https://github.com/sponsors/kolaente), or [Vikunja stickers](https://vikunja.io/stickers).
 
-## Docs
-
-* [Installing](https://vikunja.io/docs/installing/)
-* [Build from source](https://vikunja.io/docs/build-from-sources/)
-* [Development setup](https://vikunja.io/docs/development/)
-* [Magefile](https://vikunja.io/docs/magefile/)
-* [Testing](https://vikunja.io/docs/testing/)
-
-All docs can be found on [the Vikunja home page](https://vikunja.io/docs/).
-
-### Roadmap
-
-See [the roadmap](https://my.vikunja.cloud/share/QFyzYEmEYfSyQfTOmIRSwLUpkFjboaBqQCnaPmWd/auth) (hosted on Vikunja!) for more!
-
-## Contributing
-
-Please check out the contribution guidelines on [the website](https://vikunja.io/docs/development/).
-
-## License
-
-Most of this repository is licensed under [AGPL‑3.0‑or‑later](LICENSE).
-The contents of [`desktop/`](desktop/) are licensed under
-[GPL‑3.0‑or‑later](desktop/LICENSE).
-
-### Unsplash Images
-
-Background images from Unsplash are distributed under the [Unsplash License](https://unsplash.com/license). The license requires giving credit to the photographer and Unsplash. See [Unsplash’s terms](https://unsplash.com/terms) for more information.
+Most of the repository is licensed under [AGPL-3.0-or-later](LICENSE); the desktop app is licensed under [GPL-3.0-or-later](desktop/LICENSE). Upstream background images are covered by the [Unsplash License](https://unsplash.com/license) and [Unsplash terms](https://unsplash.com/terms). For vulnerabilities in upstream Vikunja, see [Vikunja's security contact](https://vikunja.io/contact/#security).

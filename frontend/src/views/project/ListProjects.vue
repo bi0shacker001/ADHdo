@@ -29,8 +29,22 @@
 			</div>
 		</header>
 
+		<section>
+			<h2>{{ $t('functionalArea.title') }}</h2>
+			<XButton :to="{name: 'project.create', query: {area: '1'}}" icon="plus">
+				{{ $t('functionalArea.create') }}
+			</XButton>
+			<ul v-if="areas.length">
+				<li v-for="area in areas" :key="area.id">
+					<RouterLink :to="{name: 'project.index', params: {projectId: area.id}}">
+						{{ area.title }}
+					</RouterLink>
+					<span v-if="area.area_visibility === 'private'"> ({{ $t('functionalArea.privateLabel') }})</span>
+				</li>
+			</ul>
+		</section>
 		<ProjectCardGrid
-			:projects="projects"
+			:projects="ordinaryProjects"
 			:show-archived="showArchived"
 		/>
 	</div>
@@ -61,6 +75,8 @@ const projects = computed(() => {
 		? projectList.projectsArray
 		: projectList.projectsArray.filter(({is_archived}) => !is_archived)
 })
+const areas = computed(() => projects.value.filter(project => project.area_visibility))
+const ordinaryProjects = computed(() => projects.value.filter(project => !project.area_visibility))
 </script>
 
 <style lang="scss" scoped>

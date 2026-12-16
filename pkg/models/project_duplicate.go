@@ -53,6 +53,10 @@ func (pd *ProjectDuplicate) CanCreate(s *xorm.Session, a web.Auth) (canCreate bo
 		return canRead, err
 	}
 
+	if pd.Project.isPrivateArea() {
+		return false, nil
+	}
+
 	if pd.ParentProjectID == 0 { // no parent project
 		return canRead, err
 	}

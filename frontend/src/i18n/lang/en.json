@@ -1,5 +1,56 @@
 {
+  "companion": {
+    "title": "Companion",
+    "description": "An optional place to pause. Visit whenever you like.",
+    "enable": "Enable companion",
+    "disable": "Turn off companion",
+    "personality": "Tone",
+    "quiet": "Quiet",
+    "warm": "Warm",
+    "checkIn": "Take a quiet moment",
+    "quietResponse": "You can pause here for as long as you like.",
+    "warmResponse": "Glad you stopped by. Take a moment for yourself."
+  },
+  "functionalArea": {
+    "title": "Functional areas",
+    "create": "New functional area",
+    "kind": "Project or area",
+    "project": "Project",
+    "shared": "Functional area with project sharing",
+    "private": "Private functional area",
+    "privateLabel": "Private",
+    "placeholder": "Household",
+    "taskType": "Task type",
+    "ordinary": "Ordinary task",
+    "household_chore": "Household chore",
+    "self_care": "Self-care"
+  },
+  "household": {
+    "lastDone": "Last completed",
+    "condition": "Condition",
+    "conditions": {
+      "fresh": "Fresh",
+      "soon": "Soon",
+      "due": "Due"
+    },
+    "room": "Room",
+    "roomPlaceholder": "Kitchen"
+  },
   "home": {
+    "whatFitsNow": "What fits now",
+    "deadlines": "Deadlines",
+    "deadlinesLoadError": "Could not load deadlines.",
+    "noDeadlines": "No open one-time deadlines through today.",
+    "taskCatalog": "Browse all tasks",
+    "unsized": {
+      "title": "No effort yet",
+      "hint": "These can't be suggested until they have an effort. Set one, or pick a day for them.",
+      "setEffort": "Effort for {title}",
+      "effortPlaceholder": "Set effort",
+      "pickDay": "or pick a day",
+      "pickDayFor": "Day for {title}",
+      "showAll": "Show the rest"
+    },
     "welcomeNight": "Good Night {username}!",
     "welcomeNightOwl": "Hello, night owl {username}",
     "welcomeNightBurning": "Burning the midnight oil, {username}?",
@@ -35,8 +86,8 @@
     "addToHomeScreen": "Add this app to your home screen for faster access and improved experience.",
     "goToOverview": "Go to overview",
     "project": {
-      "importText": "Import your projects and tasks from other services into Vikunja:",
-      "import": "Import your data into Vikunja"
+      "importText": "Import your projects and tasks from other services into ADHdo:",
+      "import": "Import your data into ADHdo"
     }
   },
   "demo": {
@@ -49,7 +100,7 @@
     "text": "The page you requested does not exist."
   },
   "ready": {
-    "loading": "Vikunja is loading…",
+    "loading": "ADHdo is loading…",
     "errorOccured": "An error occurred:",
     "checkApiUrl": "Please check if the api url is correct.",
     "rateLimited": "The server received too many requests. Please wait a moment and reload the page.",
@@ -87,7 +138,7 @@
       "oauthRedirectedToApp": "You have been redirected to the app. You can close this tab now.",
       "desktopTryDemo": "Try the Demo",
       "desktopCustomServer": "Custom Server URL",
-      "desktopCustomServerDescription": "Enter the URL of your Vikunja server to get started.",
+      "desktopCustomServerDescription": "Enter the URL of your ADHdo server to get started.",
       "desktopWaitingForAuth": "Waiting for authentication…",
       "desktopOAuthError": "Authentication failed: {error}",
       "logout": "Logout",
@@ -240,14 +291,14 @@
         "unlinkSuccess": "The account was unlinked successfully.",
         "confirmTitle": "Link {provider} to your account",
         "confirmAccount": "Account to link:",
-        "confirmText": "Enter your password to link this {provider} account to your Vikunja account. You can then log in with either.",
+        "confirmText": "Enter your password to link this {provider} account to your ADHdo account. You can then log in with either.",
         "confirm": "Link account",
         "noSession": "You need to be logged in to link an account. Log in with your password and start linking again from the settings.",
         "backToLinkedAccounts": "Back to linked accounts"
       },
       "caldav": {
         "title": "CalDAV",
-        "howTo": "You can connect Vikunja to CalDAV clients to view and manage all your tasks from different clients. Enter this URL into your client:",
+        "howTo": "You can connect ADHdo to CalDAV clients to view and manage all your tasks from different clients. Enter this URL into your client:",
         "urlLabel": "CalDAV URL",
         "more": "More information about CalDAV in Vikunja",
         "tokens": "CalDAV Tokens",
@@ -262,7 +313,7 @@
       },
       "feeds": {
         "title": "Atom Feed",
-        "howTo": "You can subscribe to your Vikunja notifications from any Atom-compatible feed reader. Use the following URL:",
+        "howTo": "You can subscribe to your ADHdo notifications from any Atom-compatible feed reader. Use the following URL:",
         "usernameIs": "Your username for the feed is: {0}",
         "apiTokenHint": "Authenticate with an API token that has the {scope} permission. Create one in {link}.",
         "tokenTitle": "Atom feed"
@@ -302,7 +353,7 @@
       },
       "apiTokens": {
         "title": "API Tokens",
-        "general": "API tokens allow you to use Vikunja's API without user credentials.",
+        "general": "API tokens allow you to use ADHdo's API without user credentials.",
         "apiDocs": "Check out the api docs",
         "createAToken": "Create a token",
         "createToken": "Create token",
@@ -380,14 +431,14 @@
           },
           "claudeDesktop": {
             "open": "Open Customize → Connectors → Add custom connector. On Team or Enterprise, an owner adds it under Organization settings → Connectors.",
-            "url": "Name the connector Vikunja and enter this URL: {value}",
+            "url": "Name the connector ADHdo and enter this URL: {value}",
             "auth": "Set Authentication to No sign-in.",
             "header": "Under Request headers, choose authorization and paste this full value, including Bearer and the space, then add the connector: {value}",
-            "beta": "Request headers are in beta for a limited set of organizations. If this section is missing, connecting Vikunja is not available for your account yet."
+            "beta": "Request headers are in beta for a limited set of organizations. If this section is missing, connecting ADHdo is not available for your account yet."
           },
           "mistral": {
             "open": "In the sidebar on the left open Context → Connectors → Add Connector → Add Custom Connector.",
-            "url": "Name the connector Vikunja, enter this URL, and select Connect: {value}",
+            "url": "Name the connector ADHdo, enter this URL, and select Connect: {value}",
             "token": "Choose HTTP Bearer authentication and paste this token: {value}"
           },
           "chatgpt": {
@@ -402,7 +453,7 @@
       }
     },
     "deletion": {
-      "title": "Delete your Vikunja Account",
+      "title": "Delete your ADHdo Account",
       "text1": "The deletion of your account is permanent and cannot be undone. We will delete all your projects, tasks and everything associated with it.",
       "text2": "To proceed, please enter your password. You will receive an email with further instructions.",
       "text3": "To proceed, please press the button below. You will receive an email with further instructions.",
@@ -410,7 +461,7 @@
       "requestSuccess": "The request was successful. You'll receive an email with further instructions.",
       "passwordRequired": "Please enter your password.",
       "confirmSuccess": "You've successfully confirmed the deletion of your account. We will delete your account in three days.",
-      "scheduled": "We will delete your Vikunja account at {date} ({dateSince}).",
+      "scheduled": "We will delete your ADHdo account at {date} ({dateSince}).",
       "scheduledCancel": "To cancel the deletion of your account, click here.",
       "scheduledCancelText": "To cancel the deletion of your account, please enter your password below:",
       "scheduledCancelButton": "To cancel the deletion of your account, please press the button below:",
@@ -418,12 +469,12 @@
       "scheduledCancelSuccess": "We will not delete your account."
     },
     "export": {
-      "title": "Export your Vikunja data",
-      "description": "You can request a copy of all your Vikunja data. This includes Projects, Tasks and everything associated to them. You can import this data in any Vikunja instance through the migration function.",
+      "title": "Export your ADHdo data",
+      "description": "You can request a copy of all your ADHdo data. This includes Projects, Tasks and everything associated to them. You can import this data in any ADHdo instance through the migration function.",
       "descriptionPasswordRequired": "Please enter your password to proceed:",
-      "request": "Request a copy of my Vikunja Data",
-      "success": "You've successfully requested your Vikunja Data! We will send you an email once it's ready to download.",
-      "downloadTitle": "Download your exported Vikunja data",
+      "request": "Request a copy of my ADHdo Data",
+      "success": "You've successfully requested your ADHdo Data! We will send you an email once it's ready to download.",
+      "downloadTitle": "Download your exported ADHdo data",
       "ready": "Your export is ready to download. You can download it until {0}.",
       "requestNew": "Request another export"
     }
@@ -517,7 +568,7 @@
       "links": {
         "title": "Share Links",
         "what": "What is a share link?",
-        "explanation": "Share Links allow you to easily share a project with other users who don't have an account on Vikunja.",
+        "explanation": "Share Links allow you to easily share a project with other users who don't have an account on ADHdo.",
         "create": "Create a link share",
         "name": "Name (optional)",
         "namePlaceholder": "e.g. Lorem Ipsum",
@@ -814,19 +865,44 @@
     }
   },
   "migrate": {
+    "marvin": {
+      "title": "Preview Amazing Marvin task records",
+      "description": "Review recognized task records on this device before importing. The preview keeps scheduled dates separate from deadlines.",
+      "limits": "Choose a JSON task record or a JSON array of records. This preview reads up to 5 MiB and displays up to 20 task titles. It does not upload, create or restore tasks.",
+      "supportedFields": "Preview fields: title, completion status, due date, scheduled date and whether a note exists.",
+      "unsupportedFields": "Outside this preview: project and category links, note content, labels, subtasks, dependencies, recurrence, reminders, attachments, duration and settings. Duration is never converted to effort points.",
+      "file": "Choose a JSON file",
+      "useCsv": "Open the CSV importer",
+      "summary": "{tasks} tasks recognized, {skipped} task records skipped, {other} other records skipped, {fields} additional task field occurrences outside the preview.",
+      "sample": "First {count} recognized tasks",
+      "completed": "Completed",
+      "scheduledDate": "Scheduled date",
+      "notePresent": "Has a note",
+      "taskTitle": "Task title",
+      "yes": "Yes",
+      "no": "No",
+      "errors": {
+        "compressed": "Create an uncompressed JSON export in Marvin before previewing.",
+        "tooLarge": "This file exceeds the 5 MiB preview limit.",
+        "tooManyRecords": "This file has more than 10,000 records.",
+        "invalidJson": "This file could not be read as JSON.",
+        "unsupportedShape": "No supported Marvin task record structure was found. The backup wrapper may require a different importer.",
+        "readFailed": "This file could not be opened."
+      }
+    },
     "title": "Import from other services",
-    "titleService": "Import your data from {name} into Vikunja",
+    "titleService": "Import your data from {name} into ADHdo",
     "description": "Click on the logo of one of the third-party services below to get started.",
-    "descriptionDo": "Vikunja will import all lists, tasks, notes, reminders and files you have access to.",
-    "authorize": "To authorize Vikunja to access your {name} Account, click the button below.",
+    "descriptionDo": "ADHdo will import all lists, tasks, notes, reminders and files you have access to.",
+    "authorize": "To authorize ADHdo to access your {name} Account, click the button below.",
     "getStarted": "Get Started",
     "inProgress": "Importing in progress…",
     "alreadyMigrated1": "It looks like you've already imported your stuff from {name} at {date}.",
     "alreadyMigrated2": "Importing again is possible, but might create duplicates. Are you sure?",
     "confirm": "I am sure, please start migrating now!",
-    "importUpload": "To import data from {name} into Vikunja, click the button below to select a file.",
+    "importUpload": "To import data from {name} into ADHdo, click the button below to select a file.",
     "upload": "Upload file",
-    "migrationStartedWillReciveEmail": "Vikunja will now import your lists/projects, tasks, notes, reminders and files from {service}. As this will take a while, we will send you an email once done. You can close this window now.",
+    "migrationStartedWillReciveEmail": "ADHdo will now import your lists/projects, tasks, notes, reminders and files from {service}. As this will take a while, we will send you an email once done. You can close this window now.",
     "migrationFinished": "The import from {service} has finished. Everything it imported is now available in your projects.",
     "migrationFailed": "The import from {service} failed: {reason}",
     "failure": {
@@ -838,8 +914,8 @@
     },
     "migrationInProgress": "A migration is currently in progress. Please wait until it is done.",
     "credentials": {
-      "description": "Enter the address of your {name} instance and how Vikunja should log in. Vikunja imports all projects and boards you have access to; the credentials are only used for this import and are not stored.",
-      "descriptionTokenOnly": "Enter the address of your {name} instance and an API key. Vikunja imports all projects and boards you have access to; the API key is only used for this import and is not stored.",
+      "description": "Enter the address of your {name} instance and how ADHdo should log in. ADHdo imports all projects and boards you have access to; the credentials are only used for this import and are not stored.",
+      "descriptionTokenOnly": "Enter the address of your {name} instance and an API key. ADHdo imports all projects and boards you have access to; the API key is only used for this import and is not stored.",
       "url": "{name} URL",
       "authMethod": "Log in with",
       "apiKey": "API key",
@@ -858,7 +934,7 @@
       "description": "Import tasks from a CSV file with custom column mapping.",
       "uploadDescription": "Select a CSV file to import. The file should contain task data with headers in the first row.",
       "selectFile": "Select CSV file",
-      "columnMappingDescription": "Map each column in your CSV file to a task attribute. Vikunja has auto-detected the most likely mappings. The preview below will update automatically when you change settings.",
+      "columnMappingDescription": "Map each column in your CSV file to a task attribute. ADHdo has auto-detected the most likely mappings. The preview below will update automatically when you change settings.",
       "parsingOptions": "Parsing Options",
       "delimiter": "Delimiter",
       "dateFormat": "Date Format",
@@ -918,7 +994,7 @@
     "imprint": "Imprint",
     "privacy": "Privacy Policy",
     "closeSidebar": "Close sidebar",
-    "home": "Vikunja home",
+    "home": "ADHdo home",
     "toggleChildProjects": "Toggle sub-projects",
     "main": "Main navigation",
     "savedFilters": "Saved filters"
@@ -1142,7 +1218,7 @@
       "canuse": "You can use date math to filter for relative dates.",
       "learnhow": "Check out how it works",
       "title": "Date Math",
-      "intro": "Specify relative dates which are resolved on the fly by Vikunja when applying the filter.",
+      "intro": "Specify relative dates which are resolved on the fly by ADHdo when applying the filter.",
       "expression": "Each Date Math expression starts with an anchor date, which can either be {0}, or a date string ending with {1}. This anchor date can optionally be followed by one or more maths expressions.",
       "similar": "These expressions are similar to the ones provided by {0} and {1}.",
       "add1Day": "Add one day",
@@ -1170,7 +1246,155 @@
       }
     }
   },
+  "selfCare": {
+    "title": "Self Care",
+    "description": "Your personal self-care tasks.",
+    "routineTitle": "Routine title",
+    "startWindow": "Window starts",
+    "endWindow": "Window ends",
+    "repeat": "Repeat interval",
+    "once": "Once",
+    "everyDay": "Every day",
+    "every2Days": "Every 2 days",
+    "every3Days": "Every 3 days",
+    "everyWeek": "Every week",
+    "every2Weeks": "Every 2 weeks",
+    "everyMonth": "Every month",
+    "fromTime": "From",
+    "toTime": "Until",
+    "timesHint": "The routine shows up between these times. If you miss it, it waits for the next one.",
+    "openNow": "Open now",
+    "nothingOpen": "Nothing is open right now.",
+    "allRoutines": "All routines",
+    "carryOver": "If I miss it, keep it until I do it",
+    "carryOverHint": "Off by default: a missed time just goes away and the next one starts fresh.",
+    "save": "Save private routine",
+    "saved": "Saved {title}.",
+    "invalidWindow": "Choose an end time after the start time.",
+    "windowNeeded": "Set a start and end time to include this routine in Home suggestions.",
+    "editWindow": "Edit window",
+    "editNamedWindow": "Edit window for {title}",
+    "saveWindow": "Save window",
+    "windowSaved": "Routine window saved.",
+    "windowSaveFailed": "Could not save the window. Your changes are still here.",
+    "saveFailed": "Could not save your routine. Your draft is still here.",
+    "unconfirmed": "The save could not be confirmed. Check your Self Care list before trying again.",
+    "empty": "You have no open self-care tasks.",
+    "loadError": "Could not load your self-care tasks. Refresh to try again."
+  },
   "task": {
+    "quickAdd": {
+      "showDetails": "Add details",
+      "reviewDraft": "Review draft",
+      "useDateFromTitle": "Interpret the date in the title",
+      "parsedTitle": "Will save as “{title}”. You can override the due date below.",
+      "literalTitle": "This title contains quick-add shortcuts. Expanded save keeps the title as typed. Use the fields below to set task details.",
+      "hideDetails": "Hide details",
+      "project": "Project or functional area",
+      "chooseProject": "Choose a project",
+      "description": "Description",
+      "privateAreaRequired": "Choose a private area for self-care.",
+      "saveFailed": "The task could not be saved. Your draft is still here.",
+      "saveUnconfirmed": "The save could not be confirmed. Check the project before trying again."
+    },
+    "takeOver": {
+      "open": "Take this over",
+      "note": "Note for the people who had it (optional)",
+      "notePlaceholder": "I'll do it this week since you're busy.",
+      "hint": "This makes the task yours, so it no longer shows in the plan for {people}. The note is added as a comment.",
+      "confirm": "Take it over",
+      "failed": "The task could not be taken over. Check the people on it and try again."
+    },
+    "plan": {
+      "title": "Plan today",
+      "availableFrom": "Recommended from {date}",
+      "effort": "Effort points",
+      "effortScale": "1 is a few minutes. 20 is a whole good day.",
+      "unset": "No estimate",
+      "budget": "Available effort points",
+      "submit": "Suggest tasks",
+      "loadError": "Couldn't load the plan. Try again.",
+      "used": "{used} of {budget} available points",
+      "doneToday": "{done} of {budget} points done today",
+      "dayComplete": "That's today's budget. Anything else can wait.",
+      "everyWeekday": "Use this every {day}",
+      "lowDay": "Low day",
+      "lowDayOn": "Low day: a smaller budget, just for today.",
+      "backToUsual": "Back to my usual budget",
+      "personalEffort": "This is your own value. The shared value is {effort}.",
+      "useSharedEffort": "Use the shared value",
+      "empty": "No tasks fit the current plan.",
+      "points": "1 point | {count} points",
+      "deadline": "Due {date}",
+      "complete": "Complete",
+      "skip": "Skip",
+      "claim": "Claim",
+      "claimTask": "Claim {task}",
+      "yourShare": "Your share today",
+      "more": "More suggestions",
+      "notPlanned": "Not planned today",
+      "wasDue": "Was due {date}",
+      "recommendAfter": "Recommend from",
+      "clearRecommendation": "Clear recommendation date"
+    },
+    "history": {
+      "title": "Done on"
+    },
+    "breakdown": {
+      "open": "Too big",
+      "save": "Save steps",
+      "effortForStep": "Effort for step {number}",
+      "scope": "Scope or context (optional)",
+      "scopeHint": "Add constraints or list known actions, one per bullet.",
+      "suggest": "Suggest steps",
+      "step": "Step {number}",
+      "removeStep": "Remove step {number}",
+      "moveStepUp": "Move step {number} up",
+      "moveUp": "Move up",
+      "remove": "Remove",
+      "add": "Add step",
+      "goesTo": "Goes to",
+      "goesToForStep": "Who step {number} goes to",
+      "nobodyYet": "Nobody yet",
+      "waitsFor": "Waits for",
+      "waitsForSummary": "(step {steps})",
+      "waitsForHint": "Steps can be done in any order unless one has to wait for another.",
+      "effortForStep": "Effort for step {number} (1–20)",
+      "conditionsForStep": "Conditions for step {number}",
+      "conditionsHint": "Conditions (optional)",
+      "scale": "Include any setup and cleanup time. Use a separate budget for today.",
+      "originalOverDay": "The original task may take more than a day at your good-day pace. Break it into smaller steps.",
+      "stepOverDay": "This step may take more than a day at your good-day pace. Break it into smaller actions.",
+      "stepFullDay": "The stated duration is a full day at your good-day pace.",
+      "stepUnclear": "Details are sparse. Add conditions or adjust the effort.",
+      "stepAssumptions": "Estimate factors: {signals}. Review the effort for this step.",
+      "stepSignals": {
+        "quick": "a shorter action",
+        "multiple": "multiple items or areas",
+        "detailed": "detailed work",
+        "difficult": "conditions that can slow the work"
+      },
+      "estimate": "Estimate original task",
+      "estimateResult": "Original task estimate: {effort} out of 20. Confidence: {confidence}.",
+      "assumptions": "Uses a base of 2, adds 2 per listed step ({steps}) and up to 4 for detail ({points} here).",
+      "missingContext": "The original description has no scope details. Treat this estimate as a rough reference.",
+      "unknowns": "Dependencies, time and difficulty may still be unknown.",
+      "medium": "medium",
+      "low": "low",
+      "parentEffort": "Parent effort from steps: {effort} points",
+      "ready": "Ready first",
+      "readyStep": "{step} · {effort} effort",
+      "previewOnly": "This is a draft. Closing it discards the proposal.",
+      "firstStep": {
+        "clearFirstSurface": "Put away three things from one surface ({subject}).",
+        "gatherFirstGroup": "Gather the first small group from {subject} in one place.",
+        "outlineFirst": "Write one bullet for {subject}."
+      },
+      "clarify": "Write down the outcome and identify one action you can take first.",
+      "capacity": "A draft can include at most {limit} steps. Combine actions or split the work into separate tasks.",
+      "longStep": "Shorten each step title to {limit} characters.",
+      "invalidStepEffort": "Enter a whole number from 1 to 20 for each step."
+    },
     "new": "Create a task",
     "createSuccess": "The task was successfully created.",
     "bulkCreateUnexpectedResponse": "The server returned an unexpected number of created tasks.",
@@ -1192,7 +1416,12 @@
       "noTasks": "Nothing to do — Have a nice day!",
       "filterByLabel": "Filtering by label {label}",
       "clearLabelFilter": "Clear label filter",
-      "savedFilterIgnored": "Your saved homepage filter is not applied while viewing tasks by label."
+      "savedFilterIgnored": "Your saved homepage filter is not applied while viewing tasks by label.",
+      "groupBy": "Group tasks by",
+      "groupBy_room": "Rooms",
+      "groupBy_area": "Areas",
+      "noRoom": "No room",
+      "noArea": "No area"
     },
     "detail": {
       "chooseDueDate": "Click here to set a due date",
@@ -1425,12 +1654,12 @@
     },
     "quickAddMagic": {
       "hint": "Use magic prefixes to define due dates, assignees and other task properties.",
-      "quickEntryHint": "Use magic prefixes for dates, labels & more. Open the main Vikunja app and check the tooltip on the task input for more details.",
+      "quickEntryHint": "Use magic prefixes for dates, labels & more. Open the main ADHdo app and check the tooltip on the task input for more details.",
       "title": "Quick Add Magic",
       "intro": "When creating a task, you can use special keywords to directly add attributes to the newly created task. This allows to add commonly used attributes to tasks much faster.",
       "multiple": "You can use this multiple times.",
       "label1": "To add a label, simply prefix the name of the label with {prefix}.",
-      "label2": "Vikunja will first check if the label already exist and create it if not.",
+      "label2": "ADHdo will first check if the label already exist and create it if not.",
       "label3": "To use spaces, simply add a \" or ' around the label name.",
       "label4": "For example: {prefix}\"Label with spaces\".",
       "priority1": "To set a task's priority, add a number 1-5, prefixed with a {prefix}.",
@@ -1567,7 +1796,7 @@
     }
   },
   "update": {
-    "available": "A new version of Vikunja is available.",
+    "available": "A new version of ADHdo is available.",
     "do": "Refresh"
   },
   "menu": {
@@ -1584,12 +1813,12 @@
     "views": "Views"
   },
   "apiConfig": {
-    "url": "Vikunja URL",
+    "url": "ADHdo URL",
     "urlPlaceholder": "eg. https://localhost:3456",
     "change": "change",
-    "use": "Using Vikunja installation at {0}",
-    "error": "Could not find or use Vikunja installation at \"{domain}\". Please check if the url has the correct format and you can reach it when accessing it directly and try again.",
-    "success": "Using Vikunja installation at \"{domain}\".",
+    "use": "Using ADHdo installation at {0}",
+    "error": "Could not find or use ADHdo installation at \"{domain}\". Please check if the url has the correct format and you can reach it when accessing it directly and try again.",
+    "success": "Using ADHdo installation at \"{domain}\".",
     "urlRequired": "A url is required."
   },
   "loadingError": {
@@ -1612,7 +1841,7 @@
   },
   "quickActions": {
     "title": "Search and quick actions",
-    "notLoggedIn": "Please log in to the main Vikunja window first.",
+    "notLoggedIn": "Please log in to the main ADHdo window first.",
     "commands": "Commands",
     "placeholder": "Type a command or search…",
     "hint": "You can use {project} to limit the search to a project. Combine {project} or {label} (labels) with a search query to search for a task with these labels or on that project. Use {assignee} to only search for teams. Searching for a number finds the task with that number, either the one shown on the task or the one in its URL.",
@@ -1769,14 +1998,14 @@
     "14201": "Planka rejected the provided credentials. Check the URL and the API key or username and password.",
     "14202": "The Planka account requires an extra login step (two-factor code or accepting the terms). Log in to Planka in the browser once, or use an API key instead of username and password.",
     "14203": "A Planka URL and either an API key or username and password are required.",
-    "14204": "Could not reach a Planka API at the given URL. Check the URL and that Vikunja can reach the instance.",
-    "14205": "The Planka URL points to a private or local network address, which Vikunja blocks by default. An administrator can allow it by setting outgoingrequests.allownonroutableips to true.",
+    "14204": "Could not reach a Planka API at the given URL. Check the URL and that ADHdo can reach the instance.",
+    "14205": "The Planka URL points to a private or local network address, which ADHdo blocks by default. An administrator can allow it by setting outgoingrequests.allownonroutableips to true.",
     "14301": "Kaneo rejected the API key.",
     "14302": "Enter a Kaneo instance URL and API key.",
     "14303": "The URL did not return a Kaneo workspace list.",
-    "14304": "The Kaneo instance resolves to a private or local address blocked by Vikunja's outgoing request settings.",
-    "14305": "Vikunja could not reach the Kaneo instance.",
-    "15002": "This account at the identity provider is already linked to another Vikunja account.",
+    "14304": "The Kaneo instance resolves to a private or local address blocked by ADHdo's outgoing request settings.",
+    "14305": "ADHdo could not reach the Kaneo instance.",
+    "15002": "This account at the identity provider is already linked to another ADHdo account.",
     "15003": "You already linked an account of this provider. Unlink it first.",
     "15004": "This linked account does not exist."
   },

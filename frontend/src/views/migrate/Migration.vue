@@ -26,6 +26,9 @@
 				</RouterLink>
 			</div>
 		</div>
+		<p class="mbs-4">
+			<RouterLink :to="{name: 'migrate.marvin'}">{{ $t('migrate.marvin.title') }}</RouterLink>
+		</p>
 	</div>
 </template>
 

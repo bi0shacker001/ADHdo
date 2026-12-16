@@ -31,6 +31,10 @@ const navigationItems = computed(() => {
 			routeName: 'user.settings.general',
 		},
 		{
+			title: t('companion.title'),
+			routeName: 'user.settings.companion',
+		},
+		{
 			title: t('user.settings.newPasswordTitle'),
 			routeName: 'user.settings.password-update',
 			condition: isLocalUser.value,

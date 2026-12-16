@@ -59,7 +59,7 @@ test.describe('Linked accounts', () => {
 			const {token} = await login(page, apiContext, otherUser)
 			await gotoUserSettings(page, 'linked-accounts')
 			await linkDexAccount(page)
-			await expect(page.getByText('This account at the identity provider is already linked to another Vikunja account.', {exact: true})).toBeVisible()
+			await expect(page.getByText('This account at the identity provider is already linked to another ADHdo account.', {exact: true})).toBeVisible()
 			await expect(page.locator('#linkIdentityPassword')).toHaveCount(0)
 			await expect(page.getByRole('link', {name: 'Back to linked accounts', exact: true})).toBeVisible()
 			expect(await listIdentities(apiContext, token)).toHaveLength(0)

@@ -53,6 +53,12 @@ const router = createRouter({
 			component: () => import('@/views/Home.vue'),
 		},
 		{
+			path: '/self-care',
+			name: 'tasks.self-care',
+			component: () => import('@/views/tasks/SelfCare.vue'),
+			meta: {requiresUserAccount: true},
+		},
+		{
 			path: '/:pathMatch(.*)*',
 			name: 'not-found',
 			component: NotFoundComponent,
@@ -145,6 +151,11 @@ const router = createRouter({
 					component: () => import('@/views/user/settings/EmailUpdate.vue'),
 				},
 				{
+					path: '/user/settings/companion',
+					name: 'user.settings.companion',
+					component: () => import('@/views/user/settings/CompanionSettings.vue'),
+				},
+				{
 					path: '/user/settings/general',
 					name: 'user.settings.general',
 					component: () => import('@/views/user/settings/General.vue'),
@@ -208,6 +219,11 @@ const router = createRouter({
 					component: () => import('@/views/migrate/MigrationCSV.vue'),
 				},
 				{
+					path: '/migrate/marvin',
+					name: 'migrate.marvin',
+					component: () => import('@/views/migrate/MigrationMarvin.vue'),
+				},
+				{
 					path: '/migrate/:service',
 					name: 'migrate.service',
 					component: () => import('@/views/migrate/MigrationHandler.vue'),
@@ -236,6 +252,12 @@ const router = createRouter({
 			name: 'task.detail',
 			component: () => import('@/views/tasks/TaskDetailView.vue'),
 			props: route => ({ taskId: Number(route.params.id as string) }),
+		},
+		{
+			path: '/tasks/catalog',
+			name: 'tasks.catalog',
+			component: UpcomingTasks,
+			props: {grouped: true},
 		},
 		{
 			path: '/tasks/by/upcoming',
@@ -639,6 +661,10 @@ router.beforeEach(async (to, from) => {
 	const authStore = useAuthStore()
 
 	await authStore.checkAuth()
+
+	if (to.meta.requiresUserAccount && authStore.authLinkShare) {
+		return {name: 'not-found'}
+	}
 
 	if (to.meta?.requiresAdminPanel) {
 		// Also awaits config hydration, so the license check doesn't race the empty default.

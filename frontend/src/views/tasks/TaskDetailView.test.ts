@@ -12,6 +12,8 @@ const sdk = vi.hoisted(() => ({
 	projectViewTasksList: vi.fn(async () => ({data: {items: []}})),
 	projectViewBucketsTasksList: vi.fn(async () => ({data: {items: []}})),
 	bucketsList: vi.fn(async () => ({data: {items: []}})),
+	taskMyEffortRead: vi.fn(async () => ({data: {effort: null as number | null, default: null as number | null, personal: false, sets_default: true}})),
+	taskMyEffortUpdate: vi.fn(),
 }))
 vi.mock('@/client/generated', () => sdk)
 const message = vi.hoisted(() => ({error: vi.fn(), success: vi.fn()}))
@@ -28,6 +30,7 @@ vi.mock('@/i18n/lang/en.json', () => ({default: {}}))
 
 import {ApiError} from '@/client/problem'
 import BaseButton from '@/components/base/BaseButton.vue'
+import TaskEffortInput from '@/components/tasks/partials/TaskEffortInput.vue'
 import ProjectInTrashNotice from '@/components/project/ProjectInTrashNotice.vue'
 import TaskInTrashNotice from '@/components/tasks/partials/TaskInTrashNotice.vue'
 import {mapTaskEverywhere} from '@/client/queries/taskCache'
@@ -36,6 +39,7 @@ import EditLabels from '@/components/tasks/partials/EditLabels.vue'
 import PercentDoneSelect from '@/components/tasks/partials/PercentDoneSelect.vue'
 import Datepicker from '@/components/input/Datepicker.vue'
 import RelatedTasks from '@/components/tasks/partials/RelatedTasks.vue'
+import TaskBreakdown from './TaskBreakdown.vue'
 import TaskDetailView from './TaskDetailView.vue'
 
 enableAutoUnmount(afterEach)
@@ -312,6 +316,7 @@ describe('TaskDetailView property sidebar', () => {
 
 		expect(wrapper.find('.property-due-date').exists()).toBe(true)
 		expect(wrapper.find('.property-labels').exists()).toBe(true)
+		expect(wrapper.findComponent(TaskBreakdown).exists()).toBe(true)
 		expect(wrapper.find('.property-due-date').classes()).not.toContain('is-set')
 	})
 
@@ -324,6 +329,7 @@ describe('TaskDetailView property sidebar', () => {
 		expect(wrapper.find('.property-labels').exists()).toBe(false)
 		expect(wrapper.find('.property-priority').exists()).toBe(false)
 		expect(wrapper.find('.sidebar-toolbar').exists()).toBe(false)
+		expect(wrapper.findComponent(TaskBreakdown).props('canWrite')).toBe(false)
 	})
 
 	it.each([
@@ -337,5 +343,76 @@ describe('TaskDetailView property sidebar', () => {
 		const wrapper = await mountDetail(1, {stubs: renderButtons})
 
 		expect(wrapper.find('.property-repeat .property-value-button').text()).toBe(summary)
+	})
+})
+
+describe('Household cadence in task details', () => {
+	it('shows last completion and a condition word, not a date, for a read-only flexible chore', async () => {
+		sdk.tasksRead.mockResolvedValueOnce({data: serverTask(1, {
+			task_type: 'household_chore',
+			done_at: '2026-03-07T15:00:00Z',
+			repeat_after: 86_400,
+			repeat_mode: 2,
+			recommend_after: '2026-03-10T15:00:00Z',
+			max_permission: 0,
+		})})
+		const wrapper = await mountDetail()
+		expect(wrapper.get('.property-household-last-done time').attributes('datetime')).toBe('2026-03-07T15:00:00.000Z')
+		expect(wrapper.get('.property-household-condition').text()).toContain('household.conditions.due')
+		expect(wrapper.find('.property-household-condition time').exists()).toBe(false)
+	})
+
+	it('shows a condition word for a fixed repeating chore too', async () => {
+		sdk.tasksRead.mockResolvedValueOnce({data: serverTask(1, {
+			task_type: 'household_chore',
+			done_at: '2026-03-07T15:00:00Z',
+			repeat_after: 86_400,
+			repeat_mode: 0,
+		})})
+		const wrapper = await mountDetail()
+		expect(wrapper.find('.property-household-last-done').exists()).toBe(true)
+		expect(wrapper.get('.property-household-condition').text()).toContain('household.conditions.due')
+	})
+
+	it('shows the room of a chore', async () => {
+		sdk.tasksRead.mockResolvedValueOnce({data: serverTask(1, {task_type: 'household_chore', room: 'Kitchen', max_permission: 0})})
+		const wrapper = await mountDetail()
+		expect((wrapper.get('.property-room input').element as HTMLInputElement).value).toBe('Kitchen')
+	})
+
+	it('has no room row for an ordinary task without a room', async () => {
+		sdk.tasksRead.mockResolvedValueOnce({data: serverTask(1, {task_type: 'ordinary', max_permission: 0})})
+		const wrapper = await mountDetail()
+		expect(wrapper.find('.property-room').exists()).toBe(false)
+	})
+
+	it.each(['ordinary', 'self_care'])('omits household history for a %s task', async taskType => {
+		sdk.tasksRead.mockResolvedValueOnce({data: serverTask(1, {
+			task_type: taskType,
+			done_at: '2026-03-07T15:00:00Z',
+			repeat_after: 86_400,
+			repeat_mode: 2,
+		})})
+		const wrapper = await mountDetail()
+		expect(wrapper.find('.property-household-last-done').exists()).toBe(false)
+		expect(wrapper.find('.property-household-condition').exists()).toBe(false)
+	})
+})
+
+describe('Per-person effort in task details', () => {
+	it('shows your own effort with the shared value beside it', async () => {
+		sdk.tasksRead.mockResolvedValueOnce({data: serverTask(1, {effort: 4})})
+		sdk.taskMyEffortRead.mockResolvedValueOnce({data: {effort: 9, default: 4, personal: true, sets_default: false}})
+		const wrapper = await mountDetail()
+		expect(wrapper.findComponent(TaskEffortInput).props('modelValue')).toBe(9)
+		expect(wrapper.get('.property-effort').text()).toContain('task.plan.personalEffort')
+	})
+
+	it('shows the shared effort when you have no value of your own', async () => {
+		sdk.tasksRead.mockResolvedValueOnce({data: serverTask(1, {effort: 4})})
+		sdk.taskMyEffortRead.mockResolvedValueOnce({data: {effort: 4, default: 4, personal: false, sets_default: true}})
+		const wrapper = await mountDetail()
+		expect(wrapper.findComponent(TaskEffortInput).props('modelValue')).toBe(4)
+		expect(wrapper.get('.property-effort').text()).not.toContain('task.plan.personalEffort')
 	})
 })

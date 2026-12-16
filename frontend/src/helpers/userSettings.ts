@@ -15,6 +15,10 @@ import {RELATION_KIND} from '@/types/IRelationKind'
 import {REMINDER_PERIOD_RELATIVE_TO_TYPES} from '@/types/IReminderPeriodRelativeTo'
 
 export interface FrontendSettings {
+	companion?: {
+		enabled: boolean
+		personality: 'quiet' | 'warm'
+	}
 	play_sound_when_done: boolean
 	quick_add_magic_mode: PrefixMode
 	color_schema: BasicColorSchema
@@ -36,6 +40,12 @@ export interface FrontendSettings {
 	quick_add_default_reminders: {relative_period?: number}[]
 	time_tracking_default_start?: string
 	default_due_time?: string
+	// Effort budget per weekday, keyed by Date.getDay() (0 = Sunday).
+	effort_budgets?: Partial<Record<string, number>> | null
+	// A budget change that applies to one day only.
+	effort_budget_today?: {date: string, budget: number, low?: boolean} | null
+	// How the task catalog groups tasks: by room (the default) or by functional area.
+	task_grouping?: 'room' | 'area'
 }
 
 export function taskRemindersFromSettings(
@@ -88,7 +98,7 @@ export function defaultFrontendSettings(): FrontendSettings {
 		background_brightness: null,
 		always_show_bucket_task_count: false,
 		show_kanban_card_updated: false,
-		show_last_viewed: true,
+		show_last_viewed: false,
 		sidebar_width: null,
 		comment_sort_order: 'asc',
 		filter_editor_mode: 'simple',

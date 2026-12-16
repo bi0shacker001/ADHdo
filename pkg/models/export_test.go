@@ -17,9 +17,12 @@
 package models
 
 import (
+	"archive/zip"
 	"bytes"
 	"encoding/json"
+	"io"
 	"os"
+	"strconv"
 	"testing"
 	"time"
 
@@ -173,4 +176,121 @@ func TestReplaceExportFileID(t *testing.T) {
 		require.NoError(t, s.Commit())
 		db.AssertExists(t, "users", map[string]interface{}{"id": 1, "export_file_id": 1}, false)
 	})
+}
+
+func TestPersonalExportKeepsSelfCarePrivate(t *testing.T) {
+	db.LoadAndAssertFixtures(t)
+	files.InitTestFileFixtures(t)
+	notifications.Fake()
+	t.Cleanup(notifications.Unfake)
+
+	s := db.NewSession()
+	defer s.Close()
+	accounts := make([]*user.User, 2)
+	privateAreas := make([]Project, len(accounts))
+	routines := make([]Task, len(accounts))
+	privateFiles := make([]*files.File, len(accounts))
+	orphanAttachments := make([]TaskAttachment, len(accounts))
+	recommendAfter := time.Date(2026, time.December, 9, 14, 0, 0, 0, time.UTC)
+	for i := range accounts {
+		account, err := user.GetUserByID(s, int64(i+1))
+		require.NoError(t, err)
+		accounts[i] = account
+
+		title := []string{"Synthetic private area A", "Synthetic private area B"}[i]
+		privateAreas[i] = Project{Title: title, OwnerID: account.ID, AreaVisibility: AreaVisibilityPrivate}
+		require.NoError(t, CreateProject(s, &privateAreas[i], account, false, false))
+
+		effort := 2 + i
+		routines[i] = Task{
+			Title:          title + " routine",
+			ProjectID:      privateAreas[i].ID,
+			CreatedByID:    account.ID,
+			TaskType:       TaskTypeSelfCare,
+			Effort:         &effort,
+			RecommendAfter: &recommendAfter,
+			RepeatAfter:    86400,
+		}
+		_, err = s.Insert(&routines[i])
+		require.NoError(t, err)
+
+		file, err := files.CreateWithSession(s, bytes.NewReader([]byte(title)), title+".txt", uint64(len(title)), account)
+		require.NoError(t, err)
+		privateFiles[i] = file
+		_, err = s.Insert(&TaskAttachment{TaskID: routines[i].ID, FileID: file.ID, CreatedByID: account.ID})
+		require.NoError(t, err)
+		orphanAttachments[i] = TaskAttachment{TaskID: routines[i].ID, FileID: 9999, CreatedByID: account.ID}
+		_, err = s.Insert(&orphanAttachments[i])
+		require.NoError(t, err)
+	}
+
+	shared := Project{Title: "Synthetic shared household", OwnerID: accounts[0].ID, AreaVisibility: AreaVisibilityProject}
+	require.NoError(t, CreateProject(s, &shared, accounts[0], false, false))
+	_, err := s.Insert(&ProjectUser{ProjectID: shared.ID, UserID: accounts[1].ID, Permission: PermissionWrite})
+	require.NoError(t, err)
+	chore := Task{Title: "Synthetic household task", ProjectID: shared.ID, CreatedByID: accounts[1].ID, TaskType: TaskTypeHouseholdChore}
+	_, err = s.Insert(&chore)
+	require.NoError(t, err)
+	require.NoError(t, s.Commit())
+
+	for i, account := range accounts {
+		require.NoError(t, handleUserDataExport(t, account))
+		metadata := db.NewReadSession()
+		exporter, err := user.GetUserByID(metadata, account.ID)
+		require.NoError(t, err)
+		archive, err := GetUserDataExportFile(metadata, exporter)
+		metadata.Close()
+		require.NoError(t, err)
+		require.NoError(t, OpenUserDataExportFile(archive))
+		contents, err := io.ReadAll(archive.File)
+		require.NoError(t, archive.File.Close())
+		require.NoError(t, err)
+
+		reader, err := zip.NewReader(bytes.NewReader(contents), int64(len(contents)))
+		require.NoError(t, err)
+		data, err := reader.Open("data.json")
+		require.NoError(t, err)
+		var exported []ProjectWithTasksAndBuckets
+		err = json.NewDecoder(data).Decode(&exported)
+		require.NoError(t, data.Close())
+		require.NoError(t, err)
+
+		projects := make(map[int64]*ProjectWithTasksAndBuckets)
+		tasks := make(map[int64]*TaskWithComments)
+		for j := range exported {
+			project := &exported[j]
+			projects[project.ID] = project
+			for _, task := range project.Tasks {
+				tasks[task.ID] = task
+			}
+		}
+		assert.NotContains(t, projects, privateAreas[1-i].ID)
+		assert.NotContains(t, tasks, routines[1-i].ID)
+		require.Contains(t, projects, privateAreas[i].ID)
+		assert.Equal(t, AreaVisibilityPrivate, projects[privateAreas[i].ID].AreaVisibility)
+		require.Contains(t, tasks, routines[i].ID)
+		routine := tasks[routines[i].ID]
+		assert.Equal(t, TaskTypeSelfCare, routine.TaskType)
+		require.NotNil(t, routine.Effort)
+		assert.Equal(t, *routines[i].Effort, *routine.Effort)
+		require.NotNil(t, routine.RecommendAfter)
+		assert.True(t, routine.RecommendAfter.Equal(recommendAfter))
+		assert.EqualValues(t, 86400, routine.RepeatAfter)
+		require.Len(t, routine.Attachments, 1)
+		require.NotNil(t, routine.Attachments[0].File)
+		assert.Equal(t, privateFiles[i].ID, routine.Attachments[0].File.ID)
+		attachment, err := reader.Open("files/" + strconv.FormatInt(privateFiles[i].ID, 10))
+		require.NoError(t, err)
+		payload, err := io.ReadAll(attachment)
+		require.NoError(t, attachment.Close())
+		require.NoError(t, err)
+		assert.Equal(t, privateAreas[i].Title, string(payload))
+		_, err = reader.Open("files/" + strconv.FormatInt(privateFiles[1-i].ID, 10))
+		require.ErrorIs(t, err, os.ErrNotExist)
+		_, err = reader.Open("files/9999")
+		require.ErrorIs(t, err, os.ErrNotExist)
+		db.AssertExists(t, "task_attachments", map[string]interface{}{"id": orphanAttachments[i].ID, "file_id": 9999}, false)
+		require.Contains(t, tasks, chore.ID)
+		assert.Equal(t, TaskTypeHouseholdChore, tasks[chore.ID].TaskType)
+	}
 }

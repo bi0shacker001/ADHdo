@@ -56,6 +56,8 @@ func GetTables() []interface{} {
 		&Label{},
 		&LabelTask{},
 		&TaskReminder{},
+		&TaskCompletion{},
+		&TaskUserEffort{},
 		&LinkSharing{},
 		&TaskRelation{},
 		&TaskAttachment{},

@@ -250,8 +250,15 @@ func toExportProjects(projects []*ProjectWithTasksAndBuckets) []*exportProject {
 	for _, p := range projects {
 		ep := &exportProject{ProjectWithTasksAndBuckets: p}
 		for _, t := range p.Tasks {
+			task := *t
+			task.Attachments = nil
+			for _, attachment := range t.Attachments {
+				if attachment.File != nil {
+					task.Attachments = append(task.Attachments, attachment)
+				}
+			}
 			et := &exportTask{
-				TaskWithComments: t,
+				TaskWithComments: &task,
 				RelatedTasks:     make(map[RelationKind][]*exportTaskReference, len(t.RelatedTasks)),
 			}
 			for kind, related := range t.RelatedTasks {
@@ -445,6 +452,14 @@ func exportTaskAttachments(s *xorm.Session, wr *zip.Writer, taskIDs []int64) (er
 
 	attachmentFiles := make(map[int64]io.ReadCloser)
 	for _, ta := range tas {
+		// A stale attachment row can refer to a deleted file metadata record.
+		if ta.File == nil {
+			log.Warningf("Skipping attachment %d from user export: file metadata %d is missing", ta.ID, ta.FileID)
+			continue
+		}
+		if _, exists := attachmentFiles[ta.FileID]; exists {
+			continue
+		}
 		err = ta.File.LoadFileByID()
 		if err != nil {
 			if files.IsErrFileDoesNotExist(err) {

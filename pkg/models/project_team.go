@@ -107,6 +107,10 @@ func (tl *TeamProject) Create(s *xorm.Session, a web.Auth) (err error) {
 		return err
 	}
 
+	if l.isPrivateArea() {
+		return ErrGenericForbidden{}
+	}
+
 	// Check if the team is already on the project
 	exists, err := s.Where("team_id = ?", tl.TeamID).
 		And("project_id = ?", tl.ProjectID).

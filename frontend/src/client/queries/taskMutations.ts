@@ -25,6 +25,7 @@ import {
 	type Bucket,
 } from '@/client/generated'
 import {assertClientRequestContext, captureClientRequestContext} from '@/client/requestContext'
+import type {PlanningTask} from './taskPlan'
 import {contextMutationOptions} from './contextMutation'
 import {normalizeTask, taskKeys, type PaginatedTaskResponse, type TaskResponse} from './tasks'
 import {bucketKeys, kanbanKeys, normalizeBucket, type BoardData} from './kanban'
@@ -63,12 +64,19 @@ const writableFields = [
 	'cover_image_attachment_id',
 ] as const satisfies readonly (keyof TaskWritable)[]
 
-export function taskWriteBody(task: Task): TaskWritable {
-	const body: TaskWritable = Object.fromEntries(
+export type TaskType = 'ordinary' | 'household_chore' | 'self_care'
+
+export type TypedTask = PlanningTask & {task_type?: TaskType}
+type TypedTaskWritable = TaskWritable & Pick<TypedTask, 'task_type' | 'effort' | 'recommend_after' | 'room'>
+
+export function taskWriteBody(task: TypedTask): TypedTaskWritable {
+	const body: TypedTaskWritable = Object.fromEntries(
 		writableFields
 			.filter(field => task[field] !== undefined)
 			.map(field => [field, task[field]]),
 	)
+	if (task.effort != null) body.effort = task.effort
+	if (task.recommend_after != null) body.recommend_after = task.recommend_after
 	if (body.title !== undefined) body.title = body.title.trim()
 	if (body.hex_color !== undefined) body.hex_color = colorFromHex(body.hex_color)
 	for (const field of ['due_date', 'start_date', 'end_date'] as const) {
@@ -78,10 +86,13 @@ export function taskWriteBody(task: Task): TaskWritable {
 		...reminder,
 		reminder: reminder.reminder === '' ? API_ZERO_DATE : reminder.reminder,
 	}))
+	if (task.task_type !== undefined) body.task_type = task.task_type
+	// An empty room clears it on the server; leaving the field out keeps it.
+	if (task.room !== undefined) body.room = task.room?.trim() ?? ''
 	return body
 }
 
-function taskPatchBody(task: Task): JsonPatchOp[] {
+function taskPatchBody(task: TypedTask): JsonPatchOp[] {
 	return Object.entries(taskWriteBody(task)).map(([field, value]) => ({op: 'add', path: `/${field}`, value}))
 }
 
@@ -148,7 +159,7 @@ function cachedViewBuckets(client: QueryClient, project: number, view: number) {
 
 export function createTaskMutationOptions() {
 	return contextMutationOptions({
-		mutationFn: async (task: Task & Required<Pick<Task, 'project_id'>>) => (await tasksCreate({
+		mutationFn: async (task: TypedTask & Required<Pick<Task, 'project_id'>>) => (await tasksCreate({
 			path: {project: task.project_id},
 			body: taskWriteBody(task),
 		})).data,
@@ -159,7 +170,7 @@ export function createTaskMutationOptions() {
 
 export function updateTaskMutationOptions(optimistic = false) {
 	return contextMutationOptions({
-		mutationFn: async (task: Task & Required<Pick<Task, 'id'>>) => (await patchTasksRead({
+		mutationFn: async (task: TypedTask & Required<Pick<Task, 'id'>>) => (await patchTasksRead({
 			path: {task: task.id},
 			body: taskPatchBody(task),
 		})).data,
@@ -185,7 +196,7 @@ export function deleteTaskMutationOptions() {
 
 export function bulkCreateTasksMutationOptions() {
 	return contextMutationOptions({
-		mutationFn: async (input: Task[]) => {
+		mutationFn: async (input: TypedTask[]) => {
 			const context = captureClientRequestContext()
 			const tasks: (Task | null)[] = Array(input.length).fill(null)
 			let error: unknown = null

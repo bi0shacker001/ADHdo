@@ -166,6 +166,14 @@ func (share *LinkSharing) Create(s *xorm.Session, a web.Auth) (err error) {
 		return
 	}
 
+	project, err := GetProjectSimpleByID(s, share.ProjectID)
+	if err != nil {
+		return err
+	}
+	if project.isPrivateArea() {
+		return ErrGenericForbidden{}
+	}
+
 	share.SharedByID = a.GetID()
 	hash, err := utils.CryptoRandomString(40)
 	if err != nil {
