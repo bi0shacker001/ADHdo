@@ -59,7 +59,12 @@ assert all(item["id"] != window["id"] for item in call(routine_plan, token=membe
 parent = call(f"{private_path}/tasks", "POST", {"title": "Synthetic parent", "effort": 5}, owner, (201,))
 task = f"/api/v2/tasks/{parent['id']}"
 breakdown = f"{task}/breakdown"
-call(breakdown, "POST", {"steps": [{"title": f"{prefix} Step {i}", "effort": points} for i, points in enumerate(range(2, 9), 1)]}, owner, (201,))
+# Steps are independent unless they say what they wait for, so chain them to check that a
+# waiting step stays out of the plan until the one before it is done.
+steps = [{"title": f"{prefix} Step {i}", "effort": points} for i, points in enumerate(range(2, 9), 1)]
+for index in range(1, len(steps)):
+    steps[index]["depends_on"] = [index - 1]
+call(breakdown, "POST", {"steps": steps}, owner, (201,))
 summary = call(breakdown, token=owner)
 assert summary["effort"] == 35 and summary["has_steps"]
 call(breakdown, token=member, wanted=(403, 404))
