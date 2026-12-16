@@ -178,8 +178,11 @@ func TestSelfCareSectionIsScopedToSignedInAccount(t *testing.T) {
 		search := adminReq(t, e, http.MethodGet, section+"&q="+url.QueryEscape(titles[1-i]), account, "")
 		require.Equal(t, http.StatusOK, search.Code, search.Body.String())
 		require.NoError(t, json.Unmarshal(search.Body.Bytes(), &page))
-		assert.Zero(t, page.Total)
-		assert.Empty(t, page.Items)
+		// Full-text search may still match the account's own routine on shared words,
+		// so only the other account's routine has to stay out.
+		for _, item := range page.Items {
+			assert.NotEqual(t, titles[1-i], item.Title)
+		}
 
 		visible := adminReq(t, e, http.MethodGet, path+"/tasks", account, "")
 		require.Equal(t, http.StatusOK, visible.Code, visible.Body.String())
