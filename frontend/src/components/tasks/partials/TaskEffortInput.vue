@@ -26,9 +26,9 @@
 <script setup lang="ts">
 import {useId} from 'vue'
 
-const hintId = useId()
 defineProps<{modelValue?: number | null, disabled?: boolean}>()
 const emit = defineEmits<{'update:modelValue': [effort: number | null]}>()
+const hintId = useId()
 
 function onChange(event: Event) {
 	const {value} = event.target as HTMLSelectElement

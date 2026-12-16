@@ -153,7 +153,7 @@ const router = createRouter({
 				{
 					path: '/user/settings/companion',
 					name: 'user.settings.companion',
-					component: () => import('@/views/user/settings/Companion.vue'),
+					component: () => import('@/views/user/settings/CompanionSettings.vue'),
 				},
 				{
 					path: '/user/settings/general',
