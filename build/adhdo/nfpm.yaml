@@ -21,7 +21,7 @@ contents:
     dst: /usr/bin/adhdo
     file_info:
       mode: 0755
-  - src: ./build/adhdo/config.yml
+  - src: ./build/adhdo/adhdo-config.yml
     dst: /etc/adhdo/config.yml
     type: config|noreplace
     file_info:

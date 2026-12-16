@@ -1,0 +1,25 @@
+# ADHdo server settings.
+# Upgrades keep this file as you edited it. After a change, restart with:
+#   systemctl restart adhdo
+# ADHdo is a Vikunja fork, so every option in Vikunja's config reference works here.
+
+service:
+  # Data, uploads and the database live here.
+  rootpath: /var/lib/adhdo
+  # ":3456" listens on every address so your other devices can reach it.
+  # Use "127.0.0.1:3456" to allow only this machine.
+  interface: ":3456"
+  # The address you open ADHdo at, for example http://adhdo:3456/ on Tailscale.
+  # Links in emails and shared pages use it. Leave it empty until you know it.
+  publicurl: ""
+  # Sign-up from the web page is off. Make accounts with:
+  #   runuser -u adhdo -- adhdo user create -u NAME -e EMAIL
+  enableregistration: false
+  # timezone: America/New_York
+
+database:
+  type: sqlite
+  path: /var/lib/adhdo/adhdo.db
+
+files:
+  basepath: /var/lib/adhdo/files
