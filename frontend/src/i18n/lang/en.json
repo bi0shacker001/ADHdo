@@ -1306,7 +1306,6 @@
       "failed": "The task could not be taken over. Check the people on it and try again."
     },
     "plan": {
-      "title": "Plan today",
       "availableFrom": "Recommended from {date}",
       "effort": "Effort points",
       "effortScale": "1 is a few minutes. 20 is a whole good day.",
@@ -1314,7 +1313,6 @@
       "budget": "Available effort points",
       "submit": "Suggest tasks",
       "loadError": "Couldn't load the plan. Try again.",
-      "used": "{used} of {budget} available points",
       "doneToday": "{done} of {budget} points done today",
       "dayComplete": "That's today's budget. Anything else can wait.",
       "everyWeekday": "Use this every {day}",
@@ -1331,7 +1329,6 @@
       "claim": "Claim",
       "claimTask": "Claim {task}",
       "yourShare": "Your share today",
-      "more": "More suggestions",
       "notPlanned": "Not planned today",
       "wasDue": "Was due {date}",
       "recommendAfter": "Recommend from",

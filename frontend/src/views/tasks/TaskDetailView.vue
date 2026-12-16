@@ -332,7 +332,7 @@
 									{{ $t('functionalArea.self_care') }}
 								</option>
 							</select>
-							<span v-else>{{ $t('functionalArea.' + taskType) }}</span>
+							<span v-else>{{ $t(`functionalArea.${taskType}`) }}</span>
 						</TaskPropertyRow>
 						<TaskPropertyRow
 							name="assignees"
