@@ -11,6 +11,9 @@ jobs:
       - name: Git describe
         id: ghd
         uses: proudust/gh-describe@9b42731dd866e3cd8165a65f94cc58613def3114 # v2.2.2
+        # ADHdo has no version tags yet, so describe falls back to unstable.
+        with:
+          default: unstable
       - uses: ./.github/actions/setup-go
       - name: Build
         env:
@@ -347,6 +350,9 @@ jobs:
       - name: Git describe
         id: ghd
         uses: proudust/gh-describe@9b42731dd866e3cd8165a65f94cc58613def3114 # v2.2.2
+        # ADHdo has no version tags yet, so describe falls back to unstable.
+        with:
+          default: unstable
       - name: Inject frontend version
         working-directory: frontend
         run: |
