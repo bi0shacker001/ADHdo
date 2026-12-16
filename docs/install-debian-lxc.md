@@ -2,7 +2,7 @@
 
 This guide sets up ADHdo in a fresh Debian 12 or 13 container (LXC) on Proxmox, so you can use it from any of your devices.
 
-The package is built from the `main` branch every time CI passes. It runs ADHdo as a system service with a SQLite database, and upgrades keep your tasks, settings and logins.
+The package is built from the `unstable` branch every time its tests pass. It runs ADHdo as a system service with a SQLite database, and upgrades keep your tasks, settings and logins.
 
 ## 1. Make the container
 
@@ -25,7 +25,7 @@ Open the container's console (or `pct enter <container id>` on the host) and run
 ```
 apt update
 apt install -y ca-certificates curl
-echo "deb [trusted=yes] https://bi0shacker001.github.io/ADHdo stable main" > /etc/apt/sources.list.d/adhdo.list
+echo "deb [trusted=yes] https://bi0shacker001.github.io/ADHdo unstable main" > /etc/apt/sources.list.d/adhdo.list
 apt update
 apt install -y adhdo
 ```
@@ -119,6 +119,6 @@ If `https://bi0shacker001.github.io/ADHdo/adhdo.asc` exists, the repository is s
 
 ```
 curl -fsSL https://bi0shacker001.github.io/ADHdo/adhdo.asc -o /etc/apt/keyrings/adhdo.asc
-echo "deb [signed-by=/etc/apt/keyrings/adhdo.asc] https://bi0shacker001.github.io/ADHdo stable main" > /etc/apt/sources.list.d/adhdo.list
+echo "deb [signed-by=/etc/apt/keyrings/adhdo.asc] https://bi0shacker001.github.io/ADHdo unstable main" > /etc/apt/sources.list.d/adhdo.list
 apt update
 ```

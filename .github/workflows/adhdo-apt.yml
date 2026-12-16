@@ -1,13 +1,19 @@
 name: ADHdo apt package
 
-# Builds the ADHdo .deb from main after CI passes, installs it in clean Debian
-# containers, and publishes it as an apt repository on GitHub Pages.
+# Builds the ADHdo .deb after CI passes on the unstable branch, installs it in
+# clean Debian containers, and publishes it as an apt repository on GitHub Pages.
+# The flow: commit to develop; once develop's CI passes, push it to unstable;
+# once unstable's CI and this build pass, the package lands in the repository.
+#
+# workflow_run always runs this file from the default branch, with the default
+# branch as its ref, which is the branch GitHub Pages deploys from. A manual run
+# only builds and tests; it never publishes.
 
 on:
   workflow_run:
     workflows: [ci]
     types: [completed]
-    branches: [main]
+    branches: [unstable]
   workflow_dispatch:
 
 permissions:
@@ -23,7 +29,7 @@ env:
 
 jobs:
   frontend:
-    if: ${{ github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push') }}
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'unstable') }}
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}
@@ -163,7 +169,7 @@ jobs:
 
   publish:
     needs: [frontend, deb, install-test]
-    if: ${{ github.event_name == 'workflow_run' || github.ref == 'refs/heads/main' }}
+    if: ${{ github.event_name == 'workflow_run' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -188,21 +194,21 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y apt-utils
-          mkdir -p dists/stable/main/binary-amd64
-          apt-ftparchive packages pool > dists/stable/main/binary-amd64/Packages
-          gzip -9 -k dists/stable/main/binary-amd64/Packages
+          mkdir -p dists/unstable/main/binary-amd64
+          apt-ftparchive packages pool > dists/unstable/main/binary-amd64/Packages
+          gzip -9 -k dists/unstable/main/binary-amd64/Packages
           apt-ftparchive \
             -o APT::FTPArchive::Release::Origin=ADHdo \
             -o APT::FTPArchive::Release::Label=ADHdo \
-            -o APT::FTPArchive::Release::Suite=stable \
-            -o APT::FTPArchive::Release::Codename=stable \
+            -o APT::FTPArchive::Release::Suite=unstable \
+            -o APT::FTPArchive::Release::Codename=unstable \
             -o APT::FTPArchive::Release::Architectures=amd64 \
             -o APT::FTPArchive::Release::Components=main \
-            -o "APT::FTPArchive::Release::Description=ADHdo packages built from the main branch" \
-            release dists/stable > dists/stable/Release
+            -o "APT::FTPArchive::Release::Description=ADHdo packages built from the unstable branch" \
+            release dists/unstable > dists/unstable/Release
           cp ../build/adhdo/site-index.html index.html
           touch .nojekyll
-          cat dists/stable/main/binary-amd64/Packages
+          cat dists/unstable/main/binary-amd64/Packages
       - name: Sign the repository
         # Signing turns on once an ADHDO_APT_SIGNING_KEY secret (an armored,
         # passphrase-free private key) exists. Until then the repo is unsigned.
@@ -214,8 +220,8 @@ jobs:
           export GNUPGHOME="$RUNNER_TEMP/gnupg"
           install -d -m 700 "$GNUPGHOME"
           printf '%s\n' "$SIGNING_KEY" | gpg --batch --import
-          gpg --batch --yes --armor --detach-sign -o dists/stable/Release.gpg dists/stable/Release
-          gpg --batch --yes --clearsign -o dists/stable/InRelease dists/stable/Release
+          gpg --batch --yes --armor --detach-sign -o dists/unstable/Release.gpg dists/unstable/Release
+          gpg --batch --yes --clearsign -o dists/unstable/InRelease dists/unstable/Release
           gpg --batch --armor --export > adhdo.asc
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0

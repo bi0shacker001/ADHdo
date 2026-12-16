@@ -11,6 +11,10 @@ on:
       - v*
     branches:
       - main
+      # ADHdo's flow: develop is tested first, then promoted to unstable,
+      # whose passing build is published to the apt repository.
+      - develop
+      - unstable
 
 concurrency:
   # main merges use a unique run_id so they don't cancel each other
