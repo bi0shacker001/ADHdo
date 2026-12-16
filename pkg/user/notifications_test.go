@@ -97,8 +97,8 @@ func TestIdentityLinkedNotification(t *testing.T) {
 	opts, err := notifications.RenderMail(mail, "en")
 	require.NoError(t, err)
 
-	assert.Equal(t, "Authentik was linked to your Vikunja account", opts.Subject)
-	assert.Contains(t, opts.Message, "Your Authentik account was linked to your Vikunja account on 2026-11-04 10:30 CET.")
+	assert.Equal(t, "Authentik was linked to your ADHdo account", opts.Subject)
+	assert.Contains(t, opts.Message, "Your Authentik account was linked to your ADHdo account on 2026-11-04 10:30 CET.")
 	assert.Contains(t, opts.Message, "change your password immediately, then unlink it in your account settings")
 	assert.Contains(t, opts.Message, "user/settings/linked-accounts")
 }
