@@ -334,10 +334,7 @@ func TestTaskPlanCountsPointsDoneToday(t *testing.T) {
 		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &task))
 		ids = append(ids, task.ID)
 	}
-	rec := humaRequest(t, e, http.MethodPatch, fmt.Sprintf("/api/v2/tasks/%d", ids[0]), `{"done":true}`, token, "application/merge-patch+json")
-	require.Equal(t, http.StatusOK, rec.Code, "%s", rec.Body.String())
-
-	read := func(budget int) models.TaskPlan {
+	read := func(budget int64) models.TaskPlan {
 		t.Helper()
 		rec := humaRequest(t, e, http.MethodGet, fmt.Sprintf("/api/v2/task-plan?budget=%d&timezone=UTC", budget), "", token, "")
 		require.Equal(t, http.StatusOK, rec.Code, "%s", rec.Body.String())
@@ -345,13 +342,18 @@ func TestTaskPlanCountsPointsDoneToday(t *testing.T) {
 		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &plan))
 		return plan
 	}
+	// Other tests may already have marked tasks done for this user today, so count from here.
+	before := read(100).DoneToday
 
-	plan := read(4)
-	require.EqualValues(t, 2, plan.DoneToday)
+	rec := humaRequest(t, e, http.MethodPatch, fmt.Sprintf("/api/v2/tasks/%d", ids[0]), `{"done":true}`, token, "application/merge-patch+json")
+	require.Equal(t, http.StatusOK, rec.Code, "%s", rec.Body.String())
+
+	plan := read(before + 4)
+	require.Equal(t, before+2, plan.DoneToday)
 	require.True(t, slices.ContainsFunc(plan.Selected, func(item models.TaskPlanItem) bool { return item.ID == ids[1] }))
 
 	// Lowering the budget below what was already done leaves nothing to suggest.
-	plan = read(2)
-	require.EqualValues(t, 2, plan.DoneToday)
+	plan = read(before + 2)
+	require.Equal(t, before+2, plan.DoneToday)
 	require.False(t, slices.ContainsFunc(plan.Selected, func(item models.TaskPlanItem) bool { return item.ID == ids[1] }))
 }
