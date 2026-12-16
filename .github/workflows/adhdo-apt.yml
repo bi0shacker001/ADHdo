@@ -66,7 +66,8 @@ jobs:
     needs: frontend
     runs-on: ubuntu-latest
     # Built on Debian 12 so the binary's glibc needs are met by Debian 12 and 13.
-    container: golang:1.27-bookworm
+    # The same Docker official images, from a mirror without Docker Hub's pull limits.
+    container: public.ecr.aws/docker/library/golang:1.27-bookworm
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -105,7 +106,7 @@ jobs:
       fail-fast: false
       matrix:
         debian: [bookworm, trixie]
-    container: debian:${{ matrix.debian }}
+    container: public.ecr.aws/docker/library/debian:${{ matrix.debian }}
     env:
       DEBIAN_FRONTEND: noninteractive
       BASE: http://127.0.0.1:3456
