@@ -28,8 +28,11 @@ test.describe('API Tokens', () => {
 		await expect(titleInput).toBeVisible()
 
 		// Find the div containing the "tasks" group by looking for the exact checkbox name
+		// The self care group also has a "tasks" permission, so leave that group out.
 		const tasksGroupDiv = page.locator('.mbe-2').filter({
 			has: page.getByRole('checkbox', {name: 'Checkbox tasks', exact: true}),
+		}).filter({
+			hasNot: page.getByRole('checkbox', {name: 'Checkbox self care', exact: true}),
 		})
 		await expect(tasksGroupDiv).toBeVisible()
 

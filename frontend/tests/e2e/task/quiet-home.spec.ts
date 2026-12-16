@@ -72,9 +72,17 @@ test('return after one week surfaces a ready action and an independent deadline'
 	await expect(deadlines.getByText(/^Was due /)).toBeVisible()
 	await expect(deadlines.getByText('Overdue', {exact: false})).toHaveCount(0)
 	// Project history exists, but Last viewed stays hidden until the user turns it on.
-	await expect(page.getByRole('heading', {level: 2, name: /^(What fits now|Deadlines|Last viewed)$/}))
-		.toHaveText(['What fits now', 'Deadlines'])
-	await expect(page.getByText(/Inbox entry|Expired routine|Weekly cleaning cadence/)).toHaveCount(0)
+	await expect(page.getByRole('heading', {level: 2, name: /^(What fits now|Deadlines|No effort yet|Last viewed)$/}))
+		.toHaveText(['What fits now', 'Deadlines', 'No effort yet'])
+	const unsized = page.locator('section').filter({has: page.getByRole('heading', {name: 'No effort yet', exact: true})})
+	const keptQuiet = async () => {
+		// Nothing old floods the plan or the deadlines. Tasks with no effort get a short list of their own.
+		await expect(plan.getByText(/Inbox entry|Expired routine|Weekly cleaning cadence/)).toHaveCount(0)
+		await expect(deadlines.getByText(/Inbox entry|Expired routine|Weekly cleaning cadence/)).toHaveCount(0)
+		await expect(unsized.getByRole('link')).toHaveCount(3)
+		await expect(page.getByText(/Expired routine/)).toHaveCount(0)
+	}
+	await keptQuiet()
 
 	for (const budget of ['8', '3', '0']) {
 		await plan.getByLabel('Available effort points').fill(budget)
@@ -100,7 +108,7 @@ test('return after one week surfaces a ready action and an independent deadline'
 	await expect(plan.getByRole('heading', {name: 'What fits now', exact: true})).toBeFocused()
 	await expect(plan.getByText('No tasks fit the current plan.')).toBeVisible()
 	await expect(deadlines.getByRole('link', {name: 'Submit the school form'})).toBeVisible()
-	await expect(page.getByText(/Inbox entry|Expired routine|Weekly cleaning cadence/)).toHaveCount(0)
+	await keptQuiet()
 	expect(mutations).toEqual(['/api/v2/tasks/131'])
 
 	await page.getByRole('link', {name: 'Browse all tasks'}).click()
@@ -292,6 +300,8 @@ test('a legacy private routine stays editable without occupying the Home suggest
 	await expect(page.getByText('Routine window saved.')).toBeVisible()
 	await expect(edit).toBeFocused()
 	await page.reload()
+	// The routine list starts folded after a reload.
+	await page.getByText('All routines', {exact: true}).click()
 	await expect(edit).toBeVisible()
 	await expect(page.getByText('Set a start and end time to include this routine in Home suggestions.')).toHaveCount(0)
 	expect(updates).toBe(1)

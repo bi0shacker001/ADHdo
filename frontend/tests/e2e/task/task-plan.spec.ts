@@ -18,8 +18,9 @@ test('skips a recommendation without changing the task deadline', async ({authen
 	const effort = page.getByLabel('Effort points', {exact: true})
 	await expect(effort).toHaveValue('')
 	await expect(effort).toHaveAccessibleDescription('1 is a few minutes. 20 is a whole good day.')
+	// Effort is kept per person, so the detail view saves it through the person's own effort.
 	const saved = page.waitForResponse(response =>
-		response.url().endsWith(`/api/v2/tasks/${id}`) && response.request().method() === 'PATCH',
+		response.url().endsWith(`/api/v2/tasks/${id}/my-effort`) && response.request().method() === 'PUT',
 	)
 	await effort.selectOption('1')
 	expect((await saved).ok()).toBe(true)

@@ -36,7 +36,8 @@ test.describe('Sidebar Resize', () => {
 		await page.setViewportSize({width: 1280, height: 720})
 		await seedTasks(currentUser.id, 5)
 
-		await page.goto('/')
+		// ADHdo's Home has no task list; the catalog shows the same list.
+		await page.goto('/tasks/catalog')
 		await page.waitForLoadState('networkidle')
 
 		// Wait for showTasks to appear with longer timeout for CI

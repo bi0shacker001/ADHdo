@@ -34,12 +34,14 @@ async function seedTasks(apiContext: APIRequestContext, numberOfTasks = 50, star
 	return {tasks, project}
 }
 
+// ADHdo's Home shows a plan instead of upstream's task list. The same list, with every open
+// task, lives in the task catalog, so these checks run there.
 test.describe('Home Page Task Overview', () => {
 	test('Should show tasks with a near due date first on the home page overview', async ({authenticatedPage: page, apiContext}) => {
 		const taskCount = 50
 		const {tasks} = await seedTasks(apiContext, taskCount)
 
-		await page.goto('/')
+		await page.goto('/tasks/catalog')
 		const taskElements = await page.locator('[data-cy="showTasks"] .card .task').all()
 		for (let index = 0; index < taskElements.length; index++) {
 			const taskText = await taskElements[index].innerText()
@@ -53,7 +55,7 @@ test.describe('Home Page Task Overview', () => {
 		const taskCount = 50
 		const {tasks} = await seedTasks(apiContext, taskCount, oldDate)
 
-		await page.goto('/')
+		await page.goto('/tasks/catalog')
 		const taskElements = await page.locator('[data-cy="showTasks"] .card .task').all()
 		for (let index = 0; index < taskElements.length; index++) {
 			const taskText = await taskElements[index].innerText()
@@ -65,7 +67,7 @@ test.describe('Home Page Task Overview', () => {
 		const {tasks, project} = await seedTasks(apiContext, 49)
 		const newTaskTitle = 'New Task'
 
-		await page.goto('/')
+		await page.goto('/tasks/catalog')
 		await page.waitForLoadState('networkidle')
 
 		await TaskFactory.create(1, {
@@ -79,7 +81,7 @@ test.describe('Home Page Task Overview', () => {
 		await page.waitForLoadState('networkidle')
 		// Wait for the tasks list to load and contain the new task
 		await expect(page.locator('.tasks')).toContainText(newTaskTitle)
-		await page.goto('/')
+		await page.goto('/tasks/catalog')
 		await page.waitForLoadState('networkidle')
 		await expect(page.locator('[data-cy="showTasks"] .card .task').first()).toContainText(newTaskTitle)
 	})
@@ -89,7 +91,7 @@ test.describe('Home Page Task Overview', () => {
 		const {tasks} = await seedTasks(apiContext, 100)
 		const newTaskTitle = 'New Task'
 
-		await page.goto('/')
+		await page.goto('/tasks/catalog')
 		await page.waitForLoadState('networkidle')
 
 		await page.goto(`/projects/${tasks[0].project_id}/1`)
@@ -102,7 +104,7 @@ test.describe('Home Page Task Overview', () => {
 		await page.locator('.task-add textarea').fill(newTaskTitle)
 		await page.locator('.task-add textarea').press('Enter')
 		await taskResponsePromise
-		await page.goto('/')
+		await page.goto('/tasks/catalog')
 		await page.waitForLoadState('networkidle')
 		await expect(page.locator('[data-cy="showTasks"]')).not.toContainText(newTaskTitle)
 	})
@@ -116,7 +118,7 @@ test.describe('Home Page Task Overview', () => {
 			project_id: project.id,
 		}, false)
 
-		await page.goto('/')
+		await page.goto('/tasks/catalog')
 		await page.waitForLoadState('networkidle')
 		await expect(page.locator('[data-cy="showTasks"]')).toContainText(newTaskTitle)
 	})
@@ -155,6 +157,7 @@ test.describe('Home Page Task Overview', () => {
 		)
 		await addTaskInput.press('Enter')
 		await createTaskPromise
+		await page.goto('/tasks/catalog')
 
 		// Wait for the task to appear in the list (no due date tasks appear at the bottom)
 		await expect(page.locator('[data-cy="showTasks"] .card .task').last()).toContainText(newTaskTitle, {timeout: 10000})

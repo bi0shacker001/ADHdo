@@ -65,7 +65,8 @@ test.describe('Read-only checkbox on Overview', () => {
 			due_date: soon.toISOString(),
 		}, false)
 
-		await page.goto('/')
+		// ADHdo's Home has no task list; the catalog shows the same rows.
+		await page.goto('/tasks/catalog')
 		await page.waitForLoadState('networkidle')
 
 		// Wait for both tasks to appear on the overview
