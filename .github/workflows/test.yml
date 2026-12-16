@@ -201,18 +201,26 @@ jobs:
           POSTGRES_DB: vikunjatest
         ports:
           - 5432:5432
-      db-paradedb:
-        image: ${{ matrix.db == 'paradedb' && 'paradedb/paradedb:latest-pg17@sha256:3f608f8a531e5552b2e546471271fa11e305a1261b9c4cccfb723b0fa4ad092a' || '' }}
-        env:
-          POSTGRES_PASSWORD: vikunjatest
-          POSTGRES_DB: vikunjatest
-        ports:
-          - 5433:5432
-      test-ldap:
-        image: gitea/test-openldap@sha256:b66527e298d6062d5289dc411d1b8da1c593f8140a3d1f863e8d9d021234122f
-        ports:
-          - 389:389
     steps:
+      - name: Start the LDAP and ParadeDB test servers
+        run: |
+          # The runners' Docker Hub sign-in fails, so these images are fetched
+          # without credentials and started by hand.
+          hub_run() {
+            image=$1; shift
+            local_name="local/$(echo "$image" | tr '/:@' '___'):ci"
+            for try in 1 2 3; do
+              skopeo copy --quiet --src-no-creds "docker://docker.io/$image" "docker-daemon:$local_name" && break
+              sleep 10
+            done
+            docker run -d "$@" "$local_name"
+          }
+          hub_run gitea/test-openldap@sha256:b66527e298d6062d5289dc411d1b8da1c593f8140a3d1f863e8d9d021234122f -p 389:389
+          if [ "${{ matrix.db }}" = paradedb ]; then
+            hub_run paradedb/paradedb@sha256:3f608f8a531e5552b2e546471271fa11e305a1261b9c4cccfb723b0fa4ad092a \
+              --name paradedb -e POSTGRES_PASSWORD=vikunjatest -e POSTGRES_DB=vikunjatest -p 5433:5432
+            until docker exec paradedb pg_isready -U postgres >/dev/null 2>&1; do sleep 2; done
+          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup-go
         with:
@@ -276,16 +284,23 @@ jobs:
 
   test-s3-integration:
     runs-on: ubuntu-latest
-    services:
-      test-minio:
-        image: bitnamilegacy/minio:latest@sha256:451fe6858cb770cc9d0e77ba811ce287420f781c7c1b806a386f6896471a349c
-        env:
-          MINIO_ROOT_USER: vikunja
-          MINIO_ROOT_PASSWORD: vikunjatest
-          MINIO_DEFAULT_BUCKETS: vikunja-test
-        ports:
-          - 9000:9000
     steps:
+      - name: Start the MinIO test server
+        run: |
+          # The runners' Docker Hub sign-in fails, so these images are fetched
+          # without credentials and started by hand.
+          hub_run() {
+            image=$1; shift
+            local_name="local/$(echo "$image" | tr '/:@' '___'):ci"
+            for try in 1 2 3; do
+              skopeo copy --quiet --src-no-creds "docker://docker.io/$image" "docker-daemon:$local_name" && break
+              sleep 10
+            done
+            docker run -d "$@" "$local_name"
+          }
+          hub_run bitnamilegacy/minio@sha256:451fe6858cb770cc9d0e77ba811ce287420f781c7c1b806a386f6896471a349c \
+            -e MINIO_ROOT_USER=vikunja -e MINIO_ROOT_PASSWORD=vikunjatest -e MINIO_DEFAULT_BUCKETS=vikunja-test -p 9000:9000
+          curl --silent --fail --retry 30 --retry-all-errors --retry-delay 2 http://localhost:9000/minio/health/ready
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup-go
       - name: test S3 file storage integration
