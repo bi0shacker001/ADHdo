@@ -25,6 +25,7 @@ import (
 	"code.vikunja.io/api/pkg/events"
 	"code.vikunja.io/api/pkg/license"
 	"code.vikunja.io/api/pkg/models"
+	"code.vikunja.io/api/pkg/user"
 
 	"github.com/labstack/echo/v5"
 	"github.com/stretchr/testify/assert"
@@ -91,6 +92,37 @@ func TestHumaAdminUserSettings(t *testing.T) {
 		assert.Equal(t, int64(1), body.User.ID)
 		assert.Equal(t, "user1", body.User.Username)
 		assert.Nil(t, body.User.Email)
+	})
+
+	t.Run("private and unknown frontend settings are owner-only", func(t *testing.T) {
+		e, token := setup(t)
+		owner := humaTokenFor(t, &testuser1)
+		rec := humaRequest(t, e, http.MethodPut, "/api/v2/user/settings/general",
+			`{"overdue_tasks_reminders_time":"10:00","frontend_settings":{"task_support":{"starting":"harder"},"unknown_private":{"note":"SyntheticMarker"},"color_schema":"light"}}`, owner, "")
+		require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+		rec = humaRequest(t, e, http.MethodGet, path, "", token, "")
+		require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+		assert.NotContains(t, rec.Body.String(), "task_support")
+		assert.NotContains(t, rec.Body.String(), "SyntheticMarker")
+		rec = humaRequest(t, e, http.MethodPatch, path,
+			`{"frontend_settings":{"task_support":{"starting":"easier"}}}`, token, "application/merge-patch+json")
+		require.Equal(t, http.StatusForbidden, rec.Code, rec.Body.String())
+		rec = humaRequest(t, e, http.MethodPatch, path,
+			`{"frontend_settings":{"color_schema":"SyntheticMarker"}}`, token, "application/merge-patch+json")
+		require.Equal(t, http.StatusForbidden, rec.Code, rec.Body.String())
+		rec = humaRequest(t, e, http.MethodPut, path,
+			`{"overdue_tasks_reminders_time":"10:00","frontend_settings":{"color_schema":"dark"}}`, token, "")
+		require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+		assert.NotContains(t, rec.Body.String(), "SyntheticMarker")
+		s := db.NewSession()
+		defer s.Close()
+		stored, err := user.GetUserByID(s, 1)
+		require.NoError(t, err)
+		values, ok := stored.FrontendSettings.(map[string]any)
+		require.True(t, ok)
+		assert.Equal(t, map[string]any{"starting":"harder"}, values["task_support"])
+		assert.Equal(t, map[string]any{"note":"SyntheticMarker"}, values["unknown_private"])
+		assert.Equal(t, "dark", values["color_schema"])
 	})
 
 	t.Run("default project is checked against the target user", func(t *testing.T) {

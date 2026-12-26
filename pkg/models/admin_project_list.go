@@ -24,7 +24,7 @@ import (
 	"xorm.io/xorm"
 )
 
-// AdminProjectList overrides ReadAll to return every project on the instance;
+// AdminProjectList overrides ReadAll to return ordinary projects and the caller’s own private areas;
 // non-ReadAll methods inherit from Project and are gated by RequireInstanceAdmin.
 type AdminProjectList struct {
 	Project
@@ -75,9 +75,9 @@ func ReassignProjectOwner(s *xorm.Session, doer *user.User, projectID, newOwnerI
 	return p, nil
 }
 
-// ReadAll returns every project on the instance, archived included.
+// ReadAll includes archived projects but excludes non-owned private areas.
 // @Summary List projects (admin)
-// @Description Paginated list of every project on the instance, regardless of ownership.
+// @Description Paginated list of ordinary projects and the caller’s own private areas.
 // @tags admin
 // @Produce json
 // @Security JWTKeyAuth
@@ -87,8 +87,12 @@ func ReassignProjectOwner(s *xorm.Session, doer *user.User, projectID, newOwnerI
 // @Success 200 {array} models.Project
 // @Failure 404 {object} web.HTTPError
 // @Router /admin/projects [get]
-func (l *AdminProjectList) ReadAll(s *xorm.Session, _ web.Auth, search string, page, perPage int) (interface{}, int, int64, error) {
+func (l *AdminProjectList) ReadAll(s *xorm.Session, a web.Auth, search string, page, perPage int) (interface{}, int, int64, error) {
+	if a == nil || a.GetID() < 1 {
+		return nil, 0, 0, ErrGenericForbidden{}
+	}
 	return ListAllProjects(s, &ListAllProjectsOptions{
+		ViewerID:               a.GetID(),
 		Search:                 search,
 		Page:                   page,
 		PerPage:                perPage,

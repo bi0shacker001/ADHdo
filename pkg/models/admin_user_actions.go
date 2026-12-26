@@ -17,6 +17,8 @@
 package models
 
 import (
+	"maps"
+
 	"code.vikunja.io/api/pkg/config"
 	"code.vikunja.io/api/pkg/db"
 	"code.vikunja.io/api/pkg/events"
@@ -146,20 +148,90 @@ func SetUserPasswordAsAdmin(s *xorm.Session, doer *user.User, id int64, newPassw
 	return target, nil
 }
 
+// Only explicitly recognized, scalar display preferences are available to support
+// operators. Unknown data is private to the owner, including health preferences.
+func adminDisplaySettingAllowed(key string, value any) bool {
+	text, ok := value.(string)
+	if !ok {
+		return false
+	}
+	switch key {
+	case "color_schema":
+		return text == "light" || text == "dark" || text == "auto"
+	case "default_view":
+		return text == "first" || text == "list" || text == "gantt" || text == "table" || text == "kanban"
+	}
+	return false
+}
+
+func NewAdminUserGeneralSettings(u *user.User) *UserGeneralSettings {
+	settings := NewUserGeneralSettings(u)
+	safe := map[string]any{}
+	if values, ok := u.FrontendSettings.(map[string]any); ok {
+		for key, value := range values {
+			if adminDisplaySettingAllowed(key, value) {
+				safe[key] = value
+			}
+		}
+	}
+	settings.FrontendSettings = safe
+	// Provider-controlled optional links can contain private account metadata.
+	settings.ExtraSettingsLinks = nil
+	return settings
+}
+
+// Merge the allowed portion, rather than replacing the owner's arbitrary JSON.
+// Missing fields (including a merge-patch deletion) never remove private data.
+func mergeAdminDisplaySettings(existing, proposed any) (any, error) {
+	if proposed == nil {
+		return existing, nil
+	}
+	changes, ok := proposed.(map[string]any)
+	if !ok {
+		return nil, ErrGenericForbidden{}
+	}
+	if len(changes) == 0 {
+		return existing, nil
+	}
+	for key, value := range changes {
+		if !adminDisplaySettingAllowed(key, value) {
+			return nil, ErrGenericForbidden{}
+		}
+	}
+	merged := map[string]any{}
+	if existing != nil {
+		current, ok := existing.(map[string]any)
+		if !ok {
+			// Historical arbitrary JSON is not discarded to apply display settings.
+			return nil, ErrGenericForbidden{}
+		}
+		maps.Copy(merged, current)
+	}
+	maps.Copy(merged, changes)
+	return merged, nil
+}
+
 // UpdateUserSettingsAsAdmin checks the default project against the target
 // user's permissions, not the admin's.
 func UpdateUserSettingsAsAdmin(s *xorm.Session, doer *user.User, id int64, settings *UserGeneralSettings) (*user.User, error) {
-	target, err := GetUserAsAdmin(s, id)
+	target, err := GetUserAsAdmin(lockingSession(s), id)
 	if err != nil {
 		return nil, err
 	}
 
-	before := NewUserGeneralSettings(target)
-	if err := UpdateUserGeneralSettings(s, target, settings); err != nil {
+	before := NewAdminUserGeneralSettings(target)
+	merged, err := mergeAdminDisplaySettings(target.FrontendSettings, settings.FrontendSettings)
+	if err != nil {
+		return nil, err
+	}
+	// Work on a copy so audit comparison and request object never carry private JSON.
+	operational := *settings
+	operational.FrontendSettings = merged
+	if err := UpdateUserGeneralSettings(s, target, &operational); err != nil {
 		return nil, err
 	}
 
-	changed, err := changedGeneralSettings(before, NewUserGeneralSettings(target))
+	changed, err := changedGeneralSettings(before, NewAdminUserGeneralSettings(target))
 	if err != nil {
 		return nil, err
 	}

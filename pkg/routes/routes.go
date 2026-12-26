@@ -60,6 +60,7 @@ import (
 	"time"
 
 	"code.vikunja.io/api/pkg/config"
+	"code.vikunja.io/api/pkg/healthaudit"
 	"code.vikunja.io/api/pkg/license"
 	"code.vikunja.io/api/pkg/log"
 	"code.vikunja.io/api/pkg/models"
@@ -159,6 +160,17 @@ func NewEcho() *echo.Echo {
 	// X-Request-Id header from a proxy or generates one — and everything
 	// downstream (logging, audit) sees the same value.
 	e.Use(middleware.RequestID())
+	if config.HealthcareEnabled.GetBool() {
+		if config.ServiceEnableLinkSharing.GetBool() || config.ServiceEnableCaldav.GetBool() ||
+			config.WebhooksEnabled.GetBool() || config.PluginsEnabled.GetBool() || config.SentryEnabled.GetBool() {
+			log.Fatalf("Healthcare mode requires link sharing, CalDAV, webhooks, plugins and Sentry to be disabled")
+		}
+		ledger, err := healthaudit.Open(config.HealthcareAuditFile.GetString())
+		if err != nil {
+			log.Fatalf("Healthcare mode requires a writable private audit ledger")
+		}
+		e.Use(healthcareAccessAudit(ledger))
+	}
 
 	// Logger
 	if config.LogEnabled.GetBool() && config.LogHTTP.GetString() != "off" {

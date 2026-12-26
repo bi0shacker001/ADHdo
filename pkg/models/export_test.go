@@ -46,14 +46,15 @@ func TestGetUserDataExportStatus(t *testing.T) {
 		assert.Nil(t, status)
 	})
 
-	t.Run("with export", func(t *testing.T) {
+	t.Run("expired export is hidden", func(t *testing.T) {
 		db.LoadAndAssertFixtures(t)
 		s := db.NewSession()
 		defer s.Close()
 		status, err := GetUserDataExportStatus(s, &user.User{ID: 1, ExportFileID: 1})
 		require.NoError(t, err)
-		require.NotNil(t, status)
-		assert.Equal(t, int64(1), status.ID)
+		assert.Nil(t, status)
+		_, err = GetUserDataExportFile(s, &user.User{ID:1, ExportFileID:1})
+		require.Error(t, err)
 	})
 
 	t.Run("export points at a missing file", func(t *testing.T) {

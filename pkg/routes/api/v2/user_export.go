@@ -33,7 +33,7 @@ import (
 
 type userExportPasswordBody struct {
 	Body struct {
-		Password string `json:"password" doc:"The authenticated user's password. Required for local users; ignored for users authenticated via an external provider."`
+		Password string `json:"password" doc:"The authenticated user's password. Required. External-provider export is unavailable until fresh provider authentication is supported."`
 	}
 }
 
@@ -47,7 +47,7 @@ func RegisterUserExportRoutes(api huma.API) {
 	Register(api, huma.Operation{
 		OperationID:   "user-export-request",
 		Summary:       "Request a data export",
-		Description:   "Starts building a full export of the authenticated user's data. Local users must confirm with their password. The export runs in the background; an email is sent when it is ready to download.",
+		Description:   "Starts building a full export of the authenticated user's data. Local users must confirm with their password; external-provider accounts cannot export until fresh provider authentication is supported. The export runs in the background; an email is sent when it is ready to download.",
 		Method:        http.MethodPost,
 		Path:          "/user/export/request",
 		Tags:          tags,
@@ -57,7 +57,7 @@ func RegisterUserExportRoutes(api huma.API) {
 	Register(api, huma.Operation{
 		OperationID:   "user-export-download",
 		Summary:       "Download the data export",
-		Description:   "Streams the authenticated user's prepared data export as a zip file. Local users must confirm with their password. Fails with 404 if no export has been prepared. A POST (not GET) because the password is sent in the body.",
+		Description:   "Streams the authenticated user's prepared data export as a zip file. Local users must confirm with their password; external-provider accounts cannot export until fresh provider authentication is supported. Fails with 404 if no export has been prepared. A POST (not GET) because the password is sent in the body.",
 		Method:        http.MethodPost,
 		Path:          "/user/export/download",
 		Tags:          tags,
@@ -88,17 +88,17 @@ func RegisterUserExportRoutes(api huma.API) {
 func init() { AddRouteRegistrar(RegisterUserExportRoutes) }
 
 // confirmExportPassword resolves the full DB user and, for local accounts, verifies
-// the supplied password — mirroring v1's checkExportRequest. External-provider users
-// cannot supply a password and are passed through, as in v1.
+// the supplied password. External accounts must not bypass fresh authentication.
 func confirmExportPassword(ctx context.Context, s *xorm.Session, password string) (*user.User, error) {
 	u, err := authUserFromCtx(ctx, s)
 	if err != nil {
 		return nil, err
 	}
-	if u.IsLocalUser() {
-		if err := user.CheckReauthPassword(ctx, s, u, password); err != nil {
-			return nil, translateDomainError(err)
-		}
+	if !u.IsLocalUser() {
+		return nil, huma.Error403Forbidden("Data export requires fresh authentication; external-provider confirmation is not supported yet.")
+	}
+	if err := user.CheckReauthPassword(ctx, s, u, password); err != nil {
+		return nil, translateDomainError(err)
 	}
 	return u, nil
 }

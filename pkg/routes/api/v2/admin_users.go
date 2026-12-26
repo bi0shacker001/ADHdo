@@ -349,7 +349,7 @@ func newAdminUserSettingsBody(target *user.User) (*singleBody[adminUserSettingsB
 		return nil, translateDomainError(err)
 	}
 	return &singleBody[adminUserSettingsBody]{Body: &adminUserSettingsBody{
-		UserGeneralSettings: *models.NewUserGeneralSettings(target),
+		UserGeneralSettings: *models.NewAdminUserGeneralSettings(target),
 		User: &adminSettingsUser{
 			ID:           target.ID,
 			Username:     target.Username,

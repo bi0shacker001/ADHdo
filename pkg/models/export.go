@@ -536,6 +536,9 @@ func GetUserDataExportFile(s *xorm.Session, u *user.User) (*files.File, error) {
 		return nil, err
 	}
 
+	if !time.Now().Before(exportFile.Created.Add(7 * 24 * time.Hour)) {
+		return nil, ErrUserDataExportDoesNotExist{}
+	}
 	return exportFile, nil
 }
 
@@ -568,6 +571,9 @@ func GetUserDataExportStatus(s *xorm.Session, u *user.User) (*UserExportStatus, 
 		return nil, err
 	}
 
+	if !time.Now().Before(exportFile.Created.Add(7 * 24 * time.Hour)) {
+		return nil, nil
+	}
 	return &UserExportStatus{
 		ID:      exportFile.ID,
 		Size:    exportFile.Size,

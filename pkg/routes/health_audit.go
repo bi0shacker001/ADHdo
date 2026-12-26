@@ -1,0 +1,140 @@
+package routes
+
+import (
+	"crypto/rand"
+	"encoding/hex"
+	"net/http"
+	"strconv"
+	"strings"
+
+	"code.vikunja.io/api/pkg/healthaudit"
+	"code.vikunja.io/api/pkg/log"
+	"code.vikunja.io/api/pkg/models"
+	"code.vikunja.io/api/pkg/modules/auth"
+	"github.com/golang-jwt/jwt/v5"
+	"github.com/labstack/echo/v5"
+)
+
+// Only router-owned templates and numeric, named object IDs are recorded.
+// No query, payload, URL, user agent, token, cookie, or reflected error.
+func healthAccessEvent(c *echo.Context, id, stage string, status int) healthaudit.Event {
+	method := c.Request().Method
+	switch method {
+	case http.MethodGet, http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete, http.MethodHead, http.MethodOptions:
+	default:
+		method = "OTHER"
+	}
+	route := c.Path()
+	if route == "" {
+		route = "unmatched"
+	}
+	e := healthaudit.Event{RequestID:id, Stage:stage, Status:status, Method:method, Route:route}
+	if token, ok := c.Get("api_token").(*models.APIToken); ok {
+		e.ActorID, e.CredentialID, e.AuthKind = token.OwnerID, token.ID, "api_token"
+	} else if token, ok := c.Get("user").(*jwt.Token); ok && token.Valid && auth.IsUserToken(token) {
+		if claims, err := auth.UserTokenClaimsFromJWT(token); err == nil {
+			e.ActorID, e.AuthKind = claims.UserID, "user"
+			if status >= 400 {
+				e.AuthKind = "user_claim"
+			}
+		}
+	}
+	for _, key := range []string{"id","project","projectId","project_id","task","taskId","task_id","attachment","attachmentId","attachment_id","user","user_id","comment","comment_id","label","label_id","team","team_id"} {
+		if value, err := strconv.ParseInt(c.Param(key), 10, 64); err == nil && value > 0 {
+			if e.ObjectIDs == nil {
+				e.ObjectIDs = map[string]int64{}
+			}
+			e.ObjectIDs[key] = value
+		}
+	}
+	return e
+}
+
+// Gate every API response before any bytes or headers reach the client. The
+// "response_admitted" stage means authorization/handler status, not delivery.
+type healthResponseWriter struct {
+	http.ResponseWriter
+	record func(int) error
+	response *echo.Response
+	started bool
+	failed bool
+}
+
+func (w *healthResponseWriter) WriteHeader(status int) {
+	if w.started {
+		return
+	}
+	w.started = true
+	if w.record(status) != nil {
+		w.failed = true
+		w.response.Status = http.StatusServiceUnavailable
+		for key := range w.Header() {
+			w.Header().Del(key)
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		w.ResponseWriter.WriteHeader(http.StatusServiceUnavailable)
+		log.Error("Healthcare access audit unavailable; response suppressed")
+		return
+	}
+	w.ResponseWriter.WriteHeader(status)
+}
+func (w *healthResponseWriter) Write(p []byte) (int, error) {
+	if !w.started {
+		w.WriteHeader(http.StatusOK)
+	}
+	if w.failed {
+		return len(p), nil
+	}
+	return w.ResponseWriter.Write(p)
+}
+
+// No raw writer exposure, hijacking or streaming flush in the profile. Routes
+// for protocols with their own authorization boundaries are explicitly denied.
+func outsideHealthAccessScope(route string) bool {
+	return strings.HasPrefix(route,"/dav") || strings.HasPrefix(route,"/.well-known/caldav") ||
+		strings.HasPrefix(route,"/feeds") || strings.HasPrefix(route,"/debug") ||
+		strings.Contains(route,"/notifications.atom") ||
+		strings.HasPrefix(route,"/api/v2/mcp") ||
+		strings.HasSuffix(route,"/ws") ||
+		strings.Contains(route,"/user/export") 
+}
+
+func healthcareAccessAudit(ledger *healthaudit.Ledger) echo.MiddlewareFunc {
+	return func(next echo.HandlerFunc) echo.HandlerFunc {
+		return func(c *echo.Context) error {
+			route := c.Path()
+			if (route == "/health" || route == "/api/v2/health") && !ledger.Healthy() {
+				return c.NoContent(http.StatusServiceUnavailable)
+			}
+			blocked := outsideHealthAccessScope(route)
+			// Static UI files carry no application records; all API requests
+			// including permission errors go through this middleware.
+			if !blocked && !strings.HasPrefix(route,"/api/") && !strings.HasPrefix(c.Request().URL.Path,"/api/") {
+				return next(c)
+			}
+			var random [16]byte
+			if _, err := rand.Read(random[:]); err != nil {
+				return c.NoContent(http.StatusServiceUnavailable)
+			}
+			id := hex.EncodeToString(random[:])
+			if err := ledger.Append(healthAccessEvent(c,id,"attempt",0)); err != nil {
+				log.Error("Healthcare access audit unavailable; request refused")
+				return c.NoContent(http.StatusServiceUnavailable)
+			}
+			r, err := echo.UnwrapResponse(c.Response())
+			if err != nil || r.Committed {
+				return c.NoContent(http.StatusServiceUnavailable)
+			}
+			r.ResponseWriter = &healthResponseWriter{
+				ResponseWriter:r.ResponseWriter, response:r,
+				record:func(status int) error {
+					return ledger.Append(healthAccessEvent(c,id,"response_admitted",status))
+				},
+			}
+			if blocked {
+				return c.NoContent(http.StatusForbidden)
+			}
+			return next(c)
+		}
+	}
+}

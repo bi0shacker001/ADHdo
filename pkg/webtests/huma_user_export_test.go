@@ -22,6 +22,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
+
+	"code.vikunja.io/api/pkg/db"
 
 	"code.vikunja.io/api/pkg/files"
 
@@ -53,17 +56,20 @@ func TestHumaUserExport(t *testing.T) {
 			"a wrong password must not start an export; body: %s", rec.Body.String())
 	})
 
-	t.Run("Request as a non-local user skips the password", func(t *testing.T) {
+	t.Run("Request and download as a non-local user require fresh authentication", func(t *testing.T) {
 		e, err := setupTestEnv()
 		require.NoError(t, err)
 		rec := humaRequest(t, e, http.MethodPost, "/api/v2/user/export/request",
 			`{}`, humaTokenFor(t, &testuser14), "")
-		require.Equal(t, http.StatusOK, rec.Code, "body: %s", rec.Body.String())
+		require.Equal(t, http.StatusForbidden, rec.Code, "body: %s", rec.Body.String())
+		rec = humaRequest(t, e, http.MethodPost, "/api/v2/user/export/download", `{}`, humaTokenFor(t, &testuser14), "")
+		require.Equal(t, http.StatusForbidden, rec.Code, rec.Body.String())
 	})
 
 	t.Run("Download streams the export bytes", func(t *testing.T) {
 		e, err := setupTestEnv()
 		require.NoError(t, err)
+		freshExportFixture(t)
 		// user1's export points at file 1; setupTestEnv resets storage, so write
 		// real bytes for it (size matches the fixture's declared 100 bytes).
 		content := bytes.Repeat([]byte("v"), 100)
@@ -105,6 +111,7 @@ func TestHumaUserExport(t *testing.T) {
 	t.Run("Status returns the export metadata", func(t *testing.T) {
 		e, err := setupTestEnv()
 		require.NoError(t, err)
+		freshExportFixture(t)
 		rec := humaRequest(t, e, http.MethodGet, "/api/v2/user/export", "", humaTokenFor(t, &testuser1), "")
 		require.Equal(t, http.StatusOK, rec.Code, "body: %s", rec.Body.String())
 		assert.Contains(t, rec.Body.String(), `"id":1`)
@@ -146,4 +153,13 @@ func TestHumaUserExport(t *testing.T) {
 		assert.Contains(t, responses, "200")
 		assert.NotContains(t, responses, "201")
 	})
+}
+
+func freshExportFixture(t *testing.T) {
+	t.Helper()
+	s := db.NewSession()
+	defer s.Close()
+	_, err := s.ID(1).Cols("created").Update(&files.File{Created:time.Now()})
+	require.NoError(t, err)
+	require.NoError(t, s.Commit())
 }

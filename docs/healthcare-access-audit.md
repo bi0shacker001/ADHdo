@@ -1,0 +1,51 @@
+# Healthcare access audit - qualification candidate
+
+This is an opt-in ADHdo capability, not a HIPAA certification, not the upstream
+licensed audit feature, and not ready for sensitive production data. Configure
+healthcare.enabled=true and healthcare.auditfile with the absolute path of an
+existing mode-0600 regular local file in a private operator-controlled directory.
+Disable service.enablelinksharing, service.enablecaldav, webhooks.enabled,
+plugins.enabled and sentry.enabled before starting; incompatible configurations
+or invalid audit sink prevent webserver startup. Normal mode retains ordinary
+features and the upstream audit entitlement checks unchanged.
+
+This independent ledger records request attempt before executing the handler,
+and the response status plus eligible authenticated actor/credential reference,
+route template and numeric route object IDs before admitting headers or bytes.
+A signed user claim on a rejected request is labelled separately; an unauthenticated
+attempt need not have an actor. No bodies, search terms, raw URI, cookies,
+credentials, titles, notes, or external error text enter this ledger. A response
+admission is not evidence that a browser received the response. A storage failure
+before the handler refuses it; a failure after the handler denies the response,
+but cannot undo a database mutation which already committed. The attempt remains
+in the ledger and requires reconciliation, rather than pretending no mutation
+occurred. Health indicates a sink failure until the operator restores the sink
+and a successful append proves recovery.
+
+The wrapper does not buffer uploads or response bodies and therefore does not
+add a second large in-memory buffer. It does synchronous writes and fsync, which
+adds latency and creates a storage/availability dependency. Configure request
+limits, rate limits and disk alarms; test actual workload and concurrent requests.
+One process serializes writes; this is NOT a shared-filesystem cluster ledger.
+No raw writer exposure or stream upgrade through the wrapper. DAV, Atom, MCP,
+WebSocket, debugging and export routes are rejected in healthcare mode until
+they have audited protocol handling. In particular export remains blocked in
+healthcare mode because archived shared permissions cannot yet be revalidated;
+ordinary mode still requires a local password and enforces expiry. External
+provider exports are denied in both modes until a genuine fresh IdP proof exists.
+Do not remove this restriction until both request and download validate step-up
+and snapshot access/revocation.
+
+The application never silently removes audit history. The operator must arrange
+retention based on the applicable risk/records policy, independently durable
+append-only collection, access restrictions, disk capacity and monitoring.
+Rotation requires a new private regular file at the configured path before it
+can accept new events; missing path refuses requests. Test rotation, restoring,
+multiple concurrent requests, full disk, partial write, crash/restart and
+reconciliation. The existing file append+fsync protects against process loss,
+not a dishonest host owner, filesystem failure or tampering; external immutable
+collection is complementary. No claim of durable transactional mutation audit
+or per-result collection object IDs. The ledger and synthetic tests are an initial
+implementation, pending compile/runtime and route/security acceptance (including
+all authentication variants, deny statuses, streaming exclusion, health, actor
+and object attribution, and collection access semantics).

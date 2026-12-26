@@ -19,6 +19,8 @@ package webtests
 import (
 	"encoding/json"
 	"net/http"
+	"net/url"
+	"strconv"
 	"slices"
 	"testing"
 
@@ -236,4 +238,41 @@ func TestHumaAdminProjects(t *testing.T) {
 		res := adminReq(t, e, http.MethodGet, "/api/v2/admin/projects", nil, "")
 		assert.Equal(t, http.StatusUnauthorized, res.Code)
 	})
+}
+
+// Both inventory routes share the same model. Foreign private areas must not
+// leak through the item list, exact ID search, text search or counts.
+func TestAdminInventoryPrivateAreaBoundary(t *testing.T) {
+	e, err := setupTestEnv()
+	require.NoError(t, err)
+	license.SetForTests([]license.Feature{license.FeatureAdminPanel})
+	defer license.ResetForTests()
+	const marker = "SyntheticForeignPrivateMarker"
+	rec := adminReq(t, e, http.MethodPost, "/api/v2/projects", &testuser2,
+		`{"title":"SyntheticForeignPrivateMarker","description":"Synthetic private text","area_visibility":"private"}`)
+	require.Equal(t, http.StatusCreated, rec.Code, rec.Body.String())
+	var area struct {
+		ID int64 `json:"id"`
+	}
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &area))
+	admin := promoteToAdmin(t, 1)
+	for _, q := range []string{marker, strconv.FormatInt(area.ID, 10)} {
+		rec = adminReq(t, e, http.MethodGet, "/api/v2/admin/projects?q="+url.QueryEscape(q), admin, "")
+		require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+		var result struct {
+			Items []json.RawMessage `json:"items"`
+			Total int64 `json:"total"`
+		}
+		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &result))
+		assert.Empty(t, result.Items)
+		assert.Zero(t, result.Total)
+	}
+	rec = adminReq(t, e, http.MethodGet, "/api/v1/admin/projects?s="+url.QueryEscape(marker), admin, "")
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	assert.JSONEq(t, "[]", rec.Body.String())
+
+	ownerAdmin := promoteToAdmin(t, 2)
+	rec = adminReq(t, e, http.MethodGet, "/api/v2/admin/projects?q="+url.QueryEscape(marker), ownerAdmin, "")
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	assert.Contains(t, rec.Body.String(), marker)
 }

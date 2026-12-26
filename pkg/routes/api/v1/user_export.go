@@ -40,9 +40,10 @@ func checkExportRequest(c *echo.Context) (s *xorm.Session, u *user.User, err err
 		return nil, nil, err
 	}
 
-	// Users authenticated with a third-party are unable to provide their password.
-	if u.Issuer != user.IssuerLocal {
-		return
+	// External logins require a dedicated fresh IdP authentication flow, not merely a valid session.
+	if !u.IsLocalUser() {
+		s.Close()
+		return nil, nil, echo.NewHTTPError(http.StatusForbidden, "Data export requires fresh authentication; external-provider confirmation is not supported yet.")
 	}
 
 	var pass UserPasswordConfirmation

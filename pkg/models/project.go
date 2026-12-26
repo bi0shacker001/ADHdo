@@ -311,6 +311,7 @@ func getAllRawProjects(s *xorm.Session, a web.Auth, search string, page int, per
 
 // ListAllProjectsOptions always includes archived projects.
 type ListAllProjectsOptions struct {
+	ViewerID               int64
 	Search                 string
 	Page                   int
 	PerPage                int
@@ -352,14 +353,22 @@ func adminProjectOrderBy(sortBy, orderBy []string) (string, error) {
 	return strings.Join(parts, ", "), nil
 }
 
-// ListAllProjects returns every project with owners hydrated; callers must authorize since this bypasses the per-user permission filter.
+// ListAllProjects returns ordinary projects and the viewer’s own private areas with owners hydrated.
+// Callers must separately authorize instance-admin access.
 func ListAllProjects(s *xorm.Session, opts *ListAllProjectsOptions) (projects []*Project, resultCount int, totalItems int64, err error) {
 	orderBy, err := adminProjectOrderBy(opts.SortBy, opts.OrderBy)
 	if err != nil {
 		return nil, 0, 0, err
 	}
 
-	conds := []builder.Cond{}
+	if opts.ViewerID < 1 {
+		return nil, 0, 0, ErrGenericForbidden{}
+	}
+	conds := []builder.Cond{builder.Or(
+		builder.IsNull{"area_visibility"},
+		builder.Neq{"area_visibility": AreaVisibilityPrivate},
+		builder.Eq{"owner_id": opts.ViewerID},
+	)}
 	if opts.Search != "" {
 		conds = append(conds, projectSearchCond(opts.Search))
 	}

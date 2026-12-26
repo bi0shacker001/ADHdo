@@ -33,9 +33,9 @@ func TestUserExportStatus(t *testing.T) {
 		assert.Equal(t, "{}\n", rec.Body.String())
 	})
 
-	t.Run("with export", func(t *testing.T) {
+	t.Run("expired export is hidden", func(t *testing.T) {
 		rec, err := newTestRequestWithUser(t, http.MethodGet, apiv1.GetUserExportStatus, &testuser1, "", nil, nil)
 		require.NoError(t, err)
-		assert.Contains(t, rec.Body.String(), `"id":1`)
+		assert.Equal(t, "{}\n", rec.Body.String())
 	})
 }

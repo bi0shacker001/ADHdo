@@ -50,7 +50,7 @@ func RegisterAdminProjectRoutes(api huma.API) {
 	Register(api, huma.Operation{
 		OperationID: "admin-projects-list",
 		Summary:     "List all projects (admin)",
-		Description: "Returns every project on the instance, including archived ones and projects the caller does not own. q matches title, description and identifier (or a comma-separated list of IDs). Restricted to instance admins on a licensed instance; unlicensed or non-admin callers get a 404, making the endpoint indistinguishable from one that is not registered.",
+		Description: "Returns ordinary projects on the instance, including archived ones, and the caller’s own private areas. Other users’ private areas are excluded. q matches title, description and identifier (or a comma-separated list of IDs). Restricted to instance admins on a licensed instance; unlicensed or non-admin callers get a 404, making the endpoint indistinguishable from one that is not registered.",
 		Method:      http.MethodGet,
 		Path:        "/admin/projects",
 		Tags:        tags,
