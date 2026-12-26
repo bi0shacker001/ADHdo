@@ -96,7 +96,7 @@ func outsideHealthAccessScope(route string) bool {
 		strings.Contains(route,"/notifications.atom") ||
 		strings.HasPrefix(route,"/api/v2/mcp") ||
 		strings.HasSuffix(route,"/ws") ||
-		strings.Contains(route,"/user/export") 
+		strings.Contains(route,"/user/export")
 }
 
 func healthcareAccessAudit(ledger *healthaudit.Ledger) echo.MiddlewareFunc {
