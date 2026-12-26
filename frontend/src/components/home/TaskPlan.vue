@@ -7,6 +7,14 @@
 			{{ $t('home.whatFitsNow') }}
 		</h2>
 		<p
+			v-if="canSaveSettings"
+			class="mbs-2"
+		>
+			<RouterLink :to="{name: 'user.settings.task-support'}">
+				{{ $t('taskSupport.changePresentation') }}
+			</RouterLink>
+		</p>
+		<p
 			v-if="error"
 			role="alert"
 			class="mbs-2"
@@ -49,7 +57,10 @@
 							<RouterLink :to="{name: 'task.detail', params: {id: item.id}}">
 								{{ item.title }}
 							</RouterLink>
-							<span class="mie-2">
+							<span
+								v-if="taskSupport.show_effort"
+								class="mie-2"
+							>
 								· {{ $t('task.plan.points', item.effort) }}
 							</span>
 							<span
@@ -175,6 +186,7 @@ import {useGlobalNow} from '@/composables/useGlobalNow'
 import {useAuthStore} from '@/stores/auth'
 import {useUpdateFrontendSettingsMutation} from '@/client/queries/account'
 import type {FrontendSettings} from '@/helpers/userSettings'
+import {normalizeTaskSupport, presentedTasks} from '@/helpers/taskSupport'
 import {budgetForDay, localDateKey, lowDayBudget, weekdayBudget} from './dayBudget'
 
 const {now} = useGlobalNow()
@@ -206,8 +218,9 @@ const projectList = useProjects()
 const pending = computed(() => isFetching.value || update.isPending.value || addAssignee.isPending.value || updateFrontendSettings.isPending.value)
 // Points already done still count after the budget is lowered, so the day can be complete.
 const dayComplete = computed(() => plan.value !== undefined && plan.value.done_today > 0 && budget.value <= plan.value.done_today)
+const taskSupport = computed(() => normalizeTaskSupport(canSaveSettings.value ? authStore.settings.frontend_settings.task_support : null))
 const groups = computed(() => [
-	{label: 'home.whatFitsNow', items: plan.value?.selected.slice(0, 1) ?? [], collapsed: false, actionable: true},
+	{label: 'home.whatFitsNow', items: presentedTasks(plan.value?.selected ?? [], taskSupport.value), collapsed: false, actionable: true},
 	// Tasks that did not fit are listed quietly, without counts or a reason that reads as a failure.
 	{label: 'task.plan.notPlanned', items: [...(plan.value?.conflicts ?? []), ...(plan.value?.unfit ?? [])], collapsed: true, actionable: false},
 ])

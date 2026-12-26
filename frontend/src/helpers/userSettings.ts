@@ -1,3 +1,4 @@
+import type {TaskSupportProfile} from '@/helpers/taskSupport'
 import type {BasicColorSchema} from '@vueuse/core'
 import type {SupportedLocale} from '@/i18n'
 import type {DefaultProjectViewKind} from '@/constants/projectView'
@@ -15,6 +16,8 @@ import {RELATION_KIND} from '@/types/IRelationKind'
 import {REMINDER_PERIOD_RELATIVE_TO_TYPES} from '@/types/IReminderPeriodRelativeTo'
 
 export interface FrontendSettings {
+	// Optional account-scoped task presentation preferences, never task metadata.
+	task_support?: TaskSupportProfile | null
 	companion?: {
 		enabled: boolean
 		personality: 'quiet' | 'warm'

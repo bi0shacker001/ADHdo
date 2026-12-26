@@ -31,6 +31,10 @@ const navigationItems = computed(() => {
 			routeName: 'user.settings.general',
 		},
 		{
+			title: t('taskSupport.title'),
+			routeName: 'user.settings.task-support',
+		},
+		{
 			title: t('companion.title'),
 			routeName: 'user.settings.companion',
 		},
