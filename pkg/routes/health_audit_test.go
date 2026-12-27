@@ -2,6 +2,7 @@ package routes
 
 import (
 	"code.vikunja.io/api/pkg/config"
+	"code.vikunja.io/api/pkg/log"
 	"errors"
 	"github.com/labstack/echo/v5"
 	"net/http"
@@ -10,6 +11,7 @@ import (
 )
 
 func TestHealthResponseSuppressesSensitiveBodyWhenAuditFails(t *testing.T) {
+	log.InitLogger()
 	rec := httptest.NewRecorder()
 	e := echo.New()
 	r := echo.NewResponse(rec, e.Logger)
