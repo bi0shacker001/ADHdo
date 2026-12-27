@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"net/http"
 	"strconv"
 	"strings"
@@ -63,10 +64,12 @@ func healthAccessEvent(c *echo.Context, id, stage string, status int) healthaudi
 // "response_admitted" stage means authorization/handler status, not delivery.
 type healthResponseWriter struct {
 	http.ResponseWriter
-	record   func(int) error
-	response *echo.Response
-	started  bool
-	failed   bool
+	record     func(int) error
+	response   *echo.Response
+	started    bool
+	failed     bool
+	taskCreate *healthaudit.TaskCreateCapture
+	requestID  string
 }
 
 func (w *healthResponseWriter) WriteHeader(status int) {
@@ -76,12 +79,24 @@ func (w *healthResponseWriter) WriteHeader(status int) {
 	w.started = true
 	if w.record(status) != nil {
 		w.failed = true
-		w.response.Status = http.StatusServiceUnavailable
+		failureStatus := http.StatusServiceUnavailable
+		// A staged receipt may already be committed. A transient 503 would
+		// invite a duplicate POST; return 409 and an opaque reconciliation ID.
+		if w.taskCreate != nil && w.taskCreate.NeedsReconciliation() {
+			failureStatus = http.StatusConflict
+		}
+		w.response.Status = failureStatus
 		for key := range w.Header() {
 			w.Header().Del(key)
 		}
 		w.Header().Set("Cache-Control", "no-store")
-		w.ResponseWriter.WriteHeader(http.StatusServiceUnavailable)
+		if w.requestID != "" {
+			w.Header().Set("X-ADHdo-Audit-Request-ID", w.requestID)
+			if failureStatus == http.StatusConflict {
+				w.Header().Set("X-ADHdo-Reconcile-Before-Retry", "true")
+			}
+		}
+		w.ResponseWriter.WriteHeader(failureStatus)
 		log.Error("Healthcare access audit unavailable; response suppressed")
 		return
 	}
@@ -125,6 +140,10 @@ func auditedTaskCollection(method, route string) bool {
 	}
 }
 
+func auditedTaskCreate(method, route string) bool {
+	return method == http.MethodPost && route == "/api/v2/projects/:project/tasks"
+}
+
 func healthcareAccessAudit(ledger *healthaudit.Ledger) echo.MiddlewareFunc {
 	return func(next echo.HandlerFunc) echo.HandlerFunc {
 		return func(c *echo.Context) error {
@@ -157,10 +176,29 @@ func healthcareAccessAudit(ledger *healthaudit.Ledger) echo.MiddlewareFunc {
 				ctx, collection = healthaudit.WithTaskCollectionCapture(c.Request().Context())
 				c.SetRequest(c.Request().WithContext(ctx))
 			}
+			var taskCreate *healthaudit.TaskCreateCapture
+			var mutationRequestID string
+			if auditedTaskCreate(c.Request().Method, route) {
+				var ctx context.Context
+				ctx, taskCreate = healthaudit.WithTaskCreateCapture(c.Request().Context(), id)
+				c.SetRequest(c.Request().WithContext(ctx))
+				mutationRequestID = id
+				r.Header().Set("X-ADHdo-Audit-Request-ID", id)
+			}
 			r.ResponseWriter = &healthResponseWriter{
-				ResponseWriter: r.ResponseWriter, response: r,
+				ResponseWriter: r.ResponseWriter, response: r, taskCreate: taskCreate, requestID: mutationRequestID,
 				record: func(status int) error {
 					event := healthAccessEvent(c, id, "response_admitted", status)
+					if taskCreate != nil {
+						decision := taskCreate.Decision()
+						if status >= 200 && status < 300 && decision.Outcome != "committed" {
+							return errors.New("task creation commit not confirmed")
+						}
+						event.TaskCreate = &decision
+						if taskCreate.NeedsReconciliation() && status >= 400 {
+							r.Header().Set("X-ADHdo-Reconcile-Before-Retry", "true")
+						}
+					}
 					if collection != nil && status >= 200 && status < 300 {
 						// No claim or sensitive response if the typed handler
 						// did not record the actual admitted collection.

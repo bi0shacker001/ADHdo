@@ -53,7 +53,21 @@ on the response page, after authorization and before response admission. Empty
 pages record an empty list; denials do not claim a collection. A successful
 supported response with missing capture is suppressed. This does not attribute
 expanded related records, other collection types, v1 task lists, or claim
-delivery. No claim of durable transactional mutation audit. The ledger and synthetic tests are an initial
+delivery. The single v2 task-create POST now inserts a separate minimal reconciliation
+receipt into the exact same database transaction as task creation, before commit.
+The receipt stores the generated request ID, authenticated actor ID, actual task/project
+IDs, and staging timestamp; its presence after commit proves task creation committed.
+No task payload or credentials, no foreign-key cascade, no receipt deletion path.
+The response-admission event distinguishes a confirmed commit from "not_confirmed",
+which is not a claim of rollback. A missing receipt rolls back that create. If
+receipt staging was successful but commit outcome is ambiguous, or file audit fails
+after staging/commit, the response is 409 (not a retryable 503), includes the opaque
+X-ADHdo-Audit-Request-ID and reconciliation indicator, and suppresses sensitive bytes
+on sink failure. The operator must reconcile before retry, not blindly repeat POST.
+There is no automatic server retry or exactly-once client guarantee: manually
+repeating a POST with no idempotency key may still create another task. Other
+mutation families are not transactionally attributed. The receipt table and primary
+database are operator-controlled; this is not immutable independent retention. The ledger and synthetic tests are an initial
 implementation, pending compile/runtime and route/security acceptance (including
 all authentication variants, deny statuses, streaming exclusion, health, actor
 and object attribution, and collection access semantics).

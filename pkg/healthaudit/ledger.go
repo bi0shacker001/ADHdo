@@ -24,6 +24,7 @@ type Event struct {
 	ObjectIDs      map[string]int64      `json:"object_ids,omitempty"`
 	Status         int                   `json:"status,omitempty"`
 	TaskCollection *TaskCollectionResult `json:"task_collection,omitempty"`
+	TaskCreate     *TaskCreateDecision   `json:"task_create,omitempty"`
 }
 
 type Ledger struct {

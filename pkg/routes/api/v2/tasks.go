@@ -18,11 +18,13 @@ package apiv2
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/url"
 	"strconv"
 
 	"code.vikunja.io/api/pkg/db"
+	"code.vikunja.io/api/pkg/healthaudit"
 	"code.vikunja.io/api/pkg/models"
 	"code.vikunja.io/api/pkg/modules/humabridge"
 	"code.vikunja.io/api/pkg/web"
@@ -30,6 +32,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/conditional"
+	"xorm.io/xorm"
 )
 
 // expandDoc lists the accepted expand values; shared between the by-id and
@@ -256,10 +259,30 @@ func tasksCreate(ctx context.Context, in *struct {
 	if err := convertToHTML(ctx, &task.Description); err != nil {
 		return nil, translateDomainError(err)
 	}
-	if err := handler.DoCreate(ctx, task, a); err != nil {
+	capture := healthaudit.TaskCreateCaptureFrom(ctx)
+	var beforeCommit func(*xorm.Session) error
+	if capture != nil {
+		beforeCommit = func(s *xorm.Session) error {
+			return capture.Record(s, a.GetID(), task.ID, task.ProjectID)
+		}
+	}
+	if err := handler.DoCreateWithBeforeCommit(ctx, task, a, beforeCommit); err != nil {
+		if errors.Is(err, healthaudit.ErrTaskCreateReceiptUnavailable) {
+			return nil, huma.Error503ServiceUnavailable("Healthcare mutation receipt unavailable")
+		}
+		if capture != nil && capture.NeedsReconciliation() {
+			// An ambiguous DB commit error must never trigger an unsafe retry.
+			return nil, huma.Error409Conflict("Task creation outcome must be reconciled before retrying")
+		}
 		return nil, translateDomainError(err)
 	}
+	if capture != nil {
+		capture.MarkCommitted()
+	}
 	if err := addPositionsToTasks(task); err != nil {
+		if capture != nil {
+			return nil, huma.Error409Conflict("Task creation committed; refresh before retrying")
+		}
 		return nil, translateDomainError(err)
 	}
 	convertTasksToMarkdown(ctx, task)

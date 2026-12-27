@@ -23,12 +23,20 @@ import (
 	"code.vikunja.io/api/pkg/events"
 	"code.vikunja.io/api/pkg/log"
 	"code.vikunja.io/api/pkg/web"
+	"xorm.io/xorm"
 )
 
 // DoCreate runs the permission check + model Create + commit pipeline for a
 // CObject. Framework-agnostic: callable from both Echo (CreateWeb) and Huma.
 // Caller is responsible for body/path binding and validation before calling.
 func DoCreate(ctx context.Context, obj CObject, a web.Auth) error {
+	return DoCreateWithBeforeCommit(ctx, obj, a, nil)
+}
+
+// DoCreateWithBeforeCommit gives an explicitly opted-in route a transaction
+// hook after model creation but before commit. A hook error rolls back the
+// model mutation and discards pending events exactly like a model error.
+func DoCreateWithBeforeCommit(ctx context.Context, obj CObject, a web.Auth, beforeCommit func(*xorm.Session) error) error {
 	s := db.NewSession()
 	defer func() {
 		if err := s.Close(); err != nil {
@@ -53,6 +61,13 @@ func DoCreate(ctx context.Context, obj CObject, a web.Auth) error {
 		_ = s.Rollback()
 		events.CleanupPending(s)
 		return err
+	}
+	if beforeCommit != nil {
+		if err := beforeCommit(s); err != nil {
+			_ = s.Rollback()
+			events.CleanupPending(s)
+			return err
+		}
 	}
 
 	if err := s.Commit(); err != nil {
