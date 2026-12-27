@@ -241,7 +241,7 @@ const (
 	WebhooksProxyPassword       Key = `webhooks.proxypassword`
 	WebhooksAllowNonRoutableIPs Key = `webhooks.allownonroutableips`
 
-	HealthcareEnabled Key = `healthcare.enabled`
+	HealthcareEnabled   Key = `healthcare.enabled`
 	HealthcareAuditFile Key = `healthcare.auditfile`
 
 	AuditEnabled           Key = `audit.enabled`

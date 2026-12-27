@@ -20,8 +20,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/url"
-	"strconv"
 	"slices"
+	"strconv"
 	"testing"
 
 	"code.vikunja.io/api/pkg/db"
@@ -261,7 +261,7 @@ func TestAdminInventoryPrivateAreaBoundary(t *testing.T) {
 		require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 		var result struct {
 			Items []json.RawMessage `json:"items"`
-			Total int64 `json:"total"`
+			Total int64             `json:"total"`
 		}
 		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &result))
 		assert.Empty(t, result.Items)

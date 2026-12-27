@@ -161,9 +161,8 @@ func NewEcho() *echo.Echo {
 	// downstream (logging, audit) sees the same value.
 	e.Use(middleware.RequestID())
 	if config.HealthcareEnabled.GetBool() {
-		if config.ServiceEnableLinkSharing.GetBool() || config.ServiceEnableCaldav.GetBool() ||
-			config.WebhooksEnabled.GetBool() || config.PluginsEnabled.GetBool() || config.SentryEnabled.GetBool() {
-			log.Fatalf("Healthcare mode requires link sharing, CalDAV, webhooks, plugins and Sentry to be disabled")
+		if incompatibleHealthcareFeaturesEnabled() {
+			log.Fatalf("Healthcare mode requires link sharing, CalDAV, webhooks, plugins and both Sentry integrations to be disabled")
 		}
 		ledger, err := healthaudit.Open(config.HealthcareAuditFile.GetString())
 		if err != nil {
@@ -1100,17 +1099,18 @@ func httpRequestLogger(httpLogger *slog.Logger) echo.MiddlewareFunc {
 				route = asset
 			}
 			attrs := []slog.Attr{
-				slog.String("remote_ip", v.RemoteIP),
 				slog.String("method", v.Method),
 				slog.String("route", route),
 				slog.Int("status", v.Status),
 				slog.Duration("latency", v.Latency),
-				slog.String("user_agent", v.UserAgent),
-				slog.String("auth", requestAuthKind(c)),
 			}
-			if v.Error != nil && !config.HealthcareEnabled.GetBool() {
-				attrs = append(attrs, slog.String("err", v.Error.Error()))
+			if !config.HealthcareEnabled.GetBool() {
+				attrs = append(attrs, slog.String("remote_ip", v.RemoteIP), slog.String("user_agent", v.UserAgent))
+				if v.Error != nil {
+					attrs = append(attrs, slog.String("err", v.Error.Error()))
+				}
 			}
+			attrs = append(attrs, slog.String("auth", requestAuthKind(c)))
 			httpLogger.LogAttrs(context.Background(), httpLogLevel(v.Status), "", attrs...)
 			return nil
 		},

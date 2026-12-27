@@ -53,7 +53,7 @@ func TestGetUserDataExportStatus(t *testing.T) {
 		status, err := GetUserDataExportStatus(s, &user.User{ID: 1, ExportFileID: 1})
 		require.NoError(t, err)
 		assert.Nil(t, status)
-		_, err = GetUserDataExportFile(s, &user.User{ID:1, ExportFileID:1})
+		_, err = GetUserDataExportFile(s, &user.User{ID: 1, ExportFileID: 1})
 		require.Error(t, err)
 	})
 

@@ -120,8 +120,8 @@ func TestHumaAdminUserSettings(t *testing.T) {
 		require.NoError(t, err)
 		values, ok := stored.FrontendSettings.(map[string]any)
 		require.True(t, ok)
-		assert.Equal(t, map[string]any{"starting":"harder"}, values["task_support"])
-		assert.Equal(t, map[string]any{"note":"SyntheticMarker"}, values["unknown_private"])
+		assert.Equal(t, map[string]any{"starting": "harder"}, values["task_support"])
+		assert.Equal(t, map[string]any{"note": "SyntheticMarker"}, values["unknown_private"])
 		assert.Equal(t, "dark", values["color_schema"])
 	})
 

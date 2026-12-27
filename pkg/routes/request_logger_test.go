@@ -23,6 +23,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"code.vikunja.io/api/pkg/config"
 	"code.vikunja.io/api/pkg/models"
 	"code.vikunja.io/api/pkg/modules/mcp"
 	"code.vikunja.io/api/pkg/user"
@@ -129,4 +130,26 @@ func TestHTTPRequestLoggerAuthKind(t *testing.T) {
 			assert.Contains(t, buf.String(), "auth="+want+"\n")
 		})
 	}
+}
+
+func TestHealthcareHTTPRequestLoggerOmitsClientMetadata(t *testing.T) {
+	old := config.HealthcareEnabled.Get()
+	config.HealthcareEnabled.Set(true)
+	t.Cleanup(func() { config.HealthcareEnabled.Set(old) })
+	var buf bytes.Buffer
+	e := echo.New()
+	e.Use(httpRequestLogger(slog.New(slog.NewTextHandler(&buf, nil))))
+	e.GET("/api/v2/projects/:id", func(c *echo.Context) error {
+		return c.String(http.StatusForbidden, "not authorized")
+	})
+	req := httptest.NewRequest(http.MethodGet, "/api/v2/projects/31?q=SyntheticPrivateQuery", nil)
+	req.Header.Set("User-Agent", "SyntheticPrivateUserAgent")
+	req.RemoteAddr = "192.0.2.31:1456"
+	e.ServeHTTP(httptest.NewRecorder(), req)
+	out := buf.String()
+	assert.Contains(t, out, "route=/api/v2/projects/:id")
+	assert.Contains(t, out, "status=403")
+	assert.NotContains(t, out, "SyntheticPrivateQuery")
+	assert.NotContains(t, out, "SyntheticPrivateUserAgent")
+	assert.NotContains(t, out, "192.0.2.31")
 }

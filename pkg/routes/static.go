@@ -89,7 +89,7 @@ func serveIndexFile(c *echo.Context, assetFs http.FileSystem) (err error) {
 		data := make(map[string]string)
 
 		data["SENTRY_ENABLED"] = "false"
-		if config.SentryFrontendEnabled.GetBool() {
+		if config.SentryFrontendEnabled.GetBool() && !config.HealthcareEnabled.GetBool() {
 			data["SENTRY_ENABLED"] = "true"
 		}
 		data["SENTRY_DSN"] = config.SentryFrontendDsn.GetString()

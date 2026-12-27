@@ -13,21 +13,21 @@ import (
 )
 
 type Event struct {
-	Time time.Time `json:"time"`
-	RequestID string `json:"request_id"`
-	Stage string `json:"stage"`
-	Method string `json:"method"`
-	Route string `json:"route"`
-	ActorID int64 `json:"actor_id,omitempty"`
-	AuthKind string `json:"auth_kind,omitempty"`
-	CredentialID int64 `json:"credential_id,omitempty"`
-	ObjectIDs map[string]int64 `json:"object_ids,omitempty"`
-	Status int `json:"status,omitempty"`
+	Time         time.Time        `json:"time"`
+	RequestID    string           `json:"request_id"`
+	Stage        string           `json:"stage"`
+	Method       string           `json:"method"`
+	Route        string           `json:"route"`
+	ActorID      int64            `json:"actor_id,omitempty"`
+	AuthKind     string           `json:"auth_kind,omitempty"`
+	CredentialID int64            `json:"credential_id,omitempty"`
+	ObjectIDs    map[string]int64 `json:"object_ids,omitempty"`
+	Status       int              `json:"status,omitempty"`
 }
 
 type Ledger struct {
-	path string
-	mu sync.Mutex
+	path   string
+	mu     sync.Mutex
 	failed bool
 }
 
@@ -37,7 +37,7 @@ func Open(path string) (*Ledger, error) {
 	if !filepath.IsAbs(path) {
 		return nil, errors.New("health audit path must be absolute")
 	}
-	l := &Ledger{path:path}
+	l := &Ledger{path: path}
 	f, err := l.openFile()
 	if err != nil {
 		return nil, err
@@ -51,7 +51,7 @@ func Open(path string) (*Ledger, error) {
 
 func (l *Ledger) openFile() (*os.File, error) {
 	info, err := os.Lstat(l.path)
-	if err != nil || !info.Mode().IsRegular() || info.Mode().Perm() & 0077 != 0 {
+	if err != nil || !info.Mode().IsRegular() || info.Mode().Perm()&0077 != 0 {
 		return nil, errors.New("health audit file must be existing, regular and private")
 	}
 	f, err := os.OpenFile(l.path, os.O_WRONLY|os.O_APPEND, 0)
@@ -59,7 +59,7 @@ func (l *Ledger) openFile() (*os.File, error) {
 		return nil, err
 	}
 	actual, err := f.Stat()
-	if err != nil || !os.SameFile(info, actual) || !actual.Mode().IsRegular() || actual.Mode().Perm() & 0077 != 0 {
+	if err != nil || !os.SameFile(info, actual) || !actual.Mode().IsRegular() || actual.Mode().Perm()&0077 != 0 {
 		f.Close()
 		return nil, errors.New("health audit file changed during open")
 	}

@@ -159,7 +159,7 @@ func freshExportFixture(t *testing.T) {
 	t.Helper()
 	s := db.NewSession()
 	defer s.Close()
-	_, err := s.ID(1).Cols("created").Update(&files.File{Created:time.Now()})
+	_, err := s.ID(1).Cols("created").Update(&files.File{Created: time.Now()})
 	require.NoError(t, err)
 	require.NoError(t, s.Commit())
 }

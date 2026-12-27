@@ -5,7 +5,7 @@ licensed audit feature, and not ready for sensitive production data. Configure
 healthcare.enabled=true and healthcare.auditfile with the absolute path of an
 existing mode-0600 regular local file in a private operator-controlled directory.
 Disable service.enablelinksharing, service.enablecaldav, webhooks.enabled,
-plugins.enabled and sentry.enabled before starting; incompatible configurations
+plugins.enabled, sentry.enabled and sentry.frontendenabled before starting; incompatible configurations
 or invalid audit sink prevent webserver startup. Normal mode retains ordinary
 features and the upstream audit entitlement checks unchanged.
 
@@ -35,6 +35,9 @@ ordinary mode still requires a local password and enforces expiry. External
 provider exports are denied in both modes until a genuine fresh IdP proof exists.
 Do not remove this restriction until both request and download validate step-up
 and snapshot access/revocation.
+
+Healthcare-mode operational HTTP logs omit remote IP, user agent and reflected
+errors; the independent ledger remains authoritative for access events.
 
 The application never silently removes audit history. The operator must arrange
 retention based on the applicable risk/records policy, independently durable
