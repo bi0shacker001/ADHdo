@@ -177,7 +177,14 @@ func unqualifiedTaskMutation(method, route string) bool {
 	if auditedTaskCreate(method, route) || taskChangeOperation(method, route) != "" {
 		return false
 	}
-	for _, segment := range strings.Split(route, "/") {
+	// ProjectDuplicate calls duplicateTasks in its own transaction without
+	// passing through the single-task receipt hooks. Refuse both APIs
+	// before dispatch, including copies of projects currently empty.
+	parts := strings.Split(route, "/")
+	if len(parts) == 6 && parts[3] == "projects" && parts[5] == "duplicate" {
+		return true
+	}
+	for _, segment := range parts {
 		if segment == "tasks" {
 			return true
 		}

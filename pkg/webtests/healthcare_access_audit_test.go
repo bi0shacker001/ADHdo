@@ -15,6 +15,7 @@ import (
 	"code.vikunja.io/api/pkg/config"
 	"code.vikunja.io/api/pkg/db"
 	"code.vikunja.io/api/pkg/events"
+	"code.vikunja.io/api/pkg/files"
 	"code.vikunja.io/api/pkg/healthaudit"
 	"code.vikunja.io/api/pkg/models"
 	"code.vikunja.io/api/pkg/web/handler"
@@ -555,4 +556,55 @@ func TestHealthcareTaskChangeReceipts(t *testing.T) {
 		require.NoError(t, err)
 		assert.NotContains(t, string(raw), `"outcome":"committed"`)
 	})
+}
+
+func TestHealthcareProjectDuplicateDenied(t *testing.T) {
+	for _, tc := range []struct{ method, path string }{
+		{http.MethodPut, "/api/v1/projects/1/duplicate"},
+		{http.MethodPost, "/api/v2/projects/1/duplicate"},
+	} {
+		t.Run(tc.method, func(t *testing.T) {
+			e, path := healthcareAuditFixture(t)
+			files.InitTestFileFixtures(t)
+			engine, err := db.CreateTestEngine()
+			require.NoError(t, err)
+			counts := func() []int64 {
+				var result []int64
+				for _, model := range []any{&models.Project{}, &models.Task{}, &models.TaskAttachment{}, &healthaudit.TaskCreateReceipt{}, &healthaudit.TaskChangeReceipt{}} {
+					n, err := engine.Count(model)
+					require.NoError(t, err)
+					result = append(result, n)
+				}
+				return result
+			}
+			before := counts()
+			require.Positive(t, before[1])
+			events.ClearDispatchedEvents()
+			check := func(status int) {
+				t.Helper()
+				rec := adminReq(t, e, tc.method, tc.path, &testuser1, `{"parent_project_id":0,"duplicate_shares":false}`)
+				assert.Equal(t, status, rec.Code)
+				assert.Zero(t, rec.Body.Len())
+				assert.Equal(t, before, counts())
+				assert.Empty(t, events.GetDispatchedEvents((&models.TaskCreatedEvent{}).Name()))
+			}
+			check(http.StatusForbidden)
+			raw, err := os.ReadFile(path)
+			require.NoError(t, err)
+			lines := strings.Split(strings.TrimSpace(string(raw)), "\n")
+			require.Len(t, lines, 2)
+			var attempt, decision healthaudit.Event
+			require.NoError(t, json.Unmarshal([]byte(lines[0]), &attempt))
+			require.NoError(t, json.Unmarshal([]byte(lines[1]), &decision))
+			assert.Equal(t, "attempt", attempt.Stage)
+			assert.NotEmpty(t, attempt.RequestID)
+			assert.Equal(t, attempt.RequestID, decision.RequestID)
+			assert.Equal(t, "response_admitted", decision.Stage)
+			assert.Equal(t, http.StatusForbidden, decision.Status)
+			assert.Nil(t, decision.TaskCreate)
+			assert.Nil(t, decision.TaskChange)
+			require.NoError(t, os.Remove(path))
+			check(http.StatusServiceUnavailable)
+		})
+	}
 }
