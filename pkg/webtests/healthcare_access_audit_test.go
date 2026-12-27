@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -295,12 +296,263 @@ func TestHealthcareTaskCreateTransactionalReceipt(t *testing.T) {
 type healthcareSinkRemovalWriter struct {
 	http.ResponseWriter
 	remove func()
+	status int
 }
 
 func (w *healthcareSinkRemovalWriter) WriteHeader(status int) {
-	if status == http.StatusCreated && w.remove != nil {
+	if w.status == 0 {
+		w.status = http.StatusCreated
+	}
+	if status == w.status && w.remove != nil {
 		w.remove()
 		w.remove = nil
 	}
 	w.ResponseWriter.WriteHeader(status)
+}
+
+func TestHealthcareTaskChangeReceipts(t *testing.T) {
+	mustReadReceipt := func(t *testing.T, rec *httptest.ResponseRecorder, taskID, projectID int64, operation string) string {
+		t.Helper()
+		requestID := rec.Header().Get("X-ADHdo-Audit-Request-ID")
+		require.Len(t, requestID, 32)
+		engine, err := db.CreateTestEngine()
+		require.NoError(t, err)
+		var receipt healthaudit.TaskChangeReceipt
+		found, err := engine.ID(requestID).Get(&receipt)
+		require.NoError(t, err)
+		require.True(t, found)
+		assert.Equal(t, taskID, receipt.TaskID)
+		assert.Equal(t, projectID, receipt.ProjectID)
+		assert.Equal(t, testuser1.ID, receipt.ActorID)
+		assert.Equal(t, operation, receipt.Operation)
+		n, err := engine.Where("request_id = ?", requestID).Count(&healthaudit.TaskChangeReceipt{})
+		require.NoError(t, err)
+		assert.Equal(t, int64(1), n)
+		return requestID
+	}
+	t.Run("direct PUT uses persisted destination project", func(t *testing.T) {
+		e, path := healthcareAuditFixture(t)
+		read := adminReq(t, e, http.MethodGet, "/api/v2/tasks/3", &testuser1, "")
+		require.Equal(t, http.StatusOK, read.Code, read.Body.String())
+		var body map[string]any
+		require.NoError(t, json.Unmarshal(read.Body.Bytes(), &body))
+		body["title"] = "SyntheticPutPrivateText"
+		body["project_id"] = 7
+		data, err := json.Marshal(body)
+		require.NoError(t, err)
+		rec := adminReq(t, e, http.MethodPut, "/api/v2/tasks/3", &testuser1, string(data))
+		require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+		id := mustReadReceipt(t, rec, 3, 7, "put")
+		db.AssertExists(t, "tasks", map[string]any{"id": 3, "project_id": 7, "title": "SyntheticPutPrivateText"}, false)
+		raw, err := os.ReadFile(path)
+		require.NoError(t, err)
+		assert.Contains(t, string(raw), `"receipt_request_id":"`+id+`"`)
+		assert.Contains(t, string(raw), `"outcome":"committed"`)
+		assert.NotContains(t, string(raw), "SyntheticPutPrivateText")
+	})
+	t.Run("PATCH internal PUT and outer response share one receipt", func(t *testing.T) {
+		e, path := healthcareAuditFixture(t)
+		rec := humaRequest(t, e, http.MethodPatch, "/api/v2/tasks/1", `{"title":"SyntheticPatchPrivateText"}`, humaTokenFor(t, &testuser1), "application/merge-patch+json")
+		require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+		id := mustReadReceipt(t, rec, 1, 1, "patch")
+		db.AssertExists(t, "tasks", map[string]any{"id": 1, "title": "SyntheticPatchPrivateText"}, false)
+		engine, err := db.CreateTestEngine()
+		require.NoError(t, err)
+		n, err := engine.Where("task_id = ?", 1).Count(&healthaudit.TaskChangeReceipt{})
+		require.NoError(t, err)
+		assert.Equal(t, int64(1), n, "one actual task change and receipt, not one per internal dispatch")
+		raw, err := os.ReadFile(path)
+		require.NoError(t, err)
+		assert.NotContains(t, string(raw), "SyntheticPatchPrivateText")
+		var outer, inner bool
+		for _, line := range strings.Split(strings.TrimSpace(string(raw)), "\n") {
+			var ev healthaudit.Event
+			require.NoError(t, json.Unmarshal([]byte(line), &ev))
+			if ev.Stage == "response_admitted" && ev.TaskChange != nil && ev.TaskChange.Outcome == "committed" {
+				assert.Equal(t, id, ev.TaskChange.ReceiptRequestID)
+				assert.Equal(t, int64(1), ev.TaskChange.TaskID)
+				outer = outer || (ev.Method == http.MethodPatch && ev.RequestID == id)
+				inner = inner || ev.Method == http.MethodPut
+			}
+		}
+		assert.True(t, outer, "outer PATCH missing committed decision")
+		assert.True(t, inner, "internal PUT missing committed correlated decision")
+	})
+	t.Run("unchanged PATCH returns 304 without receipt or false commit", func(t *testing.T) {
+		e, path := healthcareAuditFixture(t)
+		rec := humaRequest(t, e, http.MethodPatch, "/api/v2/tasks/1", `{}`, humaTokenFor(t, &testuser1), "application/merge-patch+json")
+		require.Equal(t, http.StatusNotModified, rec.Code, rec.Body.String())
+		id := rec.Header().Get("X-ADHdo-Audit-Request-ID")
+		require.Len(t, id, 32)
+		db.AssertMissing(t, "healthcare_task_change_receipts", map[string]any{"request_id": id})
+		raw, err := os.ReadFile(path)
+		require.NoError(t, err)
+		assert.Contains(t, string(raw), `"outcome":"not_modified"`)
+		assert.NotContains(t, string(raw), `"outcome":"committed"`)
+	})
+	t.Run("DELETE records actual soft-deleted task and project", func(t *testing.T) {
+		e, _ := healthcareAuditFixture(t)
+		rec := adminReq(t, e, http.MethodDelete, "/api/v2/tasks/2", &testuser1, "")
+		require.Equal(t, http.StatusNoContent, rec.Code, rec.Body.String())
+		assert.Empty(t, rec.Body.String())
+		mustReadReceipt(t, rec, 2, 1, "delete")
+		engine, err := db.CreateTestEngine()
+		require.NoError(t, err)
+		var task models.Task
+		found, err := engine.Unscoped().ID(2).Get(&task)
+		require.NoError(t, err)
+		require.True(t, found)
+		assert.False(t, task.DeletedAt.IsZero())
+	})
+	t.Run("denied task changes do not create receipts", func(t *testing.T) {
+		e, path := healthcareAuditFixture(t)
+		for _, method := range []string{http.MethodPut, http.MethodPatch, http.MethodDelete} {
+			body := ""
+			ct := ""
+			if method != http.MethodDelete {
+				body = `{"title":"SyntheticDeniedChange"}`
+			}
+			if method == http.MethodPatch {
+				ct = "application/merge-patch+json"
+			}
+			rec := humaRequest(t, e, method, "/api/v2/tasks/14", body, humaTokenFor(t, &testuser1), ct)
+			require.Equal(t, http.StatusForbidden, rec.Code, rec.Body.String())
+			id := rec.Header().Get("X-ADHdo-Audit-Request-ID")
+			require.Len(t, id, 32)
+			db.AssertMissing(t, "healthcare_task_change_receipts", map[string]any{"request_id": id})
+		}
+		raw, err := os.ReadFile(path)
+		require.NoError(t, err)
+		assert.NotContains(t, string(raw), "SyntheticDeniedChange")
+		assert.NotContains(t, string(raw), `"outcome":"committed"`)
+	})
+	t.Run("receipt write failure rolls back PATCH and DELETE", func(t *testing.T) {
+		e, path := healthcareAuditFixture(t)
+		engine, err := db.CreateTestEngine()
+		require.NoError(t, err)
+		require.NoError(t, engine.DropTables(healthaudit.TaskChangeReceipt{}))
+		t.Cleanup(func() { require.NoError(t, engine.Sync2(healthaudit.TaskChangeReceipt{})) })
+		events.ClearDispatchedEvents()
+		rec := humaRequest(t, e, http.MethodPatch, "/api/v2/tasks/1", `{"title":"SyntheticMustRollbackPatch"}`, humaTokenFor(t, &testuser1), "application/merge-patch+json")
+		require.Equal(t, http.StatusServiceUnavailable, rec.Code, rec.Body.String())
+		db.AssertExists(t, "tasks", map[string]any{"id": 1, "title": "task #1"}, false)
+		assert.Empty(t, events.GetDispatchedEvents((&models.TaskUpdatedEvent{}).Name()))
+		rec = adminReq(t, e, http.MethodDelete, "/api/v2/tasks/2", &testuser1, "")
+		require.Equal(t, http.StatusServiceUnavailable, rec.Code, rec.Body.String())
+		var task models.Task
+		found, err := engine.Unscoped().ID(2).Get(&task)
+		require.NoError(t, err)
+		require.True(t, found)
+		assert.True(t, task.DeletedAt.IsZero())
+		assert.Empty(t, events.GetDispatchedEvents((&models.TaskDeletedEvent{}).Name()))
+		raw, err := os.ReadFile(path)
+		require.NoError(t, err)
+		assert.NotContains(t, string(raw), `"outcome":"committed"`)
+		assert.NotContains(t, string(raw), "SyntheticMustRollbackPatch")
+	})
+	t.Run("rollback after successful update or delete receipt removes both changes", func(t *testing.T) {
+		_, _ = healthcareAuditFixture(t)
+		engine, err := db.CreateTestEngine()
+		require.NoError(t, err)
+		for i, operation := range []string{"put", "delete"} {
+			id := int64(i + 1)
+			requestID := strings.Repeat(strconv.Itoa(i+1), 32)
+			ctx, capture := healthaudit.WithTaskChangeCapture(context.Background(), requestID, operation, id)
+			injected := errors.New("synthetic failure after receipt insert")
+			callback := func(s *xorm.Session) error {
+				var persisted models.Task
+				found, err := s.Unscoped().ID(id).Cols("id", "project_id", "deleted_at").Get(&persisted)
+				require.NoError(t, err)
+				require.True(t, found)
+				require.NoError(t, capture.Record(s, testuser1.ID, persisted.ID, persisted.ProjectID))
+				return injected
+			}
+			events.ClearDispatchedEvents()
+			if operation == "put" {
+				task := &models.Task{ID: id, Title: "SyntheticHookRollback"}
+				err = handler.DoUpdateWithBeforeCommit(ctx, task, &testuser1, callback)
+				assert.Empty(t, events.GetDispatchedEvents((&models.TaskUpdatedEvent{}).Name()))
+			} else {
+				err = handler.DoDeleteWithBeforeCommit(ctx, &models.Task{ID: id}, &testuser1, callback)
+				assert.Empty(t, events.GetDispatchedEvents((&models.TaskDeletedEvent{}).Name()))
+			}
+			require.ErrorIs(t, err, injected)
+			db.AssertMissing(t, "healthcare_task_change_receipts", map[string]any{"request_id": requestID})
+			assert.Equal(t, "not_confirmed", capture.Decision(false).Outcome)
+			var task models.Task
+			found, err := engine.Unscoped().ID(id).Get(&task)
+			require.NoError(t, err)
+			require.True(t, found)
+			assert.True(t, task.DeletedAt.IsZero())
+			assert.NotEqual(t, "SyntheticHookRollback", task.Title)
+		}
+	})
+	for _, operation := range []string{"patch", "delete"} {
+		t.Run("postcommit sink outage "+operation, func(t *testing.T) {
+			e, path := healthcareAuditFixture(t)
+			// For PATCH remove it during the trusted inner PUT's actual
+			// response boundary; outer PATCH must not lose the receipt ID.
+			method, status, taskID := http.MethodPut, http.StatusOK, int64(1)
+			if operation == "delete" {
+				method, status, taskID = http.MethodDelete, http.StatusNoContent, 2
+			}
+			e.Use(func(next echo.HandlerFunc) echo.HandlerFunc {
+				return func(c *echo.Context) error {
+					if c.Request().Method == method && c.Path() == "/api/v2/tasks/:task" {
+						r, err := echo.UnwrapResponse(c.Response())
+						require.NoError(t, err)
+						r.ResponseWriter = &healthcareSinkRemovalWriter{ResponseWriter: r.ResponseWriter, status: status, remove: func() { require.NoError(t, os.Rename(path, path+".unavailable")) }}
+					}
+					return next(c)
+				}
+			})
+			var rec *httptest.ResponseRecorder
+			if operation == "patch" {
+				rec = humaRequest(t, e, http.MethodPatch, "/api/v2/tasks/1", `{"title":"SyntheticCommittedPatchSinkDown"}`, humaTokenFor(t, &testuser1), "application/merge-patch+json")
+			} else {
+				rec = adminReq(t, e, http.MethodDelete, "/api/v2/tasks/2", &testuser1, "")
+			}
+			require.Equal(t, http.StatusConflict, rec.Code, rec.Body.String())
+			assert.Empty(t, rec.Body.String())
+			assert.Equal(t, "true", rec.Header().Get("X-ADHdo-Reconcile-Before-Retry"))
+			id := mustReadReceipt(t, rec, taskID, 1, operation)
+			engine, err := db.CreateTestEngine()
+			require.NoError(t, err)
+			var task models.Task
+			found, err := engine.Unscoped().ID(taskID).Get(&task)
+			require.NoError(t, err)
+			require.True(t, found)
+			if operation == "patch" {
+				assert.Equal(t, "SyntheticCommittedPatchSinkDown", task.Title)
+			} else {
+				assert.False(t, task.DeletedAt.IsZero())
+			}
+			n, err := engine.Where("task_id = ?", taskID).Count(&healthaudit.TaskChangeReceipt{})
+			require.NoError(t, err)
+			assert.Equal(t, int64(1), n)
+			raw, err := os.ReadFile(path + ".unavailable")
+			require.NoError(t, err)
+			assert.Contains(t, string(raw), `"request_id":"`+id+`"`)
+			assert.NotContains(t, string(raw), `"outcome":"committed"`)
+			assert.NotContains(t, string(raw), "SyntheticCommittedPatchSinkDown")
+		})
+	}
+	t.Run("unqualified v1 and v2 task routes blocked without adapting ordinary mode", func(t *testing.T) {
+		e, path := healthcareAuditFixture(t)
+		for _, item := range []struct{ method, route, body string }{
+			{http.MethodPost, "/api/v1/tasks/1", `{"title":"SyntheticV1Blocked"}`},
+			{http.MethodDelete, "/api/v1/tasks/2", ""},
+			{http.MethodPut, "/api/v1/projects/1/tasks", `{"title":"SyntheticV1CreateBlocked"}`},
+			{http.MethodPost, "/api/v2/projects/1/tasks/bulk", `[]`},
+			{http.MethodPost, "/api/v2/tasks/1/duplicate", `{}`},
+		} {
+			rec := adminReq(t, e, item.method, item.route, &testuser1, item.body)
+			require.Equal(t, http.StatusForbidden, rec.Code, item.route+": "+rec.Body.String())
+		}
+		db.AssertExists(t, "tasks", map[string]any{"id": 1, "title": "task #1"}, false)
+		db.AssertMissing(t, "tasks", map[string]any{"title": "SyntheticV1CreateBlocked"})
+		raw, err := os.ReadFile(path)
+		require.NoError(t, err)
+		assert.NotContains(t, string(raw), `"outcome":"committed"`)
+	})
 }

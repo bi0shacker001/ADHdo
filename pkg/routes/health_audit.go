@@ -14,6 +14,7 @@ import (
 	"code.vikunja.io/api/pkg/log"
 	"code.vikunja.io/api/pkg/models"
 	"code.vikunja.io/api/pkg/modules/auth"
+	"code.vikunja.io/api/pkg/modules/humabridge"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/labstack/echo/v5"
 )
@@ -64,12 +65,12 @@ func healthAccessEvent(c *echo.Context, id, stage string, status int) healthaudi
 // "response_admitted" stage means authorization/handler status, not delivery.
 type healthResponseWriter struct {
 	http.ResponseWriter
-	record     func(int) error
-	response   *echo.Response
-	started    bool
-	failed     bool
-	taskCreate *healthaudit.TaskCreateCapture
-	requestID  string
+	record              func(int) error
+	response            *echo.Response
+	started             bool
+	failed              bool
+	needsReconciliation func() bool
+	requestID           string
 }
 
 func (w *healthResponseWriter) WriteHeader(status int) {
@@ -82,7 +83,7 @@ func (w *healthResponseWriter) WriteHeader(status int) {
 		failureStatus := http.StatusServiceUnavailable
 		// A staged receipt may already be committed. A transient 503 would
 		// invite a duplicate POST; return 409 and an opaque reconciliation ID.
-		if w.taskCreate != nil && w.taskCreate.NeedsReconciliation() {
+		if w.needsReconciliation != nil && w.needsReconciliation() {
 			failureStatus = http.StatusConflict
 		}
 		w.response.Status = failureStatus
@@ -144,6 +145,46 @@ func auditedTaskCreate(method, route string) bool {
 	return method == http.MethodPost && route == "/api/v2/projects/:project/tasks"
 }
 
+func taskChangeOperation(method, route string) string {
+	if route != "/api/v2/tasks/:task" {
+		return ""
+	}
+	switch method {
+	case http.MethodPut:
+		return "put"
+	case http.MethodPatch:
+		return "patch"
+	case http.MethodDelete:
+		return "delete"
+	default:
+		return ""
+	}
+}
+
+// Healthcare mode must not permit alternate task-writing APIs to bypass the
+// limited transactional receipt boundary. This covers task route segments,
+// including v1 task creation/updates/deletes and v2 bulk, trash, child data,
+// position and related variants. Unrelated mutations are not claimed covered.
+func unqualifiedTaskMutation(method, route string) bool {
+	switch method {
+	case http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete:
+	default:
+		return false
+	}
+	if !(strings.HasPrefix(route, "/api/v1/") || strings.HasPrefix(route, "/api/v2/")) {
+		return false
+	}
+	if auditedTaskCreate(method, route) || taskChangeOperation(method, route) != "" {
+		return false
+	}
+	for _, segment := range strings.Split(route, "/") {
+		if segment == "tasks" {
+			return true
+		}
+	}
+	return false
+}
+
 func healthcareAccessAudit(ledger *healthaudit.Ledger) echo.MiddlewareFunc {
 	return func(next echo.HandlerFunc) echo.HandlerFunc {
 		return func(c *echo.Context) error {
@@ -151,7 +192,7 @@ func healthcareAccessAudit(ledger *healthaudit.Ledger) echo.MiddlewareFunc {
 			if (route == "/health" || route == "/api/v2/health") && !ledger.Healthy() {
 				return c.NoContent(http.StatusServiceUnavailable)
 			}
-			blocked := outsideHealthAccessScope(route)
+			blocked := outsideHealthAccessScope(route) || unqualifiedTaskMutation(c.Request().Method, route)
 			// Static UI files carry no application records; all API requests
 			// including permission errors go through this middleware.
 			if !blocked && !strings.HasPrefix(route, "/api/") && !strings.HasPrefix(c.Request().URL.Path, "/api/") {
@@ -177,16 +218,42 @@ func healthcareAccessAudit(ledger *healthaudit.Ledger) echo.MiddlewareFunc {
 				c.SetRequest(c.Request().WithContext(ctx))
 			}
 			var taskCreate *healthaudit.TaskCreateCapture
+			var taskChange *healthaudit.TaskChangeCapture
 			var mutationRequestID string
+			var needsReconciliation func() bool
 			if auditedTaskCreate(c.Request().Method, route) {
 				var ctx context.Context
 				ctx, taskCreate = healthaudit.WithTaskCreateCapture(c.Request().Context(), id)
 				c.SetRequest(c.Request().WithContext(ctx))
 				mutationRequestID = id
-				r.Header().Set("X-ADHdo-Audit-Request-ID", id)
+				needsReconciliation = taskCreate.NeedsReconciliation
+			} else if operation := taskChangeOperation(c.Request().Method, route); operation != "" {
+				taskID, _ := strconv.ParseInt(c.Param("task"), 10, 64)
+				ctx := c.Request().Context()
+				if origin, internal := humabridge.InternalDispatchRoute(ctx); internal {
+					// This marker is a private server-side context value,
+					// not a request header. A genuine PATCH's internal PUT
+					// must inherit the matching outer receipt context.
+					inherited := healthaudit.TaskChangeCaptureFrom(ctx)
+					if operation != "put" || origin != route || inherited == nil || !inherited.IsPatchFor(taskID) {
+						blocked = true
+					} else {
+						taskChange = inherited
+					}
+				} else {
+					ctx, taskChange = healthaudit.WithTaskChangeCapture(ctx, id, operation, taskID)
+					c.SetRequest(c.Request().WithContext(ctx))
+				}
+				if taskChange != nil {
+					mutationRequestID = taskChange.RequestID()
+					needsReconciliation = taskChange.NeedsReconciliation
+				}
+			}
+			if mutationRequestID != "" {
+				r.Header().Set("X-ADHdo-Audit-Request-ID", mutationRequestID)
 			}
 			r.ResponseWriter = &healthResponseWriter{
-				ResponseWriter: r.ResponseWriter, response: r, taskCreate: taskCreate, requestID: mutationRequestID,
+				ResponseWriter: r.ResponseWriter, response: r, needsReconciliation: needsReconciliation, requestID: mutationRequestID,
 				record: func(status int) error {
 					event := healthAccessEvent(c, id, "response_admitted", status)
 					if taskCreate != nil {
@@ -196,6 +263,16 @@ func healthcareAccessAudit(ledger *healthaudit.Ledger) echo.MiddlewareFunc {
 						}
 						event.TaskCreate = &decision
 						if taskCreate.NeedsReconciliation() && status >= 400 {
+							r.Header().Set("X-ADHdo-Reconcile-Before-Retry", "true")
+						}
+					}
+					if taskChange != nil {
+						decision := taskChange.Decision(status == http.StatusNotModified && c.Request().Method == http.MethodPatch)
+						if status >= 200 && status < 300 && decision.Outcome != "committed" {
+							return errors.New("task change commit not confirmed")
+						}
+						event.TaskChange = &decision
+						if taskChange.NeedsReconciliation() && status >= 400 {
 							r.Header().Set("X-ADHdo-Reconcile-Before-Retry", "true")
 						}
 					}

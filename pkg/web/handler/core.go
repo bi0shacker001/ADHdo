@@ -151,6 +151,12 @@ func DoReadAll(ctx context.Context, obj CObject, a web.Auth, search string, page
 // CObject. Framework-agnostic. Caller is responsible for body/path binding
 // and validation before calling.
 func DoUpdate(ctx context.Context, obj CObject, a web.Auth) error {
+	return DoUpdateWithBeforeCommit(ctx, obj, a, nil)
+}
+
+// DoUpdateWithBeforeCommit runs an opt-in same-session hook after the model
+// mutation and before commit. Hook errors roll back and discard pending events.
+func DoUpdateWithBeforeCommit(ctx context.Context, obj CObject, a web.Auth, beforeCommit func(*xorm.Session) error) error {
 	s := db.NewSession()
 	defer func() {
 		if err := s.Close(); err != nil {
@@ -176,6 +182,13 @@ func DoUpdate(ctx context.Context, obj CObject, a web.Auth) error {
 		events.CleanupPending(s)
 		return err
 	}
+	if beforeCommit != nil {
+		if err := beforeCommit(s); err != nil {
+			_ = s.Rollback()
+			events.CleanupPending(s)
+			return err
+		}
+	}
 
 	if err := s.Commit(); err != nil {
 		events.CleanupPending(s)
@@ -190,6 +203,12 @@ func DoUpdate(ctx context.Context, obj CObject, a web.Auth) error {
 // CObject. Framework-agnostic. Caller is responsible for path binding before
 // calling.
 func DoDelete(ctx context.Context, obj CObject, a web.Auth) error {
+	return DoDeleteWithBeforeCommit(ctx, obj, a, nil)
+}
+
+// DoDeleteWithBeforeCommit runs an opt-in same-session hook after the model
+// mutation and before commit. Hook errors roll back and discard pending events.
+func DoDeleteWithBeforeCommit(ctx context.Context, obj CObject, a web.Auth, beforeCommit func(*xorm.Session) error) error {
 	s := db.NewSession()
 	defer func() {
 		if err := s.Close(); err != nil {
@@ -214,6 +233,13 @@ func DoDelete(ctx context.Context, obj CObject, a web.Auth) error {
 		_ = s.Rollback()
 		events.CleanupPending(s)
 		return err
+	}
+	if beforeCommit != nil {
+		if err := beforeCommit(s); err != nil {
+			_ = s.Rollback()
+			events.CleanupPending(s)
+			return err
+		}
 	}
 
 	if err := s.Commit(); err != nil {

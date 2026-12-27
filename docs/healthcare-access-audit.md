@@ -65,8 +65,25 @@ after staging/commit, the response is 409 (not a retryable 503), includes the op
 X-ADHdo-Audit-Request-ID and reconciliation indicator, and suppresses sensitive bytes
 on sink failure. The operator must reconcile before retry, not blindly repeat POST.
 There is no automatic server retry or exactly-once client guarantee: manually
-repeating a POST with no idempotency key may still create another task. Other
-mutation families are not transactionally attributed. The receipt table and primary
+repeating a POST with no idempotency key may still create another task. The v2 single-task PUT/update, PATCH and DELETE/soft-trash routes now use
+separate same-session task-change receipts. The receipt stores the generated
+request ID, actor, actual task ID, actual resulting project ID and operation;
+no request body or task text. A native PATCH runs Huma's existing authenticated
+GET and internal PUT; a private request context correlates the outer PATCH and
+internal PUT to one receipt, not separate commits. No-op PATCH returns the
+existing 304 and records not_modified without a receipt; failed permissions
+or validation do not manufacture a receipt or claim rollback. Update/delete
+receipt insert failures roll back the mutation, and a postcommit file audit
+failure refuses sensitive bytes with 409/reconciliation, as for create.
+
+Healthcare mode refuses task-writing v1 and unqualified v2 task routes (bulk,
+attachments, comments, relations, personal effort, position, trash restoration,
+permanent deletion, and other task-route variants) rather than permit a bypass
+of the limited transaction boundary. This is intentionally synthetic/trial
+only. Ordinary mode retains their existing behavior. The gate is not a full
+mutation inventory: unrelated project/user operations, indirect task effects,
+background jobs, imports, and other families remain unqualified and must not
+be assumed transactionally attributed. The receipt table and primary
 database are operator-controlled; this is not immutable independent retention. The ledger and synthetic tests are an initial
 implementation, pending compile/runtime and route/security acceptance (including
 all authentication variants, deny statuses, streaming exclusion, health, actor

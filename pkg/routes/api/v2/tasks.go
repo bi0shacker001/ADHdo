@@ -295,6 +295,32 @@ func addPositionsToTasks(tasks ...*models.Task) error {
 	return models.AddPositionsToTasks(s, tasks)
 }
 
+// The authoritative IDs and deleted state are read inside the model's own
+// transaction after authorization and mutation. Only these columns are needed.
+func taskChangeBeforeCommit(capture *healthaudit.TaskChangeCapture, actorID, taskID int64, deleted bool) func(*xorm.Session) error {
+	if capture == nil {
+		return nil
+	}
+	return func(s *xorm.Session) error {
+		var persisted models.Task
+		found, err := s.Unscoped().ID(taskID).Cols("id", "project_id", "deleted_at").Get(&persisted)
+		if err != nil || !found || persisted.ID != taskID || (!persisted.DeletedAt.IsZero()) != deleted {
+			return healthaudit.ErrTaskChangeReceiptUnavailable
+		}
+		return capture.Record(s, actorID, persisted.ID, persisted.ProjectID)
+	}
+}
+
+func taskChangeError(capture *healthaudit.TaskChangeCapture, err error) error {
+	if errors.Is(err, healthaudit.ErrTaskChangeReceiptUnavailable) {
+		return huma.Error503ServiceUnavailable("Healthcare mutation receipt unavailable")
+	}
+	if capture != nil && capture.NeedsReconciliation() {
+		return huma.Error409Conflict("Task mutation outcome must be reconciled before retrying")
+	}
+	return translateDomainError(err)
+}
+
 // Body matches the read shape so AutoPatch's GET→PUT echo of max_permission validates.
 func tasksUpdate(ctx context.Context, in *struct {
 	ID     int64  `path:"task"`
@@ -310,8 +336,12 @@ func tasksUpdate(ctx context.Context, in *struct {
 	if err := convertToHTML(ctx, &task.Description); err != nil {
 		return nil, translateDomainError(err)
 	}
-	if err := handler.DoUpdate(ctx, task, a); err != nil {
-		return nil, translateDomainError(err)
+	capture := healthaudit.TaskChangeCaptureFrom(ctx)
+	if err := handler.DoUpdateWithBeforeCommit(ctx, task, a, taskChangeBeforeCommit(capture, a.GetID(), task.ID, false)); err != nil {
+		return nil, taskChangeError(capture, err)
+	}
+	if capture != nil {
+		capture.MarkCommitted()
 	}
 	convertTasksToMarkdown(ctx, task)
 	return &singleBody[models.Task]{Body: task}, nil
@@ -324,8 +354,12 @@ func tasksDelete(ctx context.Context, in *struct {
 	if err != nil {
 		return nil, err
 	}
-	if err := handler.DoDelete(ctx, &models.Task{ID: in.ID}, a); err != nil {
-		return nil, translateDomainError(err)
+	capture := healthaudit.TaskChangeCaptureFrom(ctx)
+	if err := handler.DoDeleteWithBeforeCommit(ctx, &models.Task{ID: in.ID}, a, taskChangeBeforeCommit(capture, a.GetID(), in.ID, true)); err != nil {
+		return nil, taskChangeError(capture, err)
+	}
+	if capture != nil {
+		capture.MarkCommitted()
 	}
 	return &emptyBody{}, nil
 }

@@ -25,6 +25,7 @@ type Event struct {
 	Status         int                   `json:"status,omitempty"`
 	TaskCollection *TaskCollectionResult `json:"task_collection,omitempty"`
 	TaskCreate     *TaskCreateDecision   `json:"task_create,omitempty"`
+	TaskChange     *TaskChangeDecision   `json:"task_change,omitempty"`
 }
 
 type Ledger struct {

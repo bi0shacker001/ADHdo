@@ -67,6 +67,7 @@ func SetupTests() {
 		"task_reminders",
 		"tasks",
 		"healthcare_task_create_receipts",
+		"healthcare_task_change_receipts",
 		"time_entries",
 		"team_projects",
 		"team_members",
