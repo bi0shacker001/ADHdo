@@ -152,7 +152,7 @@ func RegisterAdminUserRoutes(api huma.API) {
 	Register(api, huma.Operation{
 		OperationID: "admin-users-settings-read",
 		Summary:     "Get a user's general settings (admin)",
-		Description: "Returns the same settings the user edits on PUT /user/settings/general, plus the user they belong to.",
+		Description: "Returns operational settings plus the user they belong to. Private and unknown frontend settings are omitted.",
 		Method:      http.MethodGet,
 		Path:        "/admin/users/{id}/settings/general",
 		Tags:        tags,
@@ -161,7 +161,7 @@ func RegisterAdminUserRoutes(api huma.API) {
 	Register(api, huma.Operation{
 		OperationID: "admin-users-settings-update",
 		Summary:     "Update a user's general settings (admin)",
-		Description: "Replaces a user's general settings with the same rules as the self-service endpoint; the default project must be one the target user can write to. Use PATCH to change only some of them; it merges into frontend_settings key by key.",
+		Description: "Updates operational settings; the default project must be one the target user can write to. Use PATCH for a partial update. Only recognized display settings may be edited in frontend_settings; private and unknown settings are retained.",
 		Method:      http.MethodPut,
 		Path:        "/admin/users/{id}/settings/general",
 		Tags:        tags,

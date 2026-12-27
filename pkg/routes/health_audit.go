@@ -134,7 +134,12 @@ func healthcareAccessAudit(ledger *healthaudit.Ledger) echo.MiddlewareFunc {
 			if blocked {
 				return c.NoContent(http.StatusForbidden)
 			}
-			return next(c)
+			err = next(c)
+			if err == nil && !r.Committed {
+				// Even an empty successful handler response needs a durable decision.
+				r.WriteHeader(http.StatusOK)
+			}
+			return err
 		}
 	}
 }

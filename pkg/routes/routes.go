@@ -1108,7 +1108,7 @@ func httpRequestLogger(httpLogger *slog.Logger) echo.MiddlewareFunc {
 				slog.String("user_agent", v.UserAgent),
 				slog.String("auth", requestAuthKind(c)),
 			}
-			if v.Error != nil {
+			if v.Error != nil && !config.HealthcareEnabled.GetBool() {
 				attrs = append(attrs, slog.String("err", v.Error.Error()))
 			}
 			httpLogger.LogAttrs(context.Background(), httpLogLevel(v.Status), "", attrs...)
