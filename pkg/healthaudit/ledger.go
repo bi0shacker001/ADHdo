@@ -13,16 +13,17 @@ import (
 )
 
 type Event struct {
-	Time         time.Time        `json:"time"`
-	RequestID    string           `json:"request_id"`
-	Stage        string           `json:"stage"`
-	Method       string           `json:"method"`
-	Route        string           `json:"route"`
-	ActorID      int64            `json:"actor_id,omitempty"`
-	AuthKind     string           `json:"auth_kind,omitempty"`
-	CredentialID int64            `json:"credential_id,omitempty"`
-	ObjectIDs    map[string]int64 `json:"object_ids,omitempty"`
-	Status       int              `json:"status,omitempty"`
+	Time           time.Time             `json:"time"`
+	RequestID      string                `json:"request_id"`
+	Stage          string                `json:"stage"`
+	Method         string                `json:"method"`
+	Route          string                `json:"route"`
+	ActorID        int64                 `json:"actor_id,omitempty"`
+	AuthKind       string                `json:"auth_kind,omitempty"`
+	CredentialID   int64                 `json:"credential_id,omitempty"`
+	ObjectIDs      map[string]int64      `json:"object_ids,omitempty"`
+	Status         int                   `json:"status,omitempty"`
+	TaskCollection *TaskCollectionResult `json:"task_collection,omitempty"`
 }
 
 type Ledger struct {

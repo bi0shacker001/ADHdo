@@ -47,8 +47,13 @@ can accept new events; missing path refuses requests. Test rotation, restoring,
 multiple concurrent requests, full disk, partial write, crash/restart and
 reconciliation. The existing file append+fsync protects against process loss,
 not a dishonest host owner, filesystem failure or tampering; external immutable
-collection is complementary. No claim of durable transactional mutation audit
-or per-result collection object IDs. The ledger and synthetic tests are an initial
+collection is complementary. The four v2 task-collection GET variants (all tasks, project, project view,
+and grouped buckets) additionally record the actual top-level persisted task IDs
+on the response page, after authorization and before response admission. Empty
+pages record an empty list; denials do not claim a collection. A successful
+supported response with missing capture is suppressed. This does not attribute
+expanded related records, other collection types, v1 task lists, or claim
+delivery. No claim of durable transactional mutation audit. The ledger and synthetic tests are an initial
 implementation, pending compile/runtime and route/security acceptance (including
 all authentication variants, deny statuses, streaming exclusion, health, actor
 and object attribution, and collection access semantics).

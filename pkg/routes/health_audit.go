@@ -1,6 +1,7 @@
 package routes
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"net/http"
@@ -47,7 +48,7 @@ func healthAccessEvent(c *echo.Context, id, stage string, status int) healthaudi
 			}
 		}
 	}
-	for _, key := range []string{"id", "project", "projectId", "project_id", "task", "taskId", "task_id", "attachment", "attachmentId", "attachment_id", "user", "user_id", "comment", "comment_id", "label", "label_id", "team", "team_id"} {
+	for _, key := range []string{"id", "project", "projectId", "project_id", "task", "taskId", "task_id", "attachment", "attachmentId", "attachment_id", "user", "user_id", "comment", "comment_id", "label", "label_id", "team", "team_id", "view", "bucket"} {
 		if value, err := strconv.ParseInt(c.Param(key), 10, 64); err == nil && value > 0 {
 			if e.ObjectIDs == nil {
 				e.ObjectIDs = map[string]int64{}
@@ -107,6 +108,23 @@ func outsideHealthAccessScope(route string) bool {
 		strings.Contains(route, "/user/export")
 }
 
+// Keep the exact typed attribution inventory explicit. A supported successful
+// response with missing capture fails closed; denials and other routes have no
+// claimed collection result.
+func auditedTaskCollection(method, route string) bool {
+	if method != http.MethodGet {
+		return false
+	}
+	switch route {
+	case "/api/v2/tasks", "/api/v2/projects/:project/tasks",
+		"/api/v2/projects/:project/views/:view/tasks",
+		"/api/v2/projects/:project/views/:view/buckets/tasks":
+		return true
+	default:
+		return false
+	}
+}
+
 func healthcareAccessAudit(ledger *healthaudit.Ledger) echo.MiddlewareFunc {
 	return func(next echo.HandlerFunc) echo.HandlerFunc {
 		return func(c *echo.Context) error {
@@ -133,10 +151,26 @@ func healthcareAccessAudit(ledger *healthaudit.Ledger) echo.MiddlewareFunc {
 			if err != nil || r.Committed {
 				return c.NoContent(http.StatusServiceUnavailable)
 			}
+			var collection *healthaudit.TaskCollectionCapture
+			if auditedTaskCollection(c.Request().Method, route) {
+				var ctx context.Context
+				ctx, collection = healthaudit.WithTaskCollectionCapture(c.Request().Context())
+				c.SetRequest(c.Request().WithContext(ctx))
+			}
 			r.ResponseWriter = &healthResponseWriter{
 				ResponseWriter: r.ResponseWriter, response: r,
 				record: func(status int) error {
-					return ledger.Append(healthAccessEvent(c, id, "response_admitted", status))
+					event := healthAccessEvent(c, id, "response_admitted", status)
+					if collection != nil && status >= 200 && status < 300 {
+						// No claim or sensitive response if the typed handler
+						// did not record the actual admitted collection.
+						result, err := collection.Result()
+						if err != nil {
+							return err
+						}
+						event.TaskCollection = result
+					}
+					return ledger.Append(event)
 				},
 			}
 			if blocked {

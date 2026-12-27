@@ -21,6 +21,7 @@ import (
 	"fmt"
 	"net/http"
 
+	"code.vikunja.io/api/pkg/healthaudit"
 	"code.vikunja.io/api/pkg/models"
 	"code.vikunja.io/api/pkg/web/handler"
 
@@ -177,6 +178,23 @@ func projectViewTasksList(ctx context.Context, in *taskListViewInput) (*taskList
 	return readFlatTasks(ctx, in.filters(), in.Page, in.PerPage, in.ProjectID, in.ViewID)
 }
 
+// Capture only typed, already-authorized result IDs. Do not allocate or inspect
+// task identity for ordinary requests when healthcare audit is disabled.
+func captureTopLevelTaskIDs(ctx context.Context, tasks []*models.Task) error {
+	capture := healthaudit.TaskCollectionCaptureFrom(ctx)
+	if capture == nil {
+		return nil
+	}
+	ids := make([]int64, 0, len(tasks))
+	for _, task := range tasks {
+		if task == nil {
+			return fmt.Errorf("invalid task collection response")
+		}
+		ids = append(ids, task.ID)
+	}
+	return capture.Record(ids)
+}
+
 // readFlatTasks runs DoReadAll for a flat-task endpoint and unwraps the result.
 // The model authorizes (project/view CanRead) inside ReadAll, so there's no
 // Can* call here.
@@ -198,6 +216,9 @@ func readFlatTasks(ctx context.Context, f taskListFilters, page, perPage int, pr
 		return nil, fmt.Errorf("taskCollection.ReadAll returned unexpected type %T (expected []*models.Task)", result)
 	}
 	convertTasksToMarkdown(ctx, tasks...)
+	if err := captureTopLevelTaskIDs(ctx, tasks); err != nil {
+		return nil, err
+	}
 	return &taskListBody{Body: NewPaginated(tasks, total, page, perPage)}, nil
 }
 
@@ -230,6 +251,9 @@ func projectViewBucketsTasksList(ctx context.Context, in *taskListViewInput) (*b
 		bucketTasks = append(bucketTasks, bucket.Tasks...)
 	}
 	convertTasksToMarkdown(ctx, bucketTasks...)
+	if err := captureTopLevelTaskIDs(ctx, bucketTasks); err != nil {
+		return nil, err
+	}
 	out := &bucketsWithTasksBody{}
 	out.Body.Items = buckets
 	out.Body.Total = total

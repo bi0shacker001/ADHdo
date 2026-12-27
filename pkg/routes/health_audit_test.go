@@ -2,11 +2,15 @@ package routes
 
 import (
 	"code.vikunja.io/api/pkg/config"
+	"code.vikunja.io/api/pkg/healthaudit"
 	"code.vikunja.io/api/pkg/log"
 	"errors"
 	"github.com/labstack/echo/v5"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -44,5 +48,35 @@ func TestHealthcareRejectsEitherSentryIntegration(t *testing.T) {
 			t.Errorf("failed to reject incompatible feature %s", key)
 		}
 		key.Set(false)
+	}
+}
+
+func TestHealthcareMissingCollectionCaptureSuppressesResponse(t *testing.T) {
+	log.InitLogger()
+	path := filepath.Join(t.TempDir(), "audit.jsonl")
+	if err := os.WriteFile(path, nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	ledger, err := healthaudit.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := echo.New()
+	e.Use(healthcareAccessAudit(ledger))
+	e.GET("/api/v2/tasks", func(c *echo.Context) error {
+		// A buggy or newly replaced handler fails to provide typed attribution.
+		return c.String(http.StatusOK, "Synthetic private task")
+	})
+	rec := httptest.NewRecorder()
+	e.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v2/tasks", nil))
+	if rec.Code != http.StatusServiceUnavailable || rec.Body.Len() != 0 {
+		t.Fatalf("uncaptured response admitted: status %d", rec.Code)
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(raw), "response_admitted") || strings.Contains(string(raw), "Synthetic private task") {
+		t.Fatal("audit claimed admission of uncaptured response")
 	}
 }
