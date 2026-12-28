@@ -19,15 +19,22 @@ package webtests
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"testing"
 	"time"
 
 	"code.vikunja.io/api/pkg/db"
+	"code.vikunja.io/api/pkg/events"
+	"code.vikunja.io/api/pkg/models"
+	"code.vikunja.io/api/pkg/modules/keyvalue"
+	"code.vikunja.io/api/pkg/user"
 
 	"code.vikunja.io/api/pkg/files"
 
+	"github.com/pquerna/otp/totp"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -80,7 +87,7 @@ func TestHumaUserExport(t *testing.T) {
 		require.Equal(t, http.StatusOK, rec.Code, "body: %s", rec.Body.String())
 		assert.Equal(t, content, rec.Body.Bytes(), "the streamed export bytes must match")
 		assert.Contains(t, rec.Header().Get("Content-Disposition"), "test")
-		assert.Equal(t, "no-cache", rec.Header().Get("Cache-Control"), "downloads must never be cached")
+		assert.Equal(t, "no-store, private", rec.Header().Get("Cache-Control"), "downloads must never be cached")
 	})
 
 	t.Run("Download with a wrong password is refused", func(t *testing.T) {
@@ -162,4 +169,106 @@ func freshExportFixture(t *testing.T) {
 	_, err := s.ID(1).Cols("created").Update(&files.File{Created: time.Now()})
 	require.NoError(t, err)
 	require.NoError(t, s.Commit())
+}
+
+// Actual HTTP v1/v2 routes, local account fixture 10 with TOTP enabled. Verify
+// no queued export or archive bytes on a rejected factor, and no replay.
+func TestExportStepUp(t *testing.T) {
+	for _, version := range []string{"v1", "v2"} {
+		for _, operation := range []string{"request", "download"} {
+			t.Run(version+"/"+operation, func(t *testing.T) {
+				e, err := setupTestEnv()
+				require.NoError(t, err)
+				token := humaTokenFor(t, &testuser10)
+				route := "/api/" + version + "/user/export/" + operation
+				content := bytes.Repeat([]byte("S"), 100)
+				if operation == "download" {
+					freshExportFixture(t)
+					s := db.NewSession()
+					defer s.Close()
+					_, err := s.ID(testuser10.ID).Cols("export_file_id").Update(&user.User{ExportFileID: 1})
+					require.NoError(t, err)
+					require.NoError(t, s.Commit())
+					require.NoError(t, (&files.File{ID: 1, Size: uint64(len(content))}).Save(bytes.NewReader(content)))
+				}
+				events.ClearDispatchedEvents()
+				fail := humaRequest(t, e, http.MethodPost, route, `{"password":"12345678"}`, token, "")
+				require.Equal(t, http.StatusPreconditionFailed, fail.Code, fail.Body.String())
+				_, counted, err := keyvalue.Get(testuser10.GetFailedTOTPAttemptsKey())
+				require.NoError(t, err)
+				assert.False(t, counted, "prompting for a missing code is not a guessed code")
+				code, err := totp.GenerateCode("JBSWY3DPEHPK3PXP", time.Now())
+				require.NoError(t, err)
+				wrong := "000000"
+				if code == wrong {
+					wrong = "123456"
+				}
+				fail = humaRequest(t, e, http.MethodPost, route, fmt.Sprintf(`{"password":"12345678","totp_passcode":%q}`, wrong), token, "")
+				require.Equal(t, http.StatusPreconditionFailed, fail.Code, fail.Body.String())
+				attempts, counted, err := keyvalue.Get(testuser10.GetFailedTOTPAttemptsKey())
+				require.NoError(t, err)
+				assert.True(t, counted)
+				assert.Equal(t, int64(1), attempts)
+				assert.NotContains(t, fail.Body.String(), string(content))
+				assert.Empty(t, events.GetDispatchedEvents((&models.UserDataExportRequestedEvent{}).Name()))
+				body := fmt.Sprintf(`{"password":"12345678","totp_passcode":%q}`, code)
+				ok := humaRequest(t, e, http.MethodPost, route, body, token, "")
+				require.Equal(t, http.StatusOK, ok.Code, ok.Body.String())
+				if operation == "download" {
+					assert.Equal(t, content, ok.Body.Bytes())
+					assert.Equal(t, "no-store, private", ok.Header().Get("Cache-Control"))
+				} else {
+					assert.Len(t, events.GetDispatchedEvents((&models.UserDataExportRequestedEvent{}).Name()), 1)
+				}
+				replay := humaRequest(t, e, http.MethodPost, route, body, token, "")
+				assert.NotEqual(t, http.StatusOK, replay.Code)
+				assert.NotContains(t, replay.Body.String(), string(content))
+				if operation == "request" {
+					assert.Len(t, events.GetDispatchedEvents((&models.UserDataExportRequestedEvent{}).Name()), 1)
+				}
+			})
+		}
+	}
+}
+
+func TestHealthcareExportRemainsBlocked(t *testing.T) {
+	e, path := healthcareAuditFixture(t)
+	events.ClearDispatchedEvents()
+	const secretMarker = "synthetic-password-do-not-record"
+	for _, version := range []string{"v1", "v2"} {
+		for _, operation := range []string{"request", "download"} {
+			rec := adminReq(t, e, http.MethodPost, "/api/"+version+"/user/export/"+operation, &testuser1,
+				`{"password":"synthetic-password-do-not-record","totp_passcode":"876543"}`)
+			require.Equal(t, http.StatusForbidden, rec.Code)
+			assert.Empty(t, rec.Body.String())
+		}
+		rec := adminReq(t, e, http.MethodGet, "/api/"+version+"/user/export", &testuser1, "")
+		require.Equal(t, http.StatusForbidden, rec.Code)
+	}
+	assert.Empty(t, events.GetDispatchedEvents((&models.UserDataExportRequestedEvent{}).Name()))
+	raw, err := os.ReadFile(path)
+	require.NoError(t, err)
+	assert.NotContains(t, string(raw), secretMarker)
+	assert.NotContains(t, string(raw), "876543")
+	assert.Contains(t, string(raw), `"route":"/api/v2/user/export/download"`)
+	assert.Contains(t, string(raw), `"status":403`)
+}
+
+func TestExportDelegatedTokenDenied(t *testing.T) {
+	e, err := setupTestEnv()
+	require.NoError(t, err)
+	// Existing synthetic API token fixture #1, a valid delegated credential
+	// for user1. Export routes are not in its allowed operation table.
+	const token = "tk_2eef46f40ebab3304919ab2e7e39993f75f29d2e"
+	events.ClearDispatchedEvents()
+	for _, version := range []string{"v1", "v2"} {
+		base := "/api/" + version + "/user/export"
+		for _, operation := range []string{"/request", "/download"} {
+			rec := humaRequest(t, e, http.MethodPost, base+operation, `{"password":"12345678"}`, token, "")
+			require.Contains(t, []int{http.StatusUnauthorized, http.StatusForbidden}, rec.Code)
+		}
+		rec := humaRequest(t, e, http.MethodGet, base, "", token, "")
+		require.Contains(t, []int{http.StatusUnauthorized, http.StatusForbidden}, rec.Code)
+	}
+	assert.Empty(t, events.GetDispatchedEvents((&models.UserDataExportRequestedEvent{}).Name()))
 }

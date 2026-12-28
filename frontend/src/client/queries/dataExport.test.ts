@@ -20,8 +20,8 @@ it('marks existing export metadata stale without inventing a completed export', 
 	client.setQueryData(exportKeys.status, null)
 	const before = client.getQueryState(exportKeys.status)?.dataUpdateCount
 	sdk.userExportRequest.mockResolvedValue({data: {}})
-	await client.getMutationCache().build(client, requestExportMutationOptions()).execute('password')
-	expect(sdk.userExportRequest).toHaveBeenCalledWith({body: {password: 'password'}})
+	await client.getMutationCache().build(client, requestExportMutationOptions()).execute({password: 'password', totp_passcode: '123456'})
+	expect(sdk.userExportRequest).toHaveBeenCalledWith({body: {password: 'password', totp_passcode: '123456'}})
 	expect(client.getQueryState(exportKeys.status)?.dataUpdateCount).toBe(before)
 	expect(client.getQueryState(exportKeys.status)?.isInvalidated).toBe(true)
 })
@@ -29,9 +29,9 @@ it('marks existing export metadata stale without inventing a completed export', 
 it('saves the downloaded export under the zip file name', async () => {
 	const client = new QueryClient()
 	sdk.userExportDownload.mockResolvedValue({data: new Blob(['PK'])})
-	await client.getMutationCache().build(client, downloadExportMutationOptions()).execute('password')
+	await client.getMutationCache().build(client, downloadExportMutationOptions()).execute({password: 'password', totp_passcode: '123456'})
 	expect(sdk.userExportDownload).toHaveBeenCalledWith({
-		body: {password: 'password'},
+		body: {password: 'password', totp_passcode: '123456'},
 		parseAs: 'blob',
 	})
 	expect(downloadBlob).toHaveBeenCalledWith('blob:export', 'vikunja-export.zip')
@@ -40,7 +40,7 @@ it('saves the downloaded export under the zip file name', async () => {
 it('rejects a download response that is not a file', async () => {
 	const client = new QueryClient()
 	sdk.userExportDownload.mockResolvedValue({data: {message: 'wrong password'}})
-	await expect(client.getMutationCache().build(client, downloadExportMutationOptions()).execute('password'))
+	await expect(client.getMutationCache().build(client, downloadExportMutationOptions()).execute({password: 'password', totp_passcode: '123456'}))
 		.rejects.toThrow('Export response was not a blob')
 	expect(downloadBlob).not.toHaveBeenCalled()
 })

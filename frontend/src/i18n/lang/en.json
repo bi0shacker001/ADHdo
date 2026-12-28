@@ -497,6 +497,8 @@
       "title": "Export your ADHdo data",
       "description": "You can request a copy of all your ADHdo data. This includes Projects, Tasks and everything associated to them. You can import this data in any ADHdo instance through the migration function.",
       "descriptionPasswordRequired": "Please enter your password to proceed:",
+      "passcodeIfEnabled": "Two-factor code (if enabled)",
+      "externalUnavailable": "Data export for an external sign-in account requires fresh provider verification, which is not available yet.",
       "request": "Request a copy of my ADHdo Data",
       "success": "You've successfully requested your ADHdo Data! We will send you an email once it's ready to download.",
       "downloadTitle": "Download your exported ADHdo data",

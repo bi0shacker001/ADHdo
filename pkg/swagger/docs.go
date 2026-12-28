@@ -61,7 +61,7 @@ const docTemplate = `{
                         "JWTKeyAuth": []
                     }
                 ],
-                "description": "Paginated list of every project on the instance, regardless of ownership.",
+                "description": "Paginated list of ordinary projects and the caller’s own private areas.",
                 "produces": [
                     "application/json"
                 ],
@@ -7538,12 +7538,12 @@ const docTemplate = `{
                 "summary": "Download a user data export.",
                 "parameters": [
                     {
-                        "description": "User password to confirm the download.",
+                        "description": "User password and enabled TOTP to confirm the download.",
                         "name": "password",
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/v1.UserPasswordConfirmation"
+                            "$ref": "#/definitions/v1.UserExportConfirmation"
                         }
                     }
                 ],
@@ -7594,12 +7594,12 @@ const docTemplate = `{
                 "summary": "Request a user data export.",
                 "parameters": [
                     {
-                        "description": "User password to confirm the data export request.",
+                        "description": "User password and enabled TOTP to confirm the data export request.",
                         "name": "password",
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/v1.UserPasswordConfirmation"
+                            "$ref": "#/definitions/v1.UserExportConfirmation"
                         }
                     }
                 ],
@@ -9823,6 +9823,9 @@ const docTemplate = `{
         "models.Project": {
             "type": "object",
             "properties": {
+                "area_visibility": {
+                    "type": "string"
+                },
                 "background_blur_hash": {
                     "description": "Contains a very small version of the project background to use as a blurry preview until the actual background is loaded. Check out https://blurha.sh/ to learn how it works.",
                     "type": "string"
@@ -10273,6 +10276,10 @@ const docTemplate = `{
                         "$ref": "#/definitions/models.Bucket"
                     }
                 },
+                "carry_over": {
+                    "description": "CarryOver keeps a missed self-care window available until the routine is done.",
+                    "type": "boolean"
+                },
                 "comment_count": {
                     "description": "Comment count of this task. Only present when fetching tasks with the ` + "`" + `expand` + "`" + ` parameter set to ` + "`" + `comment_count` + "`" + `.",
                     "type": "integer"
@@ -10327,6 +10334,12 @@ const docTemplate = `{
                 "due_date": {
                     "description": "The time when the task is due.",
                     "type": "string"
+                },
+                "effort": {
+                    "description": "Effort is the optional estimate in points. Zero explicitly clears the estimate on write.",
+                    "type": "integer",
+                    "maximum": 20,
+                    "minimum": 0
                 },
                 "end_date": {
                     "description": "When this task ends.",
@@ -10393,6 +10406,10 @@ const docTemplate = `{
                         }
                     ]
                 },
+                "recommend_after": {
+                    "description": "RecommendAfter defers recommendations without changing task dates or completion history.",
+                    "type": "string"
+                },
                 "related_tasks": {
                     "description": "All related tasks, grouped by their relation kind",
                     "allOf": [
@@ -10420,6 +10437,11 @@ const docTemplate = `{
                         }
                     ]
                 },
+                "room": {
+                    "description": "Room groups household chores by where they happen, like Kitchen or Bathroom.",
+                    "type": "string",
+                    "maxLength": 64
+                },
                 "start_date": {
                     "description": "When this task starts.",
                     "type": "string"
@@ -10431,6 +10453,9 @@ const docTemplate = `{
                             "$ref": "#/definitions/models.Subscription"
                         }
                     ]
+                },
+                "task_type": {
+                    "type": "string"
                 },
                 "time_entries_count": {
                     "description": "Time entry count of this task. Only present when fetching tasks with the ` + "`" + `expand` + "`" + ` parameter set to ` + "`" + `time_entries_count` + "`" + `.",
@@ -11577,6 +11602,17 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "token": {
+                    "type": "string"
+                }
+            }
+        },
+        "v1.UserExportConfirmation": {
+            "type": "object",
+            "properties": {
+                "password": {
+                    "type": "string"
+                },
+                "totp_passcode": {
                     "type": "string"
                 }
             }

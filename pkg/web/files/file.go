@@ -30,9 +30,18 @@ import (
 // (Range + If-Modified-Since for free), a manual 304 + io.Copy otherwise. It does
 // not close the reader; the caller owns it.
 func WriteFileDownload(w http.ResponseWriter, r *http.Request, f *files.File) {
-	// Downloads must never be cached. no-cache overrides the global no-store
-	// directive so revalidation (If-Modified-Since) still works.
-	w.Header().Set("Cache-Control", "no-cache")
+	// Ordinary attachment downloads may be revalidated.
+	_ = writeFileDownload(w, r, f, "no-cache")
+}
+
+// WritePrivateFileDownload streams a sensitive export without allowing caches
+// to store its bytes. The reader remains owned by the caller.
+func WritePrivateFileDownload(w http.ResponseWriter, r *http.Request, f *files.File) error {
+	return writeFileDownload(w, r, f, "no-store, private")
+}
+
+func writeFileDownload(w http.ResponseWriter, r *http.Request, f *files.File, cacheControl string) error {
+	w.Header().Set("Cache-Control", cacheControl)
 
 	mimeToReturn := f.Mime
 	if mimeToReturn == "" {
@@ -50,14 +59,15 @@ func WriteFileDownload(w http.ResponseWriter, r *http.Request, f *files.File) {
 	// non-seekable reader, so check If-Modified-Since manually and io.Copy.
 	if seeker, ok := f.File.(io.ReadSeeker); ok {
 		http.ServeContent(w, r, f.Name, f.Created, seeker)
-		return
+		return nil
 	}
 
 	if ifModSince := r.Header.Get("If-Modified-Since"); ifModSince != "" {
 		if t, parseErr := http.ParseTime(ifModSince); parseErr == nil && !f.Created.UTC().After(t) {
 			w.WriteHeader(http.StatusNotModified)
-			return
+			return nil
 		}
 	}
-	_, _ = io.Copy(w, f.File)
+	_, err := io.Copy(w, f.File)
+	return err
 }

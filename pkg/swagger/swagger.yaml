@@ -517,6 +517,8 @@ definitions:
     - PermissionAdmin
   models.Project:
     properties:
+      area_visibility:
+        type: string
       background_blur_hash:
         description: Contains a very small version of the project background to use
           as a blurry preview until the actual background is loaded. Check out https://blurha.sh/
@@ -868,6 +870,10 @@ definitions:
         items:
           $ref: '#/definitions/models.Bucket'
         type: array
+      carry_over:
+        description: CarryOver keeps a missed self-care window available until the
+          routine is done.
+        type: boolean
       comment_count:
         description: Comment count of this task. Only present when fetching tasks
           with the `expand` parameter set to `comment_count`.
@@ -912,6 +918,12 @@ definitions:
       due_date:
         description: The time when the task is due.
         type: string
+      effort:
+        description: Effort is the optional estimate in points. Zero explicitly clears
+          the estimate on write.
+        maximum: 20
+        minimum: 0
+        type: integer
       end_date:
         description: When this task ends.
         type: string
@@ -970,6 +982,10 @@ definitions:
         allOf:
         - $ref: '#/definitions/models.ReactionMap'
         description: Reactions on that task.
+      recommend_after:
+        description: RecommendAfter defers recommendations without changing task dates
+          or completion history.
+        type: string
       related_tasks:
         allOf:
         - $ref: '#/definitions/models.RelatedTaskMap'
@@ -991,6 +1007,11 @@ definitions:
           is marked as done: 0 = repeats after the amount specified in repeat_after,
           1 = repeats all dates each months (ignoring repeat_after), 3 = repeats from
           the current date rather than the last set date.'
+      room:
+        description: Room groups household chores by where they happen, like Kitchen
+          or Bathroom.
+        maxLength: 64
+        type: string
       start_date:
         description: When this task starts.
         type: string
@@ -1000,6 +1021,8 @@ definitions:
         description: |-
           The subscription status for the user reading this task. You can only read this property, use the subscription endpoints to modify it.
           Will only returned when retrieving one task.
+      task_type:
+        type: string
       time_entries_count:
         description: Time entry count of this task. Only present when fetching tasks
           with the `expand` parameter set to `time_entries_count`.
@@ -1852,6 +1875,13 @@ definitions:
       token:
         type: string
     type: object
+  v1.UserExportConfirmation:
+    properties:
+      password:
+        type: string
+      totp_passcode:
+        type: string
+    type: object
   v1.UserPassword:
     properties:
       new_password:
@@ -2168,8 +2198,8 @@ paths:
       - admin
   /admin/projects:
     get:
-      description: Paginated list of every project on the instance, regardless of
-        ownership.
+      description: Paginated list of ordinary projects and the caller’s own private
+        areas.
       parameters:
       - description: Page number, defaults to 1.
         in: query
@@ -7154,12 +7184,12 @@ paths:
       consumes:
       - application/json
       parameters:
-      - description: User password to confirm the download.
+      - description: User password and enabled TOTP to confirm the download.
         in: body
         name: password
         required: true
         schema:
-          $ref: '#/definitions/v1.UserPasswordConfirmation'
+          $ref: '#/definitions/v1.UserExportConfirmation'
       produces:
       - application/json
       responses:
@@ -7189,12 +7219,12 @@ paths:
       consumes:
       - application/json
       parameters:
-      - description: User password to confirm the data export request.
+      - description: User password and enabled TOTP to confirm the data export request.
         in: body
         name: password
         required: true
         schema:
-          $ref: '#/definitions/v1.UserPasswordConfirmation'
+          $ref: '#/definitions/v1.UserExportConfirmation'
       produces:
       - application/json
       responses:

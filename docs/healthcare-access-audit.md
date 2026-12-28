@@ -31,7 +31,11 @@ No raw writer exposure or stream upgrade through the wrapper. DAV, Atom, MCP,
 WebSocket, debugging and export routes are rejected in healthcare mode until
 they have audited protocol handling. In particular export remains blocked in
 healthcare mode because archived shared permissions cannot yet be revalidated;
-ordinary mode still requires a local password and enforces expiry. External
+ordinary mode requires current local password plus enabled TOTP on both request
+and download, uses the existing per-account reauthentication throttle, refuses
+delegated API-token export access, and enforces expiry. Sensitive downloads use
+no-store cache control. No credentials or export bodies enter the independent
+healthcare denied-request ledger. External
 provider exports are denied in both modes until a genuine fresh IdP proof exists.
 Do not remove this restriction until both request and download validate step-up
 and snapshot access/revocation.

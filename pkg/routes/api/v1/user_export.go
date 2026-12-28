@@ -17,21 +17,28 @@
 package v1
 
 import (
-	"io"
 	"net/http"
-	"strconv"
 
-	"code.vikunja.io/api/pkg/config"
 	"code.vikunja.io/api/pkg/db"
 	"code.vikunja.io/api/pkg/events"
 	"code.vikunja.io/api/pkg/files"
 	"code.vikunja.io/api/pkg/models"
 	"code.vikunja.io/api/pkg/user"
+	webfiles "code.vikunja.io/api/pkg/web/files"
 	"github.com/labstack/echo/v5"
 	"xorm.io/xorm"
 )
 
+// UserExportConfirmation requires the local account password and enabled TOTP.
+type UserExportConfirmation struct {
+	Password     string `json:"password" valid:"required"`
+	TOTPPasscode string `json:"totp_passcode,omitempty"`
+}
+
 func checkExportRequest(c *echo.Context) (s *xorm.Session, u *user.User, err error) {
+	if c.Get("api_token") != nil || c.Get("api_user") != nil {
+		return nil, nil, echo.NewHTTPError(http.StatusForbidden, "Data export requires an interactive user session.")
+	}
 	s = db.NewSession()
 
 	u, err = user.GetCurrentUserFromDB(s, c)
@@ -46,7 +53,7 @@ func checkExportRequest(c *echo.Context) (s *xorm.Session, u *user.User, err err
 		return nil, nil, echo.NewHTTPError(http.StatusForbidden, "Data export requires fresh authentication; external-provider confirmation is not supported yet.")
 	}
 
-	var pass UserPasswordConfirmation
+	var pass UserExportConfirmation
 	if err := c.Bind(&pass); err != nil {
 		s.Close()
 		return nil, nil, echo.NewHTTPError(http.StatusBadRequest, "No password provided.").Wrap(err)
@@ -58,7 +65,7 @@ func checkExportRequest(c *echo.Context) (s *xorm.Session, u *user.User, err err
 		return nil, nil, echo.NewHTTPError(http.StatusBadRequest, err.Error()).Wrap(err)
 	}
 
-	err = user.CheckReauthPassword(c.Request().Context(), s, u, pass.Password)
+	err = user.Reauthenticate(c.Request().Context(), s, u, pass.Password, pass.TOTPPasscode)
 	if err != nil {
 		s.Close()
 		return nil, nil, err
@@ -73,7 +80,7 @@ func checkExportRequest(c *echo.Context) (s *xorm.Session, u *user.User, err err
 // @Accept json
 // @Produce json
 // @Security JWTKeyAuth
-// @Param password body v1.UserPasswordConfirmation true "User password to confirm the data export request."
+// @Param password body v1.UserExportConfirmation true "User password and enabled TOTP to confirm the data export request."
 // @Success 200 {object} models.Message
 // @Failure 400 {object} web.HTTPError "Something's invalid."
 // @Failure 500 {object} models.Message "Internal server error."
@@ -107,7 +114,7 @@ func RequestUserDataExport(c *echo.Context) error {
 // @Accept json
 // @Produce json
 // @Security JWTKeyAuth
-// @Param password body v1.UserPasswordConfirmation true "User password to confirm the download."
+// @Param password body v1.UserExportConfirmation true "User password and enabled TOTP to confirm the download."
 // @Success 200 {object} models.Message
 // @Failure 400 {object} web.HTTPError "Something's invalid."
 // @Failure 404 {object} web.HTTPError "No user data export found."
@@ -142,21 +149,8 @@ func DownloadUserDataExport(c *echo.Context) error {
 	}
 	defer func() { _ = exportFile.File.Close() }()
 
-	// Downloads must never be cached; no-cache overrides the global no-store
-	// directive while still allowing revalidation.
-	c.Response().Header().Set("Cache-Control", "no-cache")
-
-	if config.FilesType.GetString() == "s3" {
-		c.Response().Header().Set("Content-Disposition", "attachment; filename=\""+exportFile.Name+"\"")
-		c.Response().Header().Set("Content-Type", exportFile.Mime)
-		c.Response().Header().Set("Content-Length", strconv.FormatUint(exportFile.Size, 10))
-		c.Response().Header().Set("Last-Modified", exportFile.Created.UTC().Format(http.TimeFormat))
-		_, err = io.Copy(c.Response(), exportFile.File)
-		return err
-	}
-
-	http.ServeContent(c.Response(), c.Request(), exportFile.Name, exportFile.Created, exportFile.File.(io.ReadSeeker))
-	return nil
+	// Use the same seekable/non-seekable private download path as v2.
+	return webfiles.WritePrivateFileDownload(c.Response(), c.Request(), exportFile)
 }
 
 // GetUserExportStatus returns metadata about the current user export if it exists
@@ -167,6 +161,9 @@ func DownloadUserDataExport(c *echo.Context) error {
 // @Success 200 {object} models.UserExportStatus
 // @Router /user/export [get]
 func GetUserExportStatus(c *echo.Context) error {
+	if c.Get("api_token") != nil || c.Get("api_user") != nil {
+		return echo.NewHTTPError(http.StatusForbidden, "Data export requires an interactive user session.")
+	}
 	s := db.NewSession()
 	defer s.Close()
 

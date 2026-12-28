@@ -101,7 +101,7 @@ export const adminOverview = <ThrowOnError extends boolean = true>(options?: Opt
 /**
  * List all projects (admin)
  *
- * Returns every project on the instance, including archived ones and projects the caller does not own. q matches title, description and identifier (or a comma-separated list of IDs). Restricted to instance admins on a licensed instance; unlicensed or non-admin callers get a 404, making the endpoint indistinguishable from one that is not registered.
+ * Returns ordinary projects on the instance, including archived ones, and the caller’s own private areas. Other users’ private areas are excluded. q matches title, description and identifier (or a comma-separated list of IDs). Restricted to instance admins on a licensed instance; unlicensed or non-admin callers get a 404, making the endpoint indistinguishable from one that is not registered.
  */
 export const adminProjectsList = <ThrowOnError extends boolean = true>(options?: Options<AdminProjectsListData, ThrowOnError>): RequestResult<AdminProjectsListResponses, AdminProjectsListErrors, ThrowOnError> => (options?.client ?? client).get<AdminProjectsListResponses, AdminProjectsListErrors, ThrowOnError>({
     security: [{
@@ -288,7 +288,7 @@ export const adminUsersPasswordResetEmail = <ThrowOnError extends boolean = true
 /**
  * Get a user's general settings (admin)
  *
- * Returns the same settings the user edits on PUT /user/settings/general, plus the user they belong to.
+ * Returns operational settings plus the user they belong to. Private and unknown frontend settings are omitted.
  */
 export const adminUsersSettingsRead = <ThrowOnError extends boolean = true>(options: Options<AdminUsersSettingsReadData, ThrowOnError>): RequestResult<AdminUsersSettingsReadResponses, AdminUsersSettingsReadErrors, ThrowOnError> => (options.client ?? client).get<AdminUsersSettingsReadResponses, AdminUsersSettingsReadErrors, ThrowOnError>({
     security: [{
@@ -330,7 +330,7 @@ export const patchAdminUsersSettingsRead = <ThrowOnError extends boolean = true>
 /**
  * Update a user's general settings (admin)
  *
- * Replaces a user's general settings with the same rules as the self-service endpoint; the default project must be one the target user can write to. Use PATCH to change only some of them; it merges into frontend_settings key by key.
+ * Updates operational settings; the default project must be one the target user can write to. Use PATCH for a partial update. Only recognized display settings may be edited in frontend_settings; private and unknown settings are retained.
  */
 export const adminUsersSettingsUpdate = <ThrowOnError extends boolean = true>(options: Options<AdminUsersSettingsUpdateData, ThrowOnError>): RequestResult<AdminUsersSettingsUpdateResponses, AdminUsersSettingsUpdateErrors, ThrowOnError> => (options.client ?? client).put<AdminUsersSettingsUpdateResponses, AdminUsersSettingsUpdateErrors, ThrowOnError>({
     security: [{
@@ -4151,7 +4151,7 @@ export const userExportStatus = <ThrowOnError extends boolean = true>(options?: 
 /**
  * Download the data export
  *
- * Streams the authenticated user's prepared data export as a zip file. Local users must confirm with their password. Fails with 404 if no export has been prepared. A POST (not GET) because the password is sent in the body.
+ * Streams the authenticated user's prepared data export as a zip file. Local users must confirm with their password and enabled two-factor authentication; external-provider accounts cannot export until fresh provider authentication is supported. Fails with 404 if no export has been prepared. A POST (not GET) because reauthentication credentials are sent in the body.
  */
 export const userExportDownload = <ThrowOnError extends boolean = true>(options: Options<UserExportDownloadData, ThrowOnError>): RequestResult<UserExportDownloadResponses, UserExportDownloadErrors, ThrowOnError> => (options.client ?? client).post<UserExportDownloadResponses, UserExportDownloadErrors, ThrowOnError>({
     security: [{
@@ -4174,7 +4174,7 @@ export const userExportDownload = <ThrowOnError extends boolean = true>(options:
 /**
  * Request a data export
  *
- * Starts building a full export of the authenticated user's data. Local users must confirm with their password. The export runs in the background; an email is sent when it is ready to download.
+ * Starts building a full export of the authenticated user's data. Local users must confirm with their password and enabled two-factor authentication; external-provider accounts cannot export until fresh provider authentication is supported. The export runs in the background; an email is sent when it is ready to download.
  */
 export const userExportRequest = <ThrowOnError extends boolean = true>(options: Options<UserExportRequestData, ThrowOnError>): RequestResult<UserExportRequestResponses, UserExportRequestErrors, ThrowOnError> => (options.client ?? client).post<UserExportRequestResponses, UserExportRequestErrors, ThrowOnError>({
     security: [{

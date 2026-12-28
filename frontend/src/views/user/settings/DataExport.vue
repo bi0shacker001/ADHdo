@@ -43,10 +43,22 @@
 				:error="errPasswordRequired ? $t('user.deletion.passwordRequired') : null"
 				@keyup="() => errPasswordRequired = password === ''"
 			/>
+			<FormField
+				id="totpDataExport"
+				v-model="totpPasscode"
+				:label="$t('user.export.passcodeIfEnabled')"
+				autocomplete="one-time-code"
+				inputmode="numeric"
+				type="text"
+			/>
 		</template>
+		<Message v-else>
+			{{ $t('user.export.externalUnavailable') }}
+		</Message>
 
 		<XButton
 			:loading="requestMutation.isPending.value"
+			:disabled="!isLocalUser || requestMutation.isPending.value"
 			class="is-fullwidth mbs-4"
 			@click="requestDataExport()"
 		>
@@ -79,6 +91,7 @@ const status = useQuery(dataExportQuery())
 const exportInfo = computed(() => status.data.value?.id ? status.data.value : null)
 const requestMutation = useRequestExportMutation()
 const password = ref('')
+const totpPasscode = ref('')
 const errPasswordRequired = ref(false)
 const isLocalUser = computed(() => authStore.info?.is_local_user)
 const passwordInput = ref()
@@ -86,18 +99,21 @@ const passwordInput = ref()
 const formattedExpiresDate = computed(() => formatDisplayDate(exportInfo.value?.expires))
 
 async function requestDataExport() {
-	if (password.value === '' && isLocalUser.value) {
+	if (!isLocalUser.value || requestMutation.isPending.value) return
+	if (password.value === '') {
 		errPasswordRequired.value = true
 		passwordInput.value?.focus()
 		return
 	}
 
 	try {
-		await requestMutation.mutateAsync(password.value)
+		await requestMutation.mutateAsync({password: password.value, totp_passcode: totpPasscode.value || undefined})
 	} catch {
 		return
+	} finally {
+		password.value = ''
+		totpPasscode.value = ''
 	}
-	password.value = ''
 }
 </script>
 

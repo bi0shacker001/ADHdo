@@ -6,6 +6,8 @@ import {useSecretMutation} from './secretMutation'
 import {downloadBlob} from '@/helpers/downloadBlob'
 import {i18n} from '@/i18n'
 
+export type ExportReauthentication = {password: string, totp_passcode?: string}
+
 export const exportKeys = {status: ['data-export'] as const}
 
 export function dataExportQuery() {
@@ -19,7 +21,7 @@ export function dataExportQuery() {
 
 export function requestExportMutationOptions() {
 	return contextMutationOptions({
-		mutationFn: async (password: string) => (await userExportRequest({body: {password}})).data,
+		mutationFn: async (credentials: ExportReauthentication) => (await userExportRequest({body: credentials})).data,
 		onSettled: (_input, client) => client.invalidateQueries({queryKey: exportKeys.status}),
 		successMessage: () => i18n.global.t('user.export.success'),
 	})
@@ -31,8 +33,8 @@ export function useRequestExportMutation() {
 
 export function downloadExportMutationOptions() {
 	return contextMutationOptions({
-		mutationFn: async (password: string) => {
-			const {data} = await userExportDownload({body: {password}, parseAs: 'blob'})
+		mutationFn: async (credentials: ExportReauthentication) => {
+			const {data} = await userExportDownload({body: credentials, parseAs: 'blob'})
 			return expectBlob(data, 'Export')
 		},
 		onSuccess: blob => downloadBlob(URL.createObjectURL(blob), 'vikunja-export.zip'),

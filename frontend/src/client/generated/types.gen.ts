@@ -4001,15 +4001,19 @@ export type UserDeletionPasswordBodyBody = {
     password?: string;
 };
 
-export type UserExportPasswordBodyBody = {
+export type UserExportReauthBodyBody = {
     /**
      * A URL to the JSON Schema for this object.
      */
     readonly $schema?: string;
     /**
-     * The authenticated user's password. Required for local users; ignored for users authenticated via an external provider.
+     * The authenticated user's password. Required. External-provider export is unavailable until fresh provider authentication is supported.
      */
     password?: string;
+    /**
+     * The current one-time code if two-factor authentication is enabled for the account.
+     */
+    totp_passcode?: string;
 };
 
 export type UserExportStatus = {
@@ -6151,11 +6155,15 @@ export type UserDeletionPasswordBodyBodyWritable = {
     password?: string;
 };
 
-export type UserExportPasswordBodyBodyWritable = {
+export type UserExportReauthBodyBodyWritable = {
     /**
-     * The authenticated user's password. Required for local users; ignored for users authenticated via an external provider.
+     * The authenticated user's password. Required. External-provider export is unavailable until fresh provider authentication is supported.
      */
     password?: string;
+    /**
+     * The current one-time code if two-factor authentication is enabled for the account.
+     */
+    totp_passcode?: string;
 };
 
 export type UserGeneralSettingsWritable = {
@@ -12967,7 +12975,7 @@ export type UserExportStatusResponses = {
 export type UserExportStatusResponse = UserExportStatusResponses[keyof UserExportStatusResponses];
 
 export type UserExportDownloadData = {
-    body: UserExportPasswordBodyBodyWritable;
+    body: UserExportReauthBodyBodyWritable;
     path?: never;
     query?: never;
     url: '/user/export/download';
@@ -12992,7 +13000,7 @@ export type UserExportDownloadResponses = {
 export type UserExportDownloadResponse = UserExportDownloadResponses[keyof UserExportDownloadResponses];
 
 export type UserExportRequestData = {
-    body: UserExportPasswordBodyBodyWritable;
+    body: UserExportReauthBodyBodyWritable;
     path?: never;
     query?: never;
     url: '/user/export/request';

@@ -14,11 +14,23 @@
 				:error="errPasswordRequired ? $t('user.deletion.passwordRequired') : null"
 				@keyup="() => errPasswordRequired = password === ''"
 			/>
+			<FormField
+				id="totpDataExport"
+				v-model="totpPasscode"
+				:label="$t('user.export.passcodeIfEnabled')"
+				autocomplete="one-time-code"
+				inputmode="numeric"
+				type="text"
+			/>
 		</template>
+		<Message v-else>
+			{{ $t('user.export.externalUnavailable') }}
+		</Message>
 
 		<XButton
 			v-focus
 			:loading="downloadMutation.isPending.value"
+			:disabled="!isLocalUser || downloadMutation.isPending.value"
 			class="mbs-4 mie-4"
 			@click="download()"
 		>
@@ -38,23 +50,33 @@
 import {ref, computed} from 'vue'
 import {useDownloadExportMutation} from '@/client/queries/dataExport'
 import FormField from '@/components/input/FormField.vue'
+import Message from '@/components/misc/Message.vue'
 import {useAuthStore} from '@/stores/auth'
 
 const downloadMutation = useDownloadExportMutation()
 const password = ref('')
+const totpPasscode = ref('')
 const errPasswordRequired = ref(false)
 const passwordInput = ref<InstanceType<typeof FormField>>()
 
 const authStore = useAuthStore()
 const isLocalUser = computed(() => authStore.info?.is_local_user)
 
-function download() {
-	if (password.value === '' && isLocalUser.value) {
+async function download() {
+	if (!isLocalUser.value || downloadMutation.isPending.value) return
+	if (password.value === '') {
 		errPasswordRequired.value = true
 		passwordInput.value?.focus()
 		return
 	}
 
-	downloadMutation.mutate(password.value)
+	try {
+		await downloadMutation.mutateAsync({password: password.value, totp_passcode: totpPasscode.value || undefined})
+	} catch {
+		return
+	} finally {
+		password.value = ''
+		totpPasscode.value = ''
+	}
 }
 </script>

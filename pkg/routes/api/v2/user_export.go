@@ -23,6 +23,7 @@ import (
 	"code.vikunja.io/api/pkg/db"
 	"code.vikunja.io/api/pkg/events"
 	"code.vikunja.io/api/pkg/models"
+	"code.vikunja.io/api/pkg/modules/humabridge"
 	"code.vikunja.io/api/pkg/user"
 	webfiles "code.vikunja.io/api/pkg/web/files"
 
@@ -31,9 +32,10 @@ import (
 	"xorm.io/xorm"
 )
 
-type userExportPasswordBody struct {
+type userExportReauthBody struct {
 	Body struct {
-		Password string `json:"password" doc:"The authenticated user's password. Required. External-provider export is unavailable until fresh provider authentication is supported."`
+		Password     string `json:"password" doc:"The authenticated user's password. Required. External-provider export is unavailable until fresh provider authentication is supported."`
+		TOTPPasscode string `json:"totp_passcode,omitempty" doc:"The current one-time code if two-factor authentication is enabled for the account."`
 	}
 }
 
@@ -47,7 +49,7 @@ func RegisterUserExportRoutes(api huma.API) {
 	Register(api, huma.Operation{
 		OperationID:   "user-export-request",
 		Summary:       "Request a data export",
-		Description:   "Starts building a full export of the authenticated user's data. Local users must confirm with their password; external-provider accounts cannot export until fresh provider authentication is supported. The export runs in the background; an email is sent when it is ready to download.",
+		Description:   "Starts building a full export of the authenticated user's data. Local users must confirm with their password and enabled two-factor authentication; external-provider accounts cannot export until fresh provider authentication is supported. The export runs in the background; an email is sent when it is ready to download.",
 		Method:        http.MethodPost,
 		Path:          "/user/export/request",
 		Tags:          tags,
@@ -57,7 +59,7 @@ func RegisterUserExportRoutes(api huma.API) {
 	Register(api, huma.Operation{
 		OperationID:   "user-export-download",
 		Summary:       "Download the data export",
-		Description:   "Streams the authenticated user's prepared data export as a zip file. Local users must confirm with their password; external-provider accounts cannot export until fresh provider authentication is supported. Fails with 404 if no export has been prepared. A POST (not GET) because the password is sent in the body.",
+		Description:   "Streams the authenticated user's prepared data export as a zip file. Local users must confirm with their password and enabled two-factor authentication; external-provider accounts cannot export until fresh provider authentication is supported. Fails with 404 if no export has been prepared. A POST (not GET) because reauthentication credentials are sent in the body.",
 		Method:        http.MethodPost,
 		Path:          "/user/export/download",
 		Tags:          tags,
@@ -87,9 +89,13 @@ func RegisterUserExportRoutes(api huma.API) {
 
 func init() { AddRouteRegistrar(RegisterUserExportRoutes) }
 
-// confirmExportPassword resolves the full DB user and, for local accounts, verifies
-// the supplied password. External accounts must not bypass fresh authentication.
-func confirmExportPassword(ctx context.Context, s *xorm.Session, password string) (*user.User, error) {
+// confirmExportReauth verifies the authenticated account's current local
+// password and enabled TOTP. A delegated API token or external provider
+// session is not proof of interactive reauthentication.
+func confirmExportReauth(ctx context.Context, s *xorm.Session, password, passcode string) (*user.User, error) {
+	if ec := humabridge.EchoContextFrom(ctx); ec == nil || (*ec).Get("api_token") != nil || (*ec).Get("api_user") != nil {
+		return nil, huma.Error403Forbidden("Data export requires an interactive user session.")
+	}
 	u, err := authUserFromCtx(ctx, s)
 	if err != nil {
 		return nil, err
@@ -97,17 +103,17 @@ func confirmExportPassword(ctx context.Context, s *xorm.Session, password string
 	if !u.IsLocalUser() {
 		return nil, huma.Error403Forbidden("Data export requires fresh authentication; external-provider confirmation is not supported yet.")
 	}
-	if err := user.CheckReauthPassword(ctx, s, u, password); err != nil {
+	if err := user.Reauthenticate(ctx, s, u, password, passcode); err != nil {
 		return nil, translateDomainError(err)
 	}
 	return u, nil
 }
 
-func userExportRequest(ctx context.Context, in *userExportPasswordBody) (*messageBody, error) {
+func userExportRequest(ctx context.Context, in *userExportReauthBody) (*messageBody, error) {
 	s := db.NewSession()
 	defer s.Close()
 
-	u, err := confirmExportPassword(ctx, s, in.Body.Password)
+	u, err := confirmExportReauth(ctx, s, in.Body.Password, in.Body.TOTPPasscode)
 	if err != nil {
 		_ = s.Rollback()
 		return nil, err
@@ -127,11 +133,11 @@ func userExportRequest(ctx context.Context, in *userExportPasswordBody) (*messag
 	return out, nil
 }
 
-func userExportDownload(ctx context.Context, in *userExportPasswordBody) (*huma.StreamResponse, error) {
+func userExportDownload(ctx context.Context, in *userExportReauthBody) (*huma.StreamResponse, error) {
 	s := db.NewSession()
 	defer s.Close()
 
-	u, err := confirmExportPassword(ctx, s, in.Body.Password)
+	u, err := confirmExportReauth(ctx, s, in.Body.Password, in.Body.TOTPPasscode)
 	if err != nil {
 		_ = s.Rollback()
 		return nil, err
@@ -155,11 +161,14 @@ func userExportDownload(ctx context.Context, in *userExportPasswordBody) (*huma.
 	return &huma.StreamResponse{Body: func(hctx huma.Context) {
 		defer func() { _ = exportFile.File.Close() }()
 		c := humaecho.Unwrap(hctx)
-		webfiles.WriteFileDownload((*c).Response(), (*c).Request(), exportFile)
+		_ = webfiles.WritePrivateFileDownload((*c).Response(), (*c).Request(), exportFile)
 	}}, nil
 }
 
 func userExportStatus(ctx context.Context, _ *struct{}) (*userExportStatusBody, error) {
+	if ec := humabridge.EchoContextFrom(ctx); ec == nil || (*ec).Get("api_token") != nil || (*ec).Get("api_user") != nil {
+		return nil, huma.Error403Forbidden("Data export requires an interactive user session.")
+	}
 	s := db.NewSession()
 	defer s.Close()
 
