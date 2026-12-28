@@ -51,6 +51,7 @@ func GetTables() []interface{} {
 		&healthaudit.TaskChangeReceipt{},
 		&healthaudit.ProjectCreateReceipt{},
 		&healthaudit.ProjectChangeReceipt{},
+		&healthaudit.UserSettingsReceipt{},
 		&ProjectTaskCounter{},
 		&TaskIndexAlias{},
 		&Team{},

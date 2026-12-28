@@ -191,6 +191,48 @@ func recordProjectChange(capture *healthaudit.ProjectChangeCapture, status int, 
 	return nil
 }
 
+func userSettingsOperation(method, route string) string {
+	if route == "/api/v1/user/settings/general" && method == http.MethodPost {
+		return "post"
+	}
+	if route != "/api/v2/user/settings/general" {
+		return ""
+	}
+	switch method {
+	case http.MethodPut:
+		return "put"
+	case http.MethodPatch:
+		return "patch"
+	default:
+		return ""
+	}
+}
+func captureUserSettings(ctx context.Context, id, operation, route string) (context.Context, *healthaudit.UserSettingsCapture, bool) {
+	if origin, internal := humabridge.InternalDispatchRoute(ctx); internal {
+		inherited := healthaudit.UserSettingsCaptureFrom(ctx)
+		if operation != "put" || origin != route || inherited == nil || !inherited.IsPatch() {
+			return ctx, nil, true
+		}
+		return ctx, inherited, false
+	}
+	next, capture := healthaudit.WithUserSettingsCapture(ctx, id, operation)
+	return next, capture, false
+}
+func recordUserSettings(capture *healthaudit.UserSettingsCapture, status int, method string, event *healthaudit.Event, headers http.Header) error {
+	if capture == nil {
+		return nil
+	}
+	decision := capture.Decision(status == http.StatusNotModified && method == http.MethodPatch)
+	if status >= 200 && status < 300 && decision.Outcome != "committed" {
+		return errors.New("user settings commit not confirmed")
+	}
+	event.UserSettings = &decision
+	if capture.NeedsReconciliation() && status >= 400 {
+		headers.Set("X-ADHdo-Reconcile-Before-Retry", "true")
+	}
+	return nil
+}
+
 func taskChangeOperation(method, route string) string {
 	if method == http.MethodPost && route == "/api/v2/tasks/:task/restore" {
 		return "restore"
@@ -299,6 +341,7 @@ func healthcareAccessAudit(ledger *healthaudit.Ledger) echo.MiddlewareFunc {
 				ctx, collection = healthaudit.WithTaskCollectionCapture(c.Request().Context())
 				c.SetRequest(c.Request().WithContext(ctx))
 			}
+			var userSettings *healthaudit.UserSettingsCapture
 			var projectCreate *healthaudit.ProjectCreateCapture
 			var projectChange *healthaudit.ProjectChangeCapture
 			var taskCreate *healthaudit.TaskCreateCapture
@@ -327,6 +370,16 @@ func healthcareAccessAudit(ledger *healthaudit.Ledger) echo.MiddlewareFunc {
 				if projectChange != nil {
 					mutationRequestID = projectChange.RequestID()
 					needsReconciliation = projectChange.NeedsReconciliation
+				}
+			} else if operation := userSettingsOperation(c.Request().Method, route); operation != "" {
+				var ctx context.Context
+				var invalid bool
+				ctx, userSettings, invalid = captureUserSettings(c.Request().Context(), id, operation, route)
+				blocked = blocked || invalid
+				c.SetRequest(c.Request().WithContext(ctx))
+				if userSettings != nil {
+					mutationRequestID = userSettings.RequestID()
+					needsReconciliation = userSettings.NeedsReconciliation
 				}
 			} else if operation := taskChangeOperation(c.Request().Method, route); operation != "" {
 				taskID, _ := strconv.ParseInt(c.Param("task"), 10, 64)
@@ -376,6 +429,9 @@ func healthcareAccessAudit(ledger *healthaudit.Ledger) echo.MiddlewareFunc {
 						if taskCreate.NeedsReconciliation() && status >= 400 {
 							r.Header().Set("X-ADHdo-Reconcile-Before-Retry", "true")
 						}
+					}
+					if err := recordUserSettings(userSettings, status, c.Request().Method, &event, r.Header()); err != nil {
+						return err
 					}
 					if err := recordProjectChange(projectChange, status, c.Request().Method, &event, r.Header()); err != nil {
 						return err

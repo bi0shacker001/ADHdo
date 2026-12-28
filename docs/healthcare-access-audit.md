@@ -117,6 +117,18 @@ Subtree delete/trash/restore/permanent deletion remain refused. This does not
 qualify other project-related settings, shares, background uploads or saved-filter
 routes; those are independent mutation families.
 
+Self-settings writes (`POST /api/v1/user/settings/general`, `PUT` and `PATCH`
+`/api/v2/user/settings/general`) now insert one metadata-only receipt for the
+actual authenticated account in the same transaction as the update. This covers
+current task-support profile save and reset, without recording profile answers,
+field names, values, or whether a particular wellbeing setting exists. An
+unchanged merge-PATCH returns 304 without claiming a receipt. Receipt insertion
+failure rolls back settings; a lost post-commit audit response is suppressed
+with 409 and its opaque reconciliation ID (read current settings and reconcile
+rather than blindly retrying). Both APIs retain their normal behavior outside
+healthcare mode. The capture is limited to authenticated self-settings, not
+other account mutations, administrative changes or independent data processing.
+
 Imports are unavailable in healthcare mode until their bulk transactions and
 background execution have complete audited receipt coverage. The file, CSV
 detect/preview/import, OAuth authorization and credential-based migration

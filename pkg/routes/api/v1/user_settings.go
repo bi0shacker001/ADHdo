@@ -25,6 +25,7 @@ import (
 	"github.com/tkuchiki/go-timezone"
 
 	"code.vikunja.io/api/pkg/db"
+	"code.vikunja.io/api/pkg/healthaudit"
 	"code.vikunja.io/api/pkg/models"
 	user2 "code.vikunja.io/api/pkg/user"
 )
@@ -164,9 +165,22 @@ func UpdateGeneralUserSettings(c *echo.Context) error {
 		return err
 	}
 
+	capture := healthaudit.UserSettingsCaptureFrom(c.Request().Context())
+	if capture != nil {
+		if err := capture.Record(s, u.ID); err != nil {
+			_ = s.Rollback()
+			return echo.NewHTTPError(http.StatusServiceUnavailable, "Healthcare mutation receipt unavailable")
+		}
+	}
 	if err := s.Commit(); err != nil {
 		_ = s.Rollback()
+		if capture != nil && capture.NeedsReconciliation() {
+			return echo.NewHTTPError(http.StatusConflict, "Settings mutation outcome must be reconciled before retrying")
+		}
 		return err
+	}
+	if capture != nil {
+		capture.MarkCommitted()
 	}
 
 	return c.JSON(http.StatusOK, &models.Message{Message: "The settings were updated successfully."})

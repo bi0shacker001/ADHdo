@@ -23,6 +23,7 @@ import (
 
 	"code.vikunja.io/api/pkg/db"
 	"code.vikunja.io/api/pkg/events"
+	"code.vikunja.io/api/pkg/healthaudit"
 	"code.vikunja.io/api/pkg/models"
 	"code.vikunja.io/api/pkg/routes/api/shared"
 	"code.vikunja.io/api/pkg/user"
@@ -242,8 +243,21 @@ func runUserAction(ctx context.Context, action func(*xorm.Session, *user.User) e
 		return nil, translateDomainError(err)
 	}
 
+	capture := healthaudit.UserSettingsCaptureFrom(ctx)
+	if capture != nil {
+		if err := capture.Record(s, doer.ID); err != nil {
+			_ = s.Rollback()
+			return nil, huma.Error503ServiceUnavailable("Healthcare mutation receipt unavailable")
+		}
+	}
 	if err := s.Commit(); err != nil {
+		if capture != nil && capture.NeedsReconciliation() {
+			return nil, huma.Error409Conflict("Settings mutation outcome must be reconciled before retrying")
+		}
 		return nil, translateDomainError(err)
+	}
+	if capture != nil {
+		capture.MarkCommitted()
 	}
 	events.DispatchPending(ctx, s)
 
