@@ -65,22 +65,28 @@ after staging/commit, the response is 409 (not a retryable 503), includes the op
 X-ADHdo-Audit-Request-ID and reconciliation indicator, and suppresses sensitive bytes
 on sink failure. The operator must reconcile before retry, not blindly repeat POST.
 There is no automatic server retry or exactly-once client guarantee: manually
-repeating a POST with no idempotency key may still create another task. The v2 single-task PUT/update, PATCH and DELETE/soft-trash routes now use
+repeating a POST with no idempotency key may still create another task. The v2 single-task PUT/update, PATCH, DELETE/soft-trash and POST/restore routes now use
 separate same-session task-change receipts. The receipt stores the generated
 request ID, actor, actual task ID, actual resulting project ID and operation;
 no request body or task text. A native PATCH runs Huma's existing authenticated
 GET and internal PUT; a private request context correlates the outer PATCH and
 internal PUT to one receipt, not separate commits. No-op PATCH returns the
 existing 304 and records not_modified without a receipt; failed permissions
-or validation do not manufacture a receipt or claim rollback. Update/delete
+or validation do not manufacture a receipt or claim rollback. Update/delete/restore
 receipt insert failures roll back the mutation, and a postcommit file audit
 failure refuses sensitive bytes with 409/reconciliation, as for create.
 
 Healthcare mode refuses task-writing v1 and unqualified v2 task routes (bulk,
-attachments, comments, relations, personal effort, position, trash restoration,
+attachments, comments, relations, personal effort, position, unqualified trash operations,
 permanent deletion, and other task-route variants) rather than permit a bypass
-of the limited transaction boundary. This is intentionally synthetic/trial
-only. Ordinary mode retains their existing behavior. The gate is not a full
+of the limited transaction boundary. Project subtree trash, restore, permanent deletion and empty-trash also
+refuse before dispatch. Automatic task and project trash expiry is paused in
+healthcare mode, including previously trashed records, until audited permanent
+purge is implemented. This is a retention hold, not an indefinite-retention
+policy; operators must not disable healthcare mode to effect a purge. The current
+trash countdown UI still describes ordinary-mode expiry; sustained production
+use requires a mode-aware retention UI and approved audited deletion policy.
+This is intentionally synthetic/trial only. Ordinary mode retains their existing behavior. The gate is not a full
 mutation inventory: unrelated project/user operations, indirect task effects,
 background jobs, imports, and other families remain unqualified and must not
 be assumed transactionally attributed. The receipt table and primary

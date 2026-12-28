@@ -11,7 +11,7 @@ import (
 var ErrTaskChangeReceiptUnavailable = errors.New("healthcare mutation receipt unavailable")
 
 // TaskChangeReceipt is inserted before the transaction committing one actual
-// task update or soft delete. No content, credentials or cascading foreign keys.
+// task update, soft delete or restore. No content, credentials or cascading foreign keys.
 type TaskChangeReceipt struct {
 	RequestID  string    `xorm:"varchar(32) not null pk"`
 	ActorID    int64     `xorm:"bigint not null"`
@@ -60,7 +60,7 @@ func (c *TaskChangeCapture) NeedsReconciliation() bool { return c.receipt != nil
 func (c *TaskChangeCapture) Record(s *xorm.Session, actorID, taskID, projectID int64) error {
 	if c.receipt != nil || len(c.requestID) != 32 || actorID <= 0 || taskID <= 0 ||
 		taskID != c.targetID || projectID <= 0 ||
-		(c.operation != "put" && c.operation != "patch" && c.operation != "delete") {
+		(c.operation != "put" && c.operation != "patch" && c.operation != "delete" && c.operation != "restore") {
 		return ErrTaskChangeReceiptUnavailable
 	}
 	receipt := &TaskChangeReceipt{RequestID: c.requestID, ActorID: actorID, TaskID: taskID,

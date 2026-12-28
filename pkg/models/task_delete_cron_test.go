@@ -20,6 +20,7 @@ import (
 	"testing"
 	"time"
 
+	"code.vikunja.io/api/pkg/config"
 	"code.vikunja.io/api/pkg/db"
 	"code.vikunja.io/api/pkg/events"
 	"code.vikunja.io/api/pkg/files"
@@ -46,6 +47,20 @@ func TestDeleteExpiredTasks(t *testing.T) {
 		db.AssertMissing(t, "task_reminders", map[string]interface{}{"task_id": 51})
 		db.AssertMissing(t, "label_tasks", map[string]interface{}{"task_id": 51})
 		db.AssertMissing(t, "subscriptions", map[string]interface{}{"entity_id": 51, "entity_type": SubscriptionEntityTask})
+	})
+
+	t.Run("healthcare retention hold does not purge expired task or related records", func(t *testing.T) {
+		db.LoadAndAssertFixtures(t)
+		files.InitTestFileFixtures(t)
+		events.ClearDispatchedEvents()
+		old := config.HealthcareEnabled.Get()
+		config.HealthcareEnabled.Set(true)
+		t.Cleanup(func() { config.HealthcareEnabled.Set(old) })
+		deleteExpiredTasks(deletedAt.Add(TrashRetention + 24*time.Hour))
+		db.AssertExists(t, "tasks", map[string]any{"id": 51}, false)
+		db.AssertExists(t, "task_reminders", map[string]any{"task_id": 51}, false)
+		db.AssertExists(t, "label_tasks", map[string]any{"task_id": 51}, false)
+		assert.Empty(t, purgedTaskDoers(t))
 	})
 
 	t.Run("newer than the retention period", func(t *testing.T) {

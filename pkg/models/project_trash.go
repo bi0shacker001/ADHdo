@@ -21,6 +21,7 @@ import (
 	"slices"
 	"time"
 
+	"code.vikunja.io/api/pkg/config"
 	"code.vikunja.io/api/pkg/cron"
 	"code.vikunja.io/api/pkg/db"
 	"code.vikunja.io/api/pkg/events"
@@ -668,6 +669,11 @@ func RegisterProjectCleanupCron() {
 }
 
 func deleteExpiredProjects(now time.Time) {
+	// In healthcare mode retention expiry has no qualified transactional
+	// purge receipt yet. Preserve trash; never silently destroy audited records.
+	if config.HealthcareEnabled.GetBool() {
+		return
+	}
 	s := db.NewSession()
 	projectIDs := []int64{}
 	err := s.Table("projects").

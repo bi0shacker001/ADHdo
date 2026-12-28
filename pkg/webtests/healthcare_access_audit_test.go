@@ -608,3 +608,148 @@ func TestHealthcareProjectDuplicateDenied(t *testing.T) {
 		})
 	}
 }
+
+func TestHealthcareTaskRestoreTransactionalReceipt(t *testing.T) {
+	const taskID = int64(51)
+	const uri = "/api/v2/tasks/51/restore"
+	checkTask := func(t *testing.T, deleted bool) {
+		t.Helper()
+		engine, err := db.CreateTestEngine()
+		require.NoError(t, err)
+		var task models.Task
+		found, err := engine.Unscoped().ID(taskID).Get(&task)
+		require.NoError(t, err)
+		require.True(t, found)
+		assert.Equal(t, deleted, !task.DeletedAt.IsZero())
+	}
+	checkReceipt := func(t *testing.T, rec *httptest.ResponseRecorder, exists bool) string {
+		t.Helper()
+		id := rec.Header().Get("X-ADHdo-Audit-Request-ID")
+		require.Len(t, id, 32)
+		engine, err := db.CreateTestEngine()
+		require.NoError(t, err)
+		var receipt healthaudit.TaskChangeReceipt
+		found, err := engine.ID(id).Get(&receipt)
+		require.NoError(t, err)
+		require.Equal(t, exists, found)
+		if exists {
+			assert.Equal(t, testuser1.ID, receipt.ActorID)
+			assert.Equal(t, taskID, receipt.TaskID)
+			assert.Equal(t, int64(1), receipt.ProjectID)
+			assert.Equal(t, "restore", receipt.Operation)
+		}
+		return id
+	}
+	t.Run("authorized restore creates same-transaction receipt, retry is not another mutation", func(t *testing.T) {
+		e, path := healthcareAuditFixture(t)
+		events.ClearDispatchedEvents()
+		checkTask(t, true)
+		rec := adminReq(t, e, http.MethodPost, uri, &testuser1, "")
+		require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+		id := checkReceipt(t, rec, true)
+		checkTask(t, false)
+		assert.Len(t, events.GetDispatchedEvents((&models.TaskRestoredEvent{}).Name()), 1)
+		retry := adminReq(t, e, http.MethodPost, uri, &testuser1, "")
+		require.GreaterOrEqual(t, retry.Code, 400)
+		checkReceipt(t, retry, false)
+		checkTask(t, false)
+		assert.Len(t, events.GetDispatchedEvents((&models.TaskRestoredEvent{}).Name()), 1)
+		raw, err := os.ReadFile(path)
+		require.NoError(t, err)
+		assert.Contains(t, string(raw), `"receipt_request_id":"`+id+`"`)
+		assert.Contains(t, string(raw), `"operation":"restore"`)
+		assert.Contains(t, string(raw), `"outcome":"committed"`)
+		assert.NotContains(t, string(raw), "task #51 soft deleted")
+	})
+	t.Run("permission denial never restores or claims a receipt", func(t *testing.T) {
+		e, path := healthcareAuditFixture(t)
+		events.ClearDispatchedEvents()
+		rec := humaRequest(t, e, http.MethodPost, uri, "", humaTokenFor(t, &testuser13), "")
+		require.Contains(t, []int{http.StatusForbidden, http.StatusNotFound}, rec.Code)
+		checkReceipt(t, rec, false)
+		checkTask(t, true)
+		assert.Empty(t, events.GetDispatchedEvents((&models.TaskRestoredEvent{}).Name()))
+		raw, err := os.ReadFile(path)
+		require.NoError(t, err)
+		assert.NotContains(t, string(raw), `"outcome":"committed"`)
+	})
+	t.Run("receipt insert failure rolls restore back", func(t *testing.T) {
+		e, path := healthcareAuditFixture(t)
+		engine, err := db.CreateTestEngine()
+		require.NoError(t, err)
+		events.ClearDispatchedEvents()
+		require.NoError(t, engine.DropTables(healthaudit.TaskChangeReceipt{}))
+		t.Cleanup(func() { require.NoError(t, engine.Sync2(healthaudit.TaskChangeReceipt{})) })
+		rec := adminReq(t, e, http.MethodPost, uri, &testuser1, "")
+		require.Equal(t, http.StatusServiceUnavailable, rec.Code, rec.Body.String())
+		checkTask(t, true)
+		assert.Empty(t, events.GetDispatchedEvents((&models.TaskRestoredEvent{}).Name()))
+		raw, err := os.ReadFile(path)
+		require.NoError(t, err)
+		assert.NotContains(t, string(raw), `"outcome":"committed"`)
+	})
+	t.Run("postcommit ledger outage refuses response with reconciliation ID", func(t *testing.T) {
+		// Inject at the actual handler response boundary, inside the audit
+		// response writer, exactly as with PATCH/DELETE tests.
+		e, path := healthcareAuditFixture(t)
+		e.Use(func(next echo.HandlerFunc) echo.HandlerFunc {
+			return func(c *echo.Context) error {
+				if c.Path() == "/api/v2/tasks/:task/restore" && c.Request().Method == http.MethodPost {
+					r, err := echo.UnwrapResponse(c.Response())
+					require.NoError(t, err)
+					r.ResponseWriter = &healthcareSinkRemovalWriter{ResponseWriter: r.ResponseWriter, status: http.StatusOK, remove: func() { require.NoError(t, os.Rename(path, path+".unavailable")) }}
+				}
+				return next(c)
+			}
+		})
+		rec := adminReq(t, e, http.MethodPost, uri, &testuser1, "")
+		require.Equal(t, http.StatusConflict, rec.Code, rec.Body.String())
+		assert.Empty(t, rec.Body.String())
+		assert.Equal(t, "true", rec.Header().Get("X-ADHdo-Reconcile-Before-Retry"))
+		checkReceipt(t, rec, true)
+		checkTask(t, false)
+		raw, err := os.ReadFile(path + ".unavailable")
+		require.NoError(t, err)
+		assert.NotContains(t, string(raw), `"outcome":"committed"`)
+	})
+}
+
+func TestHealthcareProjectSubtreeTrashDenied(t *testing.T) {
+	e, path := healthcareAuditFixture(t)
+	files.InitTestFileFixtures(t)
+	engine, err := db.CreateTestEngine()
+	require.NoError(t, err)
+	events.ClearDispatchedEvents()
+	var beforeProjects []models.Project
+	require.NoError(t, engine.Unscoped().Cols("id", "deleted_at").OrderBy("id").Find(&beforeProjects))
+	var beforeTasks []models.Task
+	require.NoError(t, engine.Unscoped().Cols("id", "project_id", "deleted_at").OrderBy("id").Find(&beforeTasks))
+	for _, tc := range []struct{ method, route string }{
+		{http.MethodDelete, "/api/v1/projects/1"},
+		{http.MethodDelete, "/api/v2/projects/1"},
+		{http.MethodPost, "/api/v2/projects/45/restore"},
+		{http.MethodDelete, "/api/v2/projects/45/permanent"},
+		{http.MethodDelete, "/api/v2/projects/deleted"},
+	} {
+		rec := adminReq(t, e, tc.method, tc.route, &testuser1, "")
+		require.Equal(t, http.StatusForbidden, rec.Code, tc.route+": "+rec.Body.String())
+		require.Empty(t, rec.Body.String())
+	}
+	var afterProjects []models.Project
+	require.NoError(t, engine.Unscoped().Cols("id", "deleted_at").OrderBy("id").Find(&afterProjects))
+	var afterTasks []models.Task
+	require.NoError(t, engine.Unscoped().Cols("id", "project_id", "deleted_at").OrderBy("id").Find(&afterTasks))
+	assert.Equal(t, beforeProjects, afterProjects)
+	assert.Equal(t, beforeTasks, afterTasks)
+	assert.Empty(t, events.GetDispatchedEvents((&models.ProjectDeletedEvent{}).Name()))
+	assert.Empty(t, events.GetDispatchedEvents((&models.ProjectPurgedEvent{}).Name()))
+	assert.Empty(t, events.GetDispatchedEvents((&models.ProjectRestoredEvent{}).Name()))
+	raw, err := os.ReadFile(path)
+	require.NoError(t, err)
+	assert.NotContains(t, string(raw), `"outcome":"committed"`)
+	require.NoError(t, os.Remove(path))
+	rec := adminReq(t, e, http.MethodDelete, "/api/v2/projects/45/permanent", &testuser1, "")
+	require.Equal(t, http.StatusServiceUnavailable, rec.Code)
+	db.AssertExists(t, "projects", map[string]any{"id": 45}, false)
+	db.AssertExists(t, "projects", map[string]any{"id": 46}, false)
+}

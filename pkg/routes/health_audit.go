@@ -146,6 +146,9 @@ func auditedTaskCreate(method, route string) bool {
 }
 
 func taskChangeOperation(method, route string) string {
+	if method == http.MethodPost && route == "/api/v2/tasks/:task/restore" {
+		return "restore"
+	}
 	if route != "/api/v2/tasks/:task" {
 		return ""
 	}
@@ -176,6 +179,19 @@ func unqualifiedTaskMutation(method, route string) bool {
 	}
 	if auditedTaskCreate(method, route) || taskChangeOperation(method, route) != "" {
 		return false
+	}
+	// Trashing/restoring a project changes visibility for its whole subtree;
+	// permanent project deletion and empty-trash may physically purge tasks,
+	// attachments and related records. None uses a single-task receipt.
+	switch route {
+	case "/api/v1/projects/:project", "/api/v2/projects/:id", "/api/v2/projects/:id/permanent", "/api/v2/projects/deleted":
+		if method == http.MethodDelete {
+			return true
+		}
+	case "/api/v2/projects/:id/restore":
+		if method == http.MethodPost {
+			return true
+		}
 	}
 	// ProjectDuplicate calls duplicateTasks in its own transaction without
 	// passing through the single-task receipt hooks. Refuse both APIs

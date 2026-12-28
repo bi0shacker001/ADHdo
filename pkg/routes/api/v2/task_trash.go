@@ -22,6 +22,7 @@ import (
 
 	"code.vikunja.io/api/pkg/db"
 	"code.vikunja.io/api/pkg/events"
+	"code.vikunja.io/api/pkg/healthaudit"
 	"code.vikunja.io/api/pkg/models"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -138,8 +139,19 @@ func tasksRestore(ctx context.Context, in *struct {
 		_ = s.Rollback()
 		return nil, translateDomainError(err)
 	}
+	capture := healthaudit.TaskChangeCaptureFrom(ctx)
+	if beforeCommit := taskChangeBeforeCommit(capture, a.GetID(), task.ID, false); beforeCommit != nil {
+		if err := beforeCommit(s); err != nil {
+			_ = s.Rollback()
+			return nil, taskChangeError(capture, err)
+		}
+	}
 	if err := s.Commit(); err != nil {
-		return nil, translateDomainError(err)
+		_ = s.Rollback()
+		return nil, taskChangeError(capture, err)
+	}
+	if capture != nil {
+		capture.MarkCommitted()
 	}
 	events.DispatchPending(ctx, s)
 	convertTasksToMarkdown(ctx, restored)

@@ -24,6 +24,7 @@ import (
 	"testing"
 	"time"
 
+	"code.vikunja.io/api/pkg/config"
 	"code.vikunja.io/api/pkg/db"
 	"code.vikunja.io/api/pkg/events"
 	"code.vikunja.io/api/pkg/files"
@@ -840,6 +841,19 @@ func TestDeleteExpiredProjects(t *testing.T) {
 		require.Len(t, doers, 2)
 		assert.Contains(t, doers, int64(45))
 		assert.Nil(t, doers[45], "the system purges")
+	})
+	t.Run("healthcare retention hold preserves expired project subtree", func(t *testing.T) {
+		db.LoadAndAssertFixtures(t)
+		events.ClearDispatchedEvents()
+		old := config.HealthcareEnabled.Get()
+		config.HealthcareEnabled.Set(true)
+		t.Cleanup(func() { config.HealthcareEnabled.Set(old) })
+		deleteExpiredProjects(trashedAt.Add(TrashRetention + time.Hour))
+		db.AssertExists(t, "projects", map[string]any{"id": 45}, false)
+		db.AssertExists(t, "projects", map[string]any{"id": 46}, false)
+		db.AssertExists(t, "tasks", map[string]any{"project_id": 45}, false)
+		db.AssertExists(t, "tasks", map[string]any{"project_id": 46}, false)
+		assert.Empty(t, purgedProjectDoers(t))
 	})
 	t.Run("within the retention period", func(t *testing.T) {
 		db.LoadAndAssertFixtures(t)
