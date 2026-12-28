@@ -40,7 +40,7 @@ test('optional task support changes only the signed-in account presentation and 
 		await plan.getByRole('button', {name: 'Suggest tasks'}).click()
 		await expect(plan.getByRole('button', {name: 'Complete', exact: true})).toHaveCount(1)
 
-		await plan.getByRole('link', {name: 'Change how tasks are shown'}).click()
+		await page.getByRole('link', {name: 'Set up task support (optional)'}).click()
 		await expect(page.getByLabel('Starting a task')).toHaveValue('unanswered')
 		await page.getByLabel('Starting a task').selectOption('harder')
 		await page.getByLabel('Estimating effort').selectOption('easier')
@@ -83,4 +83,44 @@ test('optional task support changes only the signed-in account presentation and 
 	} finally {
 		await otherContext.close()
 	}
+})
+
+test('an empty account can set up optional task support from Home and clear it again', async ({page, apiContext}) => {
+	const [user] = await UserFactory.create(1)
+	const {token} = await login(page, apiContext, user)
+	const headers = {Authorization: `Bearer ${token}`}
+	async function storedProfile() {
+		const response = await apiContext.get('/api/v2/user', {headers})
+		expect(response.ok()).toBeTruthy()
+		return (await response.json()).settings?.frontend_settings?.task_support
+	}
+	await page.goto('/')
+	const invitation = page.getByRole('link', {name: 'Set up task support (optional)'})
+	await expect(invitation).toHaveCount(1)
+	await expect(page.getByRole('heading', {name: 'What fits now'})).toHaveCount(0)
+	expect(await storedProfile()).toBeUndefined()
+
+	await invitation.click()
+	await page.getByLabel('Starting a task').selectOption('harder')
+	await page.getByLabel('Home plan').selectOption('checklist')
+	// Exploring the form is not consent to persist answers.
+	expect(await storedProfile()).toBeUndefined()
+	await page.getByRole('button', {name: 'Save', exact: true}).click()
+	await expect(page.getByText('Task preferences saved.')).toBeVisible()
+	expect(await storedProfile()).toMatchObject({starting: 'harder', presentation: 'checklist'})
+
+	await page.goto('/')
+	await expect(invitation).toHaveCount(0)
+	const change = page.getByRole('link', {name: 'Change how tasks are shown'})
+	await expect(change).toHaveCount(1)
+	await change.click()
+	await expect(page.getByLabel('Starting a task')).toHaveValue('harder')
+	await page.getByRole('button', {name: 'Clear answers and preferences'}).click()
+	await expect(page.getByText('Task preferences cleared.')).toBeVisible()
+	expect(await storedProfile()).toBeUndefined()
+
+	await page.goto('/')
+	await expect(invitation).toHaveCount(1)
+	await expect(change).toHaveCount(0)
+	expect(await storedProfile()).toBeUndefined()
 })

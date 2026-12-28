@@ -7,14 +7,6 @@
 			{{ $t('home.whatFitsNow') }}
 		</h2>
 		<p
-			v-if="canSaveSettings"
-			class="mbs-2"
-		>
-			<RouterLink :to="{name: 'user.settings.task-support'}">
-				{{ $t('taskSupport.changePresentation') }}
-			</RouterLink>
-		</p>
-		<p
 			v-if="error"
 			role="alert"
 			class="mbs-2"

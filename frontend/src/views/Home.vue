@@ -25,12 +25,24 @@
 			@tasksAdded="updateTaskKey"
 		/>
 		<ImportHint v-if="!projectList.isLoading" />
+		<p
+			v-if="authStore.currentAccount && !authStore.isLinkShareAuth"
+			class="is-max-width-desktop has-text-start mbs-4"
+		>
+			<RouterLink :to="{name: 'user.settings.task-support'}">
+				{{ $t(authStore.settings.frontend_settings.task_support == null
+					? 'taskSupport.setupInvitation'
+					: 'taskSupport.changePresentation') }}
+			</RouterLink>
+		</p>
 		<template v-if="projectList.hasProjects">
 			<TaskPlan />
 			<NextDeadline />
 			<UnsizedTasks />
 			<p class="is-max-width-desktop has-text-start mbs-4">
-				<RouterLink :to="{name: 'tasks.catalog'}">{{ $t('home.taskCatalog') }}</RouterLink>
+				<RouterLink :to="{name: 'tasks.catalog'}">
+					{{ $t('home.taskCatalog') }}
+				</RouterLink>
 			</p>
 		</template>
 		<div

@@ -19,6 +19,7 @@
     "next": "One next action",
     "checklist": "All actions that fit now",
     "showEffort": "Show effort beside each task",
+    "setupInvitation": "Set up task support (optional)",
     "changePresentation": "Change how tasks are shown",
     "reset": "Clear answers and preferences",
     "saved": "Task preferences saved.",
