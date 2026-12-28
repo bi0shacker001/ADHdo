@@ -91,9 +91,30 @@ the independent file audit fails after a committed create, the response gives
 X-ADHdo-Reconcile-Before-Retry. Refresh the project list first; an authorized
 operator can reconcile the request ID against the receipt table. Do not retry
 blindly: there is no idempotency guarantee. The old PUT /api/v1/projects
-creation route is refused only in healthcare mode. Indirect project creation
-during onboarding/import and other project mutations remain outside this
-single-route transaction guarantee.
+creation route is refused only in healthcare mode. Indirect project creation during onboarding and other project mutations
+remain outside this single-route transaction guarantee.
+
+Imports are unavailable in healthcare mode until their bulk transactions and
+background execution have complete audited receipt coverage. The file, CSV
+detect/preview/import, OAuth authorization and credential-based migration
+requests are refused at the HTTP audit boundary before their provider or file
+handlers run. The instance advertises no available import providers. Existing
+authenticated per-user migration status reads remain available. Independent
+service guards also refuse OAuth state creation, new claims, provider credential
+checks, staged upload storage/opening, event admission and final structure
+insertion. Ordinary mode is unchanged.
+
+When enabling healthcare mode on an existing deployment, stop all ordinary-mode
+application and queue workers first; this is not a live mode switch. Healthcare
+workers do not register migration listeners. A delivered legacy migration event
+is refused before deserialization or access to its upload, without reporting
+success or modifying its existing claim. Staged uploads and their status rows
+are preserved; automatic import upload cleanup is paused in healthcare mode.
+Operators must reconcile any old running/queued claims and stored uploads under
+the approved retention policy before admitting a future audited import. Do not
+disable healthcare mode merely to force imports or purge these files. This is a
+limited retention hold, not proof every queue implementation durably retains
+previously queued events. No old migration is claimed completed or resumed.
 
 Healthcare mode refuses task-writing v1 and unqualified v2 task routes (bulk,
 attachments, comments, relations, personal effort, position, unqualified trash operations,

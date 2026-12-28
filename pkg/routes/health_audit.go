@@ -212,6 +212,17 @@ func unqualifiedTaskMutation(method, route string) bool {
 	return false
 }
 
+// Imports create many records outside the qualified single-object mutation
+// transactions, and provider auth may perform network I/O before queueing.
+// Allow only the existing authenticated, caller-scoped read-only status.
+func unqualifiedImportRoute(method, route string) bool {
+	if !strings.HasPrefix(route, "/api/v1/migration/") && !strings.HasPrefix(route, "/api/v2/migration/") {
+		return false
+	}
+	parts := strings.Split(route, "/")
+	return method != http.MethodGet || len(parts) != 6 || parts[5] != "status"
+}
+
 func healthcareAccessAudit(ledger *healthaudit.Ledger) echo.MiddlewareFunc {
 	return func(next echo.HandlerFunc) echo.HandlerFunc {
 		return func(c *echo.Context) error {
@@ -220,7 +231,7 @@ func healthcareAccessAudit(ledger *healthaudit.Ledger) echo.MiddlewareFunc {
 				return c.NoContent(http.StatusServiceUnavailable)
 			}
 			blocked := outsideHealthAccessScope(route) || unqualifiedTaskMutation(c.Request().Method, route) ||
-				(c.Request().Method == http.MethodPut && route == "/api/v1/projects")
+				(c.Request().Method == http.MethodPut && route == "/api/v1/projects") || unqualifiedImportRoute(c.Request().Method, route)
 			// Static UI files carry no application records; all API requests
 			// including permission errors go through this middleware.
 			if !blocked && !strings.HasPrefix(route, "/api/") && !strings.HasPrefix(c.Request().URL.Path, "/api/") {

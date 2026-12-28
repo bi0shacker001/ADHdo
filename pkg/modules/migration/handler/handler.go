@@ -73,6 +73,9 @@ func (mw *MigrationWeb) AuthURL(c *echo.Context) error {
 
 // StartMigration validates credentials and dispatches a migration while holding its claim.
 func StartMigration(ctx context.Context, ms migration.Migrator, u *user2.User) error {
+	if err := migration.CheckImportAdmission(); err != nil {
+		return err
+	}
 	if om, ok := ms.(migration.OAuthMigrator); ok {
 		if err := migration.ConsumeOAuthState(om, u.ID); err != nil {
 			return err

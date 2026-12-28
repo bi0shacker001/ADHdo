@@ -37,6 +37,10 @@ import (
 )
 
 func RegisterListeners() {
+	// Do not consume queued migration work under the healthcare profile.
+	if migration.CheckImportAdmission() != nil {
+		return
+	}
 	events.RegisterListener((&MigrationRequestedEvent{}).Name(), &MigrationListener{})
 	events.RegisterListener((&FileMigrationRequestedEvent{}).Name(), &FileMigrationListener{})
 }
@@ -95,6 +99,10 @@ func (s *MigrationListener) Name() string {
 
 // Handle is executed when the event MigrationListener listens on is fired
 func (s *MigrationListener) Handle(msg *message.Message) (err error) {
+	// Refuse before deserializing credentials, opening an upload or releasing a claim.
+	if err := migration.CheckImportAdmission(); err != nil {
+		return err
+	}
 	event := &MigrationRequestedEvent{}
 	err = json.Unmarshal(msg.Payload, event)
 	if err != nil {
@@ -232,6 +240,10 @@ func (s *FileMigrationListener) Name() string {
 
 // Handle is executed when the event FileMigrationListener listens on is fired
 func (s *FileMigrationListener) Handle(msg *message.Message) (err error) {
+	// Refuse before deserializing credentials, opening an upload or releasing a claim.
+	if err := migration.CheckImportAdmission(); err != nil {
+		return err
+	}
 	event := &FileMigrationRequestedEvent{}
 	if err = json.Unmarshal(msg.Payload, event); err != nil {
 		log.Errorf("[Migration] Could not unmarshal file migration event, discarding it. Error was: %s", err.Error())

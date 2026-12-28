@@ -61,6 +61,9 @@ func InsertFromStructureWithFileProvider(str []*models.ProjectWithTasksAndBucket
 }
 
 func insertFromStructureWithFileProvider(str []*models.ProjectWithTasksAndBuckets, u *user.User, provider FileProvider) (err error) {
+	if err := CheckImportAdmission(); err != nil {
+		return err
+	}
 	if err := CheckItemLimit(str); err != nil {
 		return err
 	}

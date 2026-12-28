@@ -204,6 +204,12 @@ func BuildInfo() VikunjaInfos {
 		info.AvailableMigrators = append(info.AvailableMigrators, m.Name())
 	}
 
+	// Keep existing status routes available, but do not advertise any
+	// unqualified import workflow while healthcare mode refuses it.
+	if config.HealthcareEnabled.GetBool() {
+		info.AvailableMigrators = []string{}
+	}
+
 	if config.BackgroundsEnabled.GetBool() {
 		if config.BackgroundsUploadEnabled.GetBool() {
 			info.EnabledBackgroundProviders = append(info.EnabledBackgroundProviders, "upload")

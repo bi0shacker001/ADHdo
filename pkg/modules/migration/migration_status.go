@@ -70,6 +70,9 @@ const claimAttempts = 5
 
 // ClaimMigration inserts a status row holding the account's unique migration claim.
 func ClaimMigration(m MigratorName, u *user.User) (status *Status, err error) {
+	if err := CheckImportAdmission(); err != nil {
+		return nil, err
+	}
 	for attempt := 1; ; attempt++ {
 		status, err = claimMigration(m, u)
 

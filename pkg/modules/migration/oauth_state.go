@@ -32,6 +32,9 @@ func oauthStateKey(m MigratorName, state string) string {
 
 // Without a user-bound state, a victim lured to a callback with someone else's code imports that account.
 func AuthURLForUser(m OAuthMigrator, userID int64) (string, error) {
+	if err := CheckImportAdmission(); err != nil {
+		return "", err
+	}
 	state, err := utils.CryptoRandomString(32)
 	if err != nil {
 		return "", err

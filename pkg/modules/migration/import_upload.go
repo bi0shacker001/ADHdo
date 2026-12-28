@@ -39,6 +39,9 @@ var errNoImportUpload = errors.New("the migration has no stored upload")
 // StoreImportUpload keeps the upload in the configured file storage rather than on this instance's
 // disk, so whichever instance picks up the queued import can read it.
 func StoreImportUpload(status *Status, u *user.User, src io.ReaderAt, size int64) error {
+	if err := CheckImportAdmission(); err != nil {
+		return err
+	}
 	s := db.NewSession()
 	defer s.Close()
 
@@ -71,6 +74,9 @@ func removeOrphanedBlob(fileID int64) {
 // OpenImportUpload copies the stored upload to a local file: the zip importer needs random access,
 // which an S3 object body cannot provide. closeFile removes the copy.
 func OpenImportUpload(status *Status) (file io.ReaderAt, size int64, closeFile func(), err error) {
+	if err := CheckImportAdmission(); err != nil {
+		return nil, 0, nil, err
+	}
 	if status.UploadFileID == nil {
 		return nil, 0, nil, errNoImportUpload
 	}
@@ -101,6 +107,10 @@ func OpenImportUpload(status *Status) (file io.ReaderAt, size int64, closeFile f
 // RemoveImportUpload deletes the stored upload once its import is over. Failures are only logged:
 // the import already succeeded or failed, and the cleanup cron retries.
 func RemoveImportUpload(statusID, userID int64) {
+	// Preserve previously staged uploads for operator reconciliation.
+	if CheckImportAdmission() != nil {
+		return
+	}
 	s := db.NewSession()
 	defer s.Close()
 
@@ -138,6 +148,9 @@ func removeImportUpload(s *xorm.Session, status *Status) error {
 // cleanupImportUploads removes uploads left behind by a job that never ran to its own cleanup:
 // the event was lost on restart, or the instance died mid-import.
 func cleanupImportUploads() {
+	if CheckImportAdmission() != nil {
+		return
+	}
 	s := db.NewSession()
 	query := s.Where("upload_file_id IS NOT NULL")
 	if timeout := config.MigrationClaimTimeout.GetDuration(); timeout > 0 {
