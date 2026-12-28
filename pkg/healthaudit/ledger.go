@@ -27,6 +27,7 @@ type Event struct {
 	TaskCreate     *TaskCreateDecision    `json:"task_create,omitempty"`
 	TaskChange     *TaskChangeDecision    `json:"task_change,omitempty"`
 	ProjectCreate  *ProjectCreateDecision `json:"project_create,omitempty"`
+	ProjectChange  *ProjectChangeDecision `json:"project_change,omitempty"`
 }
 
 type Ledger struct {

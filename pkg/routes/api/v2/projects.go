@@ -202,8 +202,33 @@ func projectsUpdate(ctx context.Context, in *struct {
 	if err := convertToHTML(ctx, &project.Description); err != nil {
 		return nil, translateDomainError(err)
 	}
-	if err := handler.DoUpdate(ctx, project, a); err != nil {
+	capture := healthaudit.ProjectChangeCaptureFrom(ctx)
+	var beforeCommit func(*xorm.Session) error
+	if capture != nil {
+		beforeCommit = func(s *xorm.Session) error {
+			var persisted models.Project
+			found, err := s.ID(in.ID).Cols("id", "owner_id", "parent_project_id", "position").Get(&persisted)
+			if err != nil || !found || persisted.ID != in.ID || persisted.Position < 0.1 {
+				return healthaudit.ErrProjectChangeReceiptUnavailable
+			}
+			parentID := int64(0)
+			if persisted.ParentProjectID != nil {
+				parentID = *persisted.ParentProjectID
+			}
+			return capture.Record(s, a.GetID(), persisted.ID, persisted.OwnerID, parentID)
+		}
+	}
+	if err := handler.DoUpdateWithBeforeCommit(ctx, project, a, beforeCommit); err != nil {
+		if errors.Is(err, healthaudit.ErrProjectChangeReceiptUnavailable) {
+			return nil, huma.Error503ServiceUnavailable("Healthcare mutation receipt unavailable")
+		}
+		if capture != nil && capture.NeedsReconciliation() {
+			return nil, huma.Error409Conflict("Project mutation outcome must be reconciled before retrying")
+		}
 		return nil, translateDomainError(err)
+	}
+	if capture != nil {
+		capture.MarkCommitted()
 	}
 	convertToMarkdown(ctx, &project.Description)
 	return &singleBody[models.Project]{Body: project}, nil

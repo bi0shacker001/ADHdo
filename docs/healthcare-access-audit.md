@@ -94,6 +94,29 @@ blindly: there is no idempotency guarantee. The old PUT /api/v1/projects
 creation route is refused only in healthcare mode. Indirect project creation during onboarding and other project mutations
 remain outside this single-route transaction guarantee.
 
+Ordinary metadata updates of one existing real project via v2 PUT or PATCH
+also use a same-transaction metadata-only receipt (authenticated actor, persisted
+project, owner and parent IDs, PUT/PATCH operation and opaque request ID). The
+outer PATCH and trusted internal PUT correlate to a single receipt; a genuine
+304 no-op has no receipt. Receipt insert failure rolls back project changes and
+pending events. On ambiguous commit or postcommit file audit failure reconcile
+by the existing request ID and current project state before retrying (409;
+X-ADHdo-Reconcile-Before-Retry). No title, description, identifier, payload,
+credential or other user text is copied into the receipt or access ledger.
+
+Healthcare mode refuses v1 project updates, saved-filter pseudo-project edits
+through the project route, archive/unarchive changes that can affect descendant
+projects, reparenting (changes inherited access), and positions that would
+trigger sibling-position healing. The model refuses these before mutation, even
+where the caller would normally have permission. Use a valid finite position at
+least 0.1 for a metadata PUT; normal PATCH preserves the current position. If
+an existing position already requires healing, its PATCH is refused until an
+audited repair is available.
+Ordinary mode retains native reparenting, archiving and positioning behavior.
+Subtree delete/trash/restore/permanent deletion remain refused. This does not
+qualify other project-related settings, shares, background uploads or saved-filter
+routes; those are independent mutation families.
+
 Imports are unavailable in healthcare mode until their bulk transactions and
 background execution have complete audited receipt coverage. The file, CSV
 detect/preview/import, OAuth authorization and credential-based migration

@@ -149,6 +149,48 @@ func auditedTaskCreate(method, route string) bool {
 	return method == http.MethodPost && route == "/api/v2/projects/:project/tasks"
 }
 
+func projectChangeOperation(method, route string) string {
+	if route != "/api/v2/projects/:id" {
+		return ""
+	}
+	switch method {
+	case http.MethodPut:
+		return "put"
+	case http.MethodPatch:
+		return "patch"
+	default:
+		return ""
+	}
+}
+
+// Reuse the outer trusted PATCH context only for the exact internal PUT.
+func captureProjectChange(ctx context.Context, id, operation, route string, projectID int64) (context.Context, *healthaudit.ProjectChangeCapture, bool) {
+	if origin, internal := humabridge.InternalDispatchRoute(ctx); internal {
+		inherited := healthaudit.ProjectChangeCaptureFrom(ctx)
+		if operation != "put" || origin != route || inherited == nil || !inherited.IsPatchFor(projectID) {
+			return ctx, nil, true
+		}
+		return ctx, inherited, false
+	}
+	next, capture := healthaudit.WithProjectChangeCapture(ctx, id, operation, projectID)
+	return next, capture, false
+}
+
+func recordProjectChange(capture *healthaudit.ProjectChangeCapture, status int, method string, event *healthaudit.Event, headers http.Header) error {
+	if capture == nil {
+		return nil
+	}
+	decision := capture.Decision(status == http.StatusNotModified && method == http.MethodPatch)
+	if status >= 200 && status < 300 && decision.Outcome != "committed" {
+		return errors.New("project change commit not confirmed")
+	}
+	event.ProjectChange = &decision
+	if capture.NeedsReconciliation() && status >= 400 {
+		headers.Set("X-ADHdo-Reconcile-Before-Retry", "true")
+	}
+	return nil
+}
+
 func taskChangeOperation(method, route string) string {
 	if method == http.MethodPost && route == "/api/v2/tasks/:task/restore" {
 		return "restore"
@@ -231,7 +273,8 @@ func healthcareAccessAudit(ledger *healthaudit.Ledger) echo.MiddlewareFunc {
 				return c.NoContent(http.StatusServiceUnavailable)
 			}
 			blocked := outsideHealthAccessScope(route) || unqualifiedTaskMutation(c.Request().Method, route) ||
-				(c.Request().Method == http.MethodPut && route == "/api/v1/projects") || unqualifiedImportRoute(c.Request().Method, route)
+				(c.Request().Method == http.MethodPut && route == "/api/v1/projects") ||
+				(c.Request().Method == http.MethodPost && route == "/api/v1/projects/:project") || unqualifiedImportRoute(c.Request().Method, route)
 			// Static UI files carry no application records; all API requests
 			// including permission errors go through this middleware.
 			if !blocked && !strings.HasPrefix(route, "/api/") && !strings.HasPrefix(c.Request().URL.Path, "/api/") {
@@ -257,6 +300,7 @@ func healthcareAccessAudit(ledger *healthaudit.Ledger) echo.MiddlewareFunc {
 				c.SetRequest(c.Request().WithContext(ctx))
 			}
 			var projectCreate *healthaudit.ProjectCreateCapture
+			var projectChange *healthaudit.ProjectChangeCapture
 			var taskCreate *healthaudit.TaskCreateCapture
 			var taskChange *healthaudit.TaskChangeCapture
 			var mutationRequestID string
@@ -273,6 +317,17 @@ func healthcareAccessAudit(ledger *healthaudit.Ledger) echo.MiddlewareFunc {
 				c.SetRequest(c.Request().WithContext(ctx))
 				mutationRequestID = id
 				needsReconciliation = taskCreate.NeedsReconciliation
+			} else if operation := projectChangeOperation(c.Request().Method, route); operation != "" {
+				projectID, _ := strconv.ParseInt(c.Param("id"), 10, 64)
+				var ctx context.Context
+				var invalid bool
+				ctx, projectChange, invalid = captureProjectChange(c.Request().Context(), id, operation, route, projectID)
+				blocked = blocked || invalid
+				c.SetRequest(c.Request().WithContext(ctx))
+				if projectChange != nil {
+					mutationRequestID = projectChange.RequestID()
+					needsReconciliation = projectChange.NeedsReconciliation
+				}
 			} else if operation := taskChangeOperation(c.Request().Method, route); operation != "" {
 				taskID, _ := strconv.ParseInt(c.Param("task"), 10, 64)
 				ctx := c.Request().Context()
@@ -321,6 +376,9 @@ func healthcareAccessAudit(ledger *healthaudit.Ledger) echo.MiddlewareFunc {
 						if taskCreate.NeedsReconciliation() && status >= 400 {
 							r.Header().Set("X-ADHdo-Reconcile-Before-Retry", "true")
 						}
+					}
+					if err := recordProjectChange(projectChange, status, c.Request().Method, &event, r.Header()); err != nil {
+						return err
 					}
 					if taskChange != nil {
 						decision := taskChange.Decision(status == http.StatusNotModified && c.Request().Method == http.MethodPatch)

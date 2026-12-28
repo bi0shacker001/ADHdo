@@ -24,6 +24,7 @@ import (
 	"strings"
 	"time"
 
+	"code.vikunja.io/api/pkg/config"
 	"code.vikunja.io/api/pkg/db"
 	"code.vikunja.io/api/pkg/events"
 	"code.vikunja.io/api/pkg/files"
@@ -1333,6 +1334,10 @@ func UpdateProject(s *xorm.Session, project *Project, auth web.Auth, updateProje
 		return err
 	}
 
+	if err := checkHealthcareProjectUpdate(project, storedProject, updateProjectBackground); err != nil {
+		return err
+	}
+
 	if err := keepAreaVisibility(project, storedProject); err != nil {
 		return err
 	}
@@ -1441,23 +1446,31 @@ func UpdateProject(s *xorm.Session, project *Project, auth web.Auth, updateProje
 		return err
 	}
 
-	// Healing before the write would leave the project at its tiny position and every
-	// further move to the top would trigger another recalculation.
-	if l.Position < 0.1 {
-		err = recalculateProjectPositions(s, auth, l.parentID(), l.ID)
-		if err != nil {
-			return err
-		}
-
-		l, err = GetProjectSimpleByID(s, project.ID)
-		if err != nil {
-			return err
-		}
+	l, err = healUpdatedProjectPosition(s, auth, l)
+	if err != nil {
+		return err
 	}
 
 	*project = *l
 	err = project.ReadOne(s, auth)
 	return
+}
+
+// Healing before the write would leave the project at its tiny position and every
+// further move to the top would trigger another recalculation.
+func healUpdatedProjectPosition(s *xorm.Session, auth web.Auth, project *Project) (*Project, error) {
+	if project.Position < 0.1 {
+		// Refuse at the actual sibling-write boundary, even if the
+		// stored position differs from the previously checked input.
+		if config.HealthcareEnabled.GetBool() {
+			return nil, ErrHealthcareProjectChangeUnavailable{}
+		}
+		if err := recalculateProjectPositions(s, auth, project.parentID(), project.ID); err != nil {
+			return nil, err
+		}
+		return GetProjectSimpleByID(s, project.ID)
+	}
+	return project, nil
 }
 
 // Positions are global, so siblings the doer can only read keep theirs.
@@ -1516,6 +1529,9 @@ func recalculateProjectPositions(s *xorm.Session, a web.Auth, parentProjectID, p
 // @Failure 500 {object} models.Message "Internal error"
 // @Router /projects/{id} [post]
 func (p *Project) Update(s *xorm.Session, a web.Auth) (err error) {
+	if config.HealthcareEnabled.GetBool() && p.ID <= 0 {
+		return ErrHealthcareProjectChangeUnavailable{}
+	}
 	fid := GetSavedFilterIDFromProjectID(p.ID)
 	if fid > 0 {
 		f, err := GetSavedFilterSimpleByID(s, fid)
