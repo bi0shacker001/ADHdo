@@ -18,13 +18,16 @@ package apiv2
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 
+	"code.vikunja.io/api/pkg/healthaudit"
 	"code.vikunja.io/api/pkg/models"
 	"code.vikunja.io/api/pkg/web/handler"
 
 	"github.com/danielgtaylor/huma/v2"
+	"xorm.io/xorm"
 )
 
 // projectListBody is the list-response envelope. models.Project.ReadAll
@@ -156,8 +159,29 @@ func projectsCreate(ctx context.Context, in *struct {
 	if err := convertToHTML(ctx, &in.Body.Description); err != nil {
 		return nil, translateDomainError(err)
 	}
-	if err := handler.DoCreate(ctx, &in.Body, a); err != nil {
+	capture := healthaudit.ProjectCreateCaptureFrom(ctx)
+	var beforeCommit func(*xorm.Session) error
+	if capture != nil {
+		beforeCommit = func(s *xorm.Session) error {
+			// CreateProject assigns the actual persisted ID and owner, and
+			// normalizes the parent to zero for a top-level project.
+			if in.Body.ParentProjectID == nil {
+				return healthaudit.ErrProjectCreateReceiptUnavailable
+			}
+			return capture.Record(s, a.GetID(), in.Body.ID, in.Body.OwnerID, *in.Body.ParentProjectID)
+		}
+	}
+	if err := handler.DoCreateWithBeforeCommit(ctx, &in.Body, a, beforeCommit); err != nil {
+		if errors.Is(err, healthaudit.ErrProjectCreateReceiptUnavailable) {
+			return nil, huma.Error503ServiceUnavailable("Healthcare mutation receipt unavailable")
+		}
+		if capture != nil && capture.NeedsReconciliation() {
+			return nil, huma.Error409Conflict("Project creation outcome must be reconciled before retrying")
+		}
 		return nil, translateDomainError(err)
+	}
+	if capture != nil {
+		capture.MarkCommitted()
 	}
 	convertToMarkdown(ctx, &in.Body.Description)
 	return &singleBody[models.Project]{Body: &in.Body}, nil

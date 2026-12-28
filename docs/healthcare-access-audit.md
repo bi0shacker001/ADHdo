@@ -80,6 +80,21 @@ or validation do not manufacture a receipt or claim rollback. Update/delete/rest
 receipt insert failures roll back the mutation, and a postcommit file audit
 failure refuses sensitive bytes with 409/reconciliation, as for create.
 
+Project creation via POST /api/v2/projects also records the server-assigned
+project ID, owner ID, parent ID (zero for a root), authenticated actor ID and
+opaque request ID in a separate metadata-only receipt table within the same
+database transaction as the project, counter, ancestors, default views and
+backlog. Permission and validation denials have no receipt. Receipt failure rolls
+back the entire create and its pending events. If a commit is ambiguous, or if
+the independent file audit fails after a committed create, the response gives
+409 and the same X-ADHdo-Audit-Request-ID plus
+X-ADHdo-Reconcile-Before-Retry. Refresh the project list first; an authorized
+operator can reconcile the request ID against the receipt table. Do not retry
+blindly: there is no idempotency guarantee. The old PUT /api/v1/projects
+creation route is refused only in healthcare mode. Indirect project creation
+during onboarding/import and other project mutations remain outside this
+single-route transaction guarantee.
+
 Healthcare mode refuses task-writing v1 and unqualified v2 task routes (bulk,
 attachments, comments, relations, personal effort, position, unqualified trash operations,
 permanent deletion, and other task-route variants) rather than permit a bypass

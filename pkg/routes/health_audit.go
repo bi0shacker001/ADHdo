@@ -141,6 +141,10 @@ func auditedTaskCollection(method, route string) bool {
 	}
 }
 
+func auditedProjectCreate(method, route string) bool {
+	return method == http.MethodPost && route == "/api/v2/projects"
+}
+
 func auditedTaskCreate(method, route string) bool {
 	return method == http.MethodPost && route == "/api/v2/projects/:project/tasks"
 }
@@ -215,7 +219,8 @@ func healthcareAccessAudit(ledger *healthaudit.Ledger) echo.MiddlewareFunc {
 			if (route == "/health" || route == "/api/v2/health") && !ledger.Healthy() {
 				return c.NoContent(http.StatusServiceUnavailable)
 			}
-			blocked := outsideHealthAccessScope(route) || unqualifiedTaskMutation(c.Request().Method, route)
+			blocked := outsideHealthAccessScope(route) || unqualifiedTaskMutation(c.Request().Method, route) ||
+				(c.Request().Method == http.MethodPut && route == "/api/v1/projects")
 			// Static UI files carry no application records; all API requests
 			// including permission errors go through this middleware.
 			if !blocked && !strings.HasPrefix(route, "/api/") && !strings.HasPrefix(c.Request().URL.Path, "/api/") {
@@ -240,11 +245,18 @@ func healthcareAccessAudit(ledger *healthaudit.Ledger) echo.MiddlewareFunc {
 				ctx, collection = healthaudit.WithTaskCollectionCapture(c.Request().Context())
 				c.SetRequest(c.Request().WithContext(ctx))
 			}
+			var projectCreate *healthaudit.ProjectCreateCapture
 			var taskCreate *healthaudit.TaskCreateCapture
 			var taskChange *healthaudit.TaskChangeCapture
 			var mutationRequestID string
 			var needsReconciliation func() bool
-			if auditedTaskCreate(c.Request().Method, route) {
+			if auditedProjectCreate(c.Request().Method, route) {
+				var ctx context.Context
+				ctx, projectCreate = healthaudit.WithProjectCreateCapture(c.Request().Context(), id)
+				c.SetRequest(c.Request().WithContext(ctx))
+				mutationRequestID = id
+				needsReconciliation = projectCreate.NeedsReconciliation
+			} else if auditedTaskCreate(c.Request().Method, route) {
 				var ctx context.Context
 				ctx, taskCreate = healthaudit.WithTaskCreateCapture(c.Request().Context(), id)
 				c.SetRequest(c.Request().WithContext(ctx))
@@ -279,6 +291,16 @@ func healthcareAccessAudit(ledger *healthaudit.Ledger) echo.MiddlewareFunc {
 				ResponseWriter: r.ResponseWriter, response: r, needsReconciliation: needsReconciliation, requestID: mutationRequestID,
 				record: func(status int) error {
 					event := healthAccessEvent(c, id, "response_admitted", status)
+					if projectCreate != nil {
+						decision := projectCreate.Decision()
+						if status >= 200 && status < 300 && decision.Outcome != "committed" {
+							return errors.New("project creation commit not confirmed")
+						}
+						event.ProjectCreate = &decision
+						if projectCreate.NeedsReconciliation() && status >= 400 {
+							r.Header().Set("X-ADHdo-Reconcile-Before-Retry", "true")
+						}
+					}
 					if taskCreate != nil {
 						decision := taskCreate.Decision()
 						if status >= 200 && status < 300 && decision.Outcome != "committed" {
