@@ -1,26 +1,25 @@
-name: ADHdo local test image
+name: ADHdo container qualification
 
+# Nonpublishing qualification of the exact event commit. Release publication
+# belongs to the release branches and their separately authorized workflows.
 on:
   push:
     branches:
-      - review/adhdo-integration
-      - review/adhdo-home-quick-add
-      - review/adhdo-self-care-window
-      - review/adhdo-breakdown-estimates
-      - review/adhdo-marvin-preview
-      - review/adhdo-quiet-home
+      - develop
+      - unstable
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
   home-quick-add-browser:
-    if: github.ref_name == 'review/adhdo-home-quick-add' || github.ref_name == 'review/adhdo-quiet-home'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          ref: ${{ github.sha }}
           persist-credentials: false
       - uses: ./.github/actions/setup-go
       - uses: ./.github/actions/setup-frontend
@@ -33,10 +32,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          specs='tests/e2e/task/home-quick-add-details.spec.ts'
-          if test "$GITHUB_REF_NAME" = review/adhdo-quiet-home; then
-            specs="$specs tests/e2e/task/quiet-home.spec.ts tests/e2e/task/task-plan.spec.ts tests/e2e/user/settings/companion.spec.ts"
-          fi
+          specs='tests/e2e/task/home-quick-add-details.spec.ts tests/e2e/task/quiet-home.spec.ts tests/e2e/task/task-plan.spec.ts tests/e2e/user/settings/companion.spec.ts'
           go tool mage test:e2e "$specs" 2>&1 | tee "$RUNNER_TEMP/adhdo-home-e2e.log"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
@@ -51,6 +47,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          ref: ${{ github.sha }}
           persist-credentials: false
       - uses: ./.github/actions/setup-go
       - uses: ./.github/actions/setup-frontend
@@ -78,20 +75,17 @@ jobs:
       - name: Check generated API client
         run: git diff --exit-code -- frontend/src/client/generated
       - name: Build local test image
-        if: github.ref_name == 'review/adhdo-integration' || github.ref_name == 'review/adhdo-home-quick-add' || github.ref_name == 'review/adhdo-quiet-home'
-        run: docker build --tag "adhdo-review:$GITHUB_SHA" .
-      - name: Save image for local Docker
-        if: github.ref_name == 'review/adhdo-integration' || github.ref_name == 'review/adhdo-home-quick-add' || github.ref_name == 'review/adhdo-quiet-home'
-        run: docker save "adhdo-review:$GITHUB_SHA" | gzip -1 > adhdo-image.tar.gz
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        if: github.ref_name == 'review/adhdo-integration' || github.ref_name == 'review/adhdo-home-quick-add' || github.ref_name == 'review/adhdo-quiet-home'
-        with:
-          name: adhdo-image-${{ github.sha }}
-          path: adhdo-image.tar.gz
-          retention-days: 3
-      - name: Smoke test the hosted image
-        if: github.ref_name == 'review/adhdo-integration' || github.ref_name == 'review/adhdo-home-quick-add' || github.ref_name == 'review/adhdo-quiet-home'
         run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          docker build --tag "adhdo-qualification:$GITHUB_SHA" .
+      - name: Smoke test the hosted image
+        run: |
+          cleanup() {
+            docker logs adhdo-ci || true
+            docker rm -f adhdo-ci || true
+            docker volume rm adhdo-ci-data || true
+          }
+          trap cleanup EXIT
           docker volume create adhdo-ci-data
           docker run --detach --name adhdo-ci --publish 127.0.0.1:3456:3456 \
             --mount type=volume,source=adhdo-ci-data,target=/db \
@@ -99,7 +93,15 @@ jobs:
             --env VIKUNJA_DATABASE_TYPE=sqlite \
             --env VIKUNJA_FILES_BASEPATH=/db/files \
             --env VIKUNJA_SERVICE_ENABLEREGISTRATION=true \
-            "adhdo-review:$GITHUB_SHA"
-          trap 'docker logs adhdo-ci; docker rm -f adhdo-ci; docker volume rm adhdo-ci-data' EXIT
+            "adhdo-qualification:$GITHUB_SHA"
           curl --fail --retry 30 --retry-all-errors --retry-delay 2 http://127.0.0.1:3456/api/v1/info
           python3 .github/adhdo-http-smoke.py http://127.0.0.1:3456/
+      - name: Save qualified image
+        run: |
+          set -o pipefail
+          docker save "adhdo-qualification:$GITHUB_SHA" | gzip -1 > adhdo-image.tar.gz
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: adhdo-image-${{ github.sha }}
+          path: adhdo-image.tar.gz
+          retention-days: 3
