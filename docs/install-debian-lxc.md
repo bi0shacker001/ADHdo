@@ -20,17 +20,38 @@ lxc.mount.entry: /dev/net/tun dev/net/tun none bind,create=file
 
 ## 2. Add the ADHdo repository and install
 
-Open the container's console (or `pct enter <container id>` on the host) and run, as root:
+Open the container's console (or `pct enter <container id>` on the host) and run, as root. Use the signed APT repository once the release signing key has been configured and a signed release published.
 
-```
+Obtain the expected signing-key fingerprint from the release administrator through an independently trusted channel before you download the public key. Do not use the repository itself as the only source of that fingerprint.
+
+```sh
 apt update
-apt install -y ca-certificates curl
-echo "deb [trusted=yes] https://bi0shacker001.github.io/ADHdo unstable main" > /etc/apt/sources.list.d/adhdo.list
-apt update
-apt install -y adhdo
+apt install -y ca-certificates curl gnupg
+keyfile=$(mktemp)
+curl -fsSL https://bi0shacker001.github.io/ADHdo/adhdo.asc -o "$keyfile" &&
+  gpg --show-keys --with-fingerprint "$keyfile"
 ```
 
-`trusted=yes` is there because the repository isn't signed yet. Downloads still come over HTTPS from GitHub. Once the repository is signed, the line changes to the one at the end of this guide.
+Compare the entire fingerprint to the trusted value. If it matches, install the key and package:
+
+```sh
+install -d -m 0755 /etc/apt/keyrings
+install -m 0644 "$keyfile" /etc/apt/keyrings/adhdo.asc
+rm "$keyfile"
+echo "deb [signed-by=/etc/apt/keyrings/adhdo.asc] https://bi0shacker001.github.io/ADHdo unstable main" > /etc/apt/sources.list.d/adhdo.list
+apt-get -o APT::Update::Error-Mode=any update && apt install -y adhdo
+```
+
+If the public key or signed repository metadata is unavailable, or APT rejects the signature, stop. Do not bypass APT's signature verification.
+
+For an authorized build artifact instead, obtain the exact `.deb` and its SHA-256 checksum from a trusted CI release record, and verify the checksum before installing it. If the provenance or checksum cannot be established, do not install it.
+
+```sh
+# Substitute the exact package filename from the trusted checksum record.
+sha256sum --check adhdo.sha256 && apt install ./adhdo_VERSION_amd64.deb
+```
+
+Use a directory containing only the exact package named by the checksum record. A standalone package does not enable automatic APT upgrades; do not configure an unsigned repository to get them.
 
 ## 3. First run
 
@@ -112,13 +133,3 @@ systemctl start adhdo
 ## Remove
 
 `apt remove adhdo` stops ADHdo and removes the program. Your tasks in `/var/lib/adhdo` and your settings stay. `apt purge adhdo` also removes the settings and the login secret, but still leaves `/var/lib/adhdo`; delete that folder yourself if you want the tasks gone.
-
-## When the repository is signed
-
-If `https://bi0shacker001.github.io/ADHdo/adhdo.asc` exists, the repository is signed. Switch to the signed line:
-
-```
-curl -fsSL https://bi0shacker001.github.io/ADHdo/adhdo.asc -o /etc/apt/keyrings/adhdo.asc
-echo "deb [signed-by=/etc/apt/keyrings/adhdo.asc] https://bi0shacker001.github.io/ADHdo unstable main" > /etc/apt/sources.list.d/adhdo.list
-apt update
-```

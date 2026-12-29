@@ -179,9 +179,15 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
-    env:
-      HAS_SIGNING_KEY: ${{ secrets.ADHDO_APT_SIGNING_KEY != '' }}
     steps:
+      - name: Require the configured repository signing key
+        env:
+          SIGNING_KEY: ${{ secrets.ADHDO_APT_SIGNING_KEY }}
+        run: |
+          if [ -z "${SIGNING_KEY:-}" ]; then
+            echo "::error::ADHDO_APT_SIGNING_KEY is required to publish the APT repository."
+            exit 1
+          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.frontend.outputs.sha }}
@@ -211,11 +217,10 @@ jobs:
           touch .nojekyll
           cat dists/unstable/main/binary-amd64/Packages
       - name: Sign the repository
-        # Signing turns on once an ADHDO_APT_SIGNING_KEY secret (an armored,
-        # passphrase-free private key) exists. Until then the repo is unsigned.
+        # The configured armored, passphrase-free key is supplied only to
+        # this publish job. Publishing unsigned repositories is not supported.
         env:
           SIGNING_KEY: ${{ secrets.ADHDO_APT_SIGNING_KEY }}
-        if: ${{ env.HAS_SIGNING_KEY == 'true' }}
         working-directory: site
         run: |
           export GNUPGHOME="$RUNNER_TEMP/gnupg"
@@ -224,6 +229,9 @@ jobs:
           gpg --batch --yes --armor --detach-sign -o dists/unstable/Release.gpg dists/unstable/Release
           gpg --batch --yes --clearsign -o dists/unstable/InRelease dists/unstable/Release
           gpg --batch --armor --export > adhdo.asc
+          test -s adhdo.asc
+          gpg --batch --verify dists/unstable/Release.gpg dists/unstable/Release
+          gpg --batch --verify dists/unstable/InRelease
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
