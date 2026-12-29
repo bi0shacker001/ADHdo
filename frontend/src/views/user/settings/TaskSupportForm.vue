@@ -106,11 +106,11 @@
 </template>
 
 <script setup lang="ts">
-import {computed, onBeforeMount, ref} from 'vue'
+import {computed, ref, watch} from 'vue'
 import {useI18n} from 'vue-i18n'
 import XButton from '@/components/input/Button.vue'
 import {useUpdateFrontendSettingsMutation, type AccountIdentity} from '@/client/queries/account'
-import {normalizeTaskSupport, type TaskSupportProfile} from '@/helpers/taskSupport'
+import {normalizeTaskSupport, rebaseTaskSupportDraft, type TaskSupportProfile} from '@/helpers/taskSupport'
 
 const props = defineProps<{
 	identity: AccountIdentity
@@ -119,20 +119,35 @@ const props = defineProps<{
 
 const {t} = useI18n()
 const questions = ['starting', 'organizing', 'estimating'] as const
-// The form is re-keyed on account change and seeds its draft only once.
-const draft = ref(normalizeTaskSupport(null))
-onBeforeMount(() => {
-	draft.value = normalizeTaskSupport(props.initialProfile)
-})
+// The form is re-keyed on account change. For a refresh of the same
+// account, retain locally edited choices and update untouched fields.
+let baseline = normalizeTaskSupport(null)
+const draft = ref({...baseline})
 const hasSavedProfile = computed(() => props.initialProfile != null)
 const status = ref('')
 const {mutate, isPending} = useUpdateFrontendSettingsMutation()
 
+watch(() => [props.initialProfile, isPending.value] as const, ([input, pending]) => {
+	// The account mutation temporarily publishes optimistic settings and may
+	// roll them back. Do not mistake either intermediate state for a refresh.
+	if (pending) return
+	const refreshed = normalizeTaskSupport(input)
+	draft.value = rebaseTaskSupportDraft(baseline, draft.value, refreshed)
+	baseline = refreshed
+}, {immediate: true})
+
+function adoptSavedProfile(profile: TaskSupportProfile) {
+	baseline = profile
+	draft.value = {...profile}
+}
+
 function save() {
 	if (isPending.value) return
 	status.value = ''
-	mutate({...props.identity, frontendSettings: {task_support: normalizeTaskSupport(draft.value)}}, {
+	const submitted = normalizeTaskSupport(draft.value)
+	mutate({...props.identity, frontendSettings: {task_support: submitted}}, {
 		onSuccess: () => {
+			adoptSavedProfile(submitted)
 			status.value = t('taskSupport.saved')
 		},
 	})
@@ -144,7 +159,7 @@ function reset() {
 	// JSON merge patch removes only this settings key (including answers).
 	mutate({...props.identity, frontendSettings: {task_support: null}}, {
 		onSuccess: () => {
-			draft.value = normalizeTaskSupport(null)
+			adoptSavedProfile(normalizeTaskSupport(null))
 			status.value = t('taskSupport.cleared')
 		},
 	})

@@ -30,6 +30,27 @@ export function normalizeTaskSupport(input: unknown): TaskSupportProfile {
 	}
 }
 
+// Keep choices the user edited, while incorporating the latest account data
+// for fields they left untouched. A refresh is never itself a settings write.
+export function rebaseTaskSupportDraft(
+	previous: TaskSupportProfile,
+	draft: TaskSupportProfile,
+	refreshed: TaskSupportProfile,
+): TaskSupportProfile {
+	function keepEdit<T>(before: T, edited: T, latest: T): T {
+		return before === edited ? latest : edited
+	}
+
+	return {
+		version: 1,
+		starting: keepEdit(previous.starting, draft.starting, refreshed.starting),
+		organizing: keepEdit(previous.organizing, draft.organizing, refreshed.organizing),
+		estimating: keepEdit(previous.estimating, draft.estimating, refreshed.estimating),
+		presentation: keepEdit(previous.presentation, draft.presentation, refreshed.presentation),
+		show_effort: keepEdit(previous.show_effort, draft.show_effort, refreshed.show_effort),
+	}
+}
+
 // Preserve server ordering and task identity. Only select which rows to display.
 export function presentedTasks<T>(selected: readonly T[], profile: TaskSupportProfile): readonly T[] {
 	return profile.presentation === 'checklist' ? selected : selected.slice(0, 1)
