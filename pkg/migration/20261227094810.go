@@ -18,12 +18,13 @@ package migration
 
 import (
 	"errors"
-	"src.techknowlogick.com/xormigrate"
 	"time"
+
+	"src.techknowlogick.com/xormigrate"
 	"xorm.io/xorm"
 )
 
-type healthcare_task_change_receipts20261227094810 struct {
+type healthcareTaskChangeReceipts20261227094810 struct {
 	RequestID  string    `xorm:"varchar(32) not null pk"`
 	ActorID    int64     `xorm:"bigint not null"`
 	TaskID     int64     `xorm:"bigint not null"`
@@ -32,7 +33,7 @@ type healthcare_task_change_receipts20261227094810 struct {
 	RecordedAt time.Time `xorm:"not null"`
 }
 
-func (healthcare_task_change_receipts20261227094810) TableName() string {
+func (healthcareTaskChangeReceipts20261227094810) TableName() string {
 	return "healthcare_task_change_receipts"
 }
 
@@ -41,17 +42,17 @@ func init() {
 		ID:          "20261227094810",
 		Description: "Record single task update and delete receipts in their transactions",
 		Migrate: func(tx *xorm.Engine) error {
-			return tx.Sync(healthcare_task_change_receipts20261227094810{}) //nolint:forbidigo // new table only
+			return tx.Sync(healthcareTaskChangeReceipts20261227094810{}) //nolint:forbidigo // new table only
 		},
 		Rollback: func(tx *xorm.Engine) error {
-			n, err := tx.Count(healthcare_task_change_receipts20261227094810{})
+			n, err := tx.Count(healthcareTaskChangeReceipts20261227094810{})
 			if err != nil {
 				return err
 			}
 			if n != 0 {
 				return errors.New("refusing to remove nonempty healthcare task change receipts")
 			}
-			return tx.DropTables(healthcare_task_change_receipts20261227094810{})
+			return tx.DropTables(healthcareTaskChangeReceipts20261227094810{})
 		},
 	})
 }

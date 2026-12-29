@@ -262,7 +262,7 @@ func unqualifiedTaskMutation(method, route string) bool {
 	default:
 		return false
 	}
-	if !(strings.HasPrefix(route, "/api/v1/") || strings.HasPrefix(route, "/api/v2/")) {
+	if !strings.HasPrefix(route, "/api/v1/") && !strings.HasPrefix(route, "/api/v2/") {
 		return false
 	}
 	if auditedTaskCreate(method, route) || taskChangeOperation(method, route) != "" {
@@ -307,6 +307,149 @@ func unqualifiedImportRoute(method, route string) bool {
 	return method != http.MethodGet || len(parts) != 6 || parts[5] != "status"
 }
 
+// Each request keeps its own captures and reconciliation state.
+type healthcareRequestCaptures struct {
+	collection          *healthaudit.TaskCollectionCapture
+	userSettings        *healthaudit.UserSettingsCapture
+	projectCreate       *healthaudit.ProjectCreateCapture
+	projectChange       *healthaudit.ProjectChangeCapture
+	taskCreate          *healthaudit.TaskCreateCapture
+	taskChange          *healthaudit.TaskChangeCapture
+	mutationRequestID   string
+	needsReconciliation func() bool
+	blocked             bool
+}
+
+func captureHealthcareRequest(c *echo.Context, id, route string, blocked bool) healthcareRequestCaptures {
+	var collection *healthaudit.TaskCollectionCapture
+	if auditedTaskCollection(c.Request().Method, route) {
+		var ctx context.Context
+		ctx, collection = healthaudit.WithTaskCollectionCapture(c.Request().Context())
+		c.SetRequest(c.Request().WithContext(ctx))
+	}
+	var userSettings *healthaudit.UserSettingsCapture
+	var projectCreate *healthaudit.ProjectCreateCapture
+	var projectChange *healthaudit.ProjectChangeCapture
+	var taskCreate *healthaudit.TaskCreateCapture
+	var taskChange *healthaudit.TaskChangeCapture
+	var mutationRequestID string
+	var needsReconciliation func() bool
+	if auditedProjectCreate(c.Request().Method, route) {
+		var ctx context.Context
+		ctx, projectCreate = healthaudit.WithProjectCreateCapture(c.Request().Context(), id)
+		c.SetRequest(c.Request().WithContext(ctx))
+		mutationRequestID = id
+		needsReconciliation = projectCreate.NeedsReconciliation
+	} else if auditedTaskCreate(c.Request().Method, route) {
+		var ctx context.Context
+		ctx, taskCreate = healthaudit.WithTaskCreateCapture(c.Request().Context(), id)
+		c.SetRequest(c.Request().WithContext(ctx))
+		mutationRequestID = id
+		needsReconciliation = taskCreate.NeedsReconciliation
+	} else if operation := projectChangeOperation(c.Request().Method, route); operation != "" {
+		projectID, _ := strconv.ParseInt(c.Param("id"), 10, 64)
+		var ctx context.Context
+		var invalid bool
+		ctx, projectChange, invalid = captureProjectChange(c.Request().Context(), id, operation, route, projectID)
+		blocked = blocked || invalid
+		c.SetRequest(c.Request().WithContext(ctx))
+		if projectChange != nil {
+			mutationRequestID = projectChange.RequestID()
+			needsReconciliation = projectChange.NeedsReconciliation
+		}
+	} else if operation := userSettingsOperation(c.Request().Method, route); operation != "" {
+		var ctx context.Context
+		var invalid bool
+		ctx, userSettings, invalid = captureUserSettings(c.Request().Context(), id, operation, route)
+		blocked = blocked || invalid
+		c.SetRequest(c.Request().WithContext(ctx))
+		if userSettings != nil {
+			mutationRequestID = userSettings.RequestID()
+			needsReconciliation = userSettings.NeedsReconciliation
+		}
+	} else if operation := taskChangeOperation(c.Request().Method, route); operation != "" {
+		taskID, _ := strconv.ParseInt(c.Param("task"), 10, 64)
+		ctx := c.Request().Context()
+		if origin, internal := humabridge.InternalDispatchRoute(ctx); internal {
+			// This marker is a private server-side context value,
+			// not a request header. A genuine PATCH's internal PUT
+			// must inherit the matching outer receipt context.
+			inherited := healthaudit.TaskChangeCaptureFrom(ctx)
+			if operation != "put" || origin != route || inherited == nil || !inherited.IsPatchFor(taskID) {
+				blocked = true
+			} else {
+				taskChange = inherited
+			}
+		} else {
+			ctx, taskChange = healthaudit.WithTaskChangeCapture(ctx, id, operation, taskID)
+			c.SetRequest(c.Request().WithContext(ctx))
+		}
+		if taskChange != nil {
+			mutationRequestID = taskChange.RequestID()
+			needsReconciliation = taskChange.NeedsReconciliation
+		}
+	}
+	return healthcareRequestCaptures{
+		collection: collection, userSettings: userSettings,
+		projectCreate: projectCreate, projectChange: projectChange,
+		taskCreate: taskCreate, taskChange: taskChange,
+		mutationRequestID: mutationRequestID, needsReconciliation: needsReconciliation, blocked: blocked,
+	}
+}
+
+func (captures healthcareRequestCaptures) recordResponse(c *echo.Context, id string, status int, r *echo.Response, ledger *healthaudit.Ledger) error {
+	collection, userSettings := captures.collection, captures.userSettings
+	projectCreate, projectChange := captures.projectCreate, captures.projectChange
+	taskCreate, taskChange := captures.taskCreate, captures.taskChange
+	event := healthAccessEvent(c, id, "response_admitted", status)
+	if projectCreate != nil {
+		decision := projectCreate.Decision()
+		if status >= 200 && status < 300 && decision.Outcome != "committed" {
+			return errors.New("project creation commit not confirmed")
+		}
+		event.ProjectCreate = &decision
+		if projectCreate.NeedsReconciliation() && status >= 400 {
+			r.Header().Set("X-ADHdo-Reconcile-Before-Retry", "true")
+		}
+	}
+	if taskCreate != nil {
+		decision := taskCreate.Decision()
+		if status >= 200 && status < 300 && decision.Outcome != "committed" {
+			return errors.New("task creation commit not confirmed")
+		}
+		event.TaskCreate = &decision
+		if taskCreate.NeedsReconciliation() && status >= 400 {
+			r.Header().Set("X-ADHdo-Reconcile-Before-Retry", "true")
+		}
+	}
+	if err := recordUserSettings(userSettings, status, c.Request().Method, &event, r.Header()); err != nil {
+		return err
+	}
+	if err := recordProjectChange(projectChange, status, c.Request().Method, &event, r.Header()); err != nil {
+		return err
+	}
+	if taskChange != nil {
+		decision := taskChange.Decision(status == http.StatusNotModified && c.Request().Method == http.MethodPatch)
+		if status >= 200 && status < 300 && decision.Outcome != "committed" {
+			return errors.New("task change commit not confirmed")
+		}
+		event.TaskChange = &decision
+		if taskChange.NeedsReconciliation() && status >= 400 {
+			r.Header().Set("X-ADHdo-Reconcile-Before-Retry", "true")
+		}
+	}
+	if collection != nil && status >= 200 && status < 300 {
+		// No claim or sensitive response if the typed handler
+		// did not record the actual admitted collection.
+		result, err := collection.Result()
+		if err != nil {
+			return err
+		}
+		event.TaskCollection = result
+	}
+	return ledger.Append(event)
+}
+
 func healthcareAccessAudit(ledger *healthaudit.Ledger) echo.MiddlewareFunc {
 	return func(next echo.HandlerFunc) echo.HandlerFunc {
 		return func(c *echo.Context) error {
@@ -335,130 +478,17 @@ func healthcareAccessAudit(ledger *healthaudit.Ledger) echo.MiddlewareFunc {
 			if err != nil || r.Committed {
 				return c.NoContent(http.StatusServiceUnavailable)
 			}
-			var collection *healthaudit.TaskCollectionCapture
-			if auditedTaskCollection(c.Request().Method, route) {
-				var ctx context.Context
-				ctx, collection = healthaudit.WithTaskCollectionCapture(c.Request().Context())
-				c.SetRequest(c.Request().WithContext(ctx))
-			}
-			var userSettings *healthaudit.UserSettingsCapture
-			var projectCreate *healthaudit.ProjectCreateCapture
-			var projectChange *healthaudit.ProjectChangeCapture
-			var taskCreate *healthaudit.TaskCreateCapture
-			var taskChange *healthaudit.TaskChangeCapture
-			var mutationRequestID string
-			var needsReconciliation func() bool
-			if auditedProjectCreate(c.Request().Method, route) {
-				var ctx context.Context
-				ctx, projectCreate = healthaudit.WithProjectCreateCapture(c.Request().Context(), id)
-				c.SetRequest(c.Request().WithContext(ctx))
-				mutationRequestID = id
-				needsReconciliation = projectCreate.NeedsReconciliation
-			} else if auditedTaskCreate(c.Request().Method, route) {
-				var ctx context.Context
-				ctx, taskCreate = healthaudit.WithTaskCreateCapture(c.Request().Context(), id)
-				c.SetRequest(c.Request().WithContext(ctx))
-				mutationRequestID = id
-				needsReconciliation = taskCreate.NeedsReconciliation
-			} else if operation := projectChangeOperation(c.Request().Method, route); operation != "" {
-				projectID, _ := strconv.ParseInt(c.Param("id"), 10, 64)
-				var ctx context.Context
-				var invalid bool
-				ctx, projectChange, invalid = captureProjectChange(c.Request().Context(), id, operation, route, projectID)
-				blocked = blocked || invalid
-				c.SetRequest(c.Request().WithContext(ctx))
-				if projectChange != nil {
-					mutationRequestID = projectChange.RequestID()
-					needsReconciliation = projectChange.NeedsReconciliation
-				}
-			} else if operation := userSettingsOperation(c.Request().Method, route); operation != "" {
-				var ctx context.Context
-				var invalid bool
-				ctx, userSettings, invalid = captureUserSettings(c.Request().Context(), id, operation, route)
-				blocked = blocked || invalid
-				c.SetRequest(c.Request().WithContext(ctx))
-				if userSettings != nil {
-					mutationRequestID = userSettings.RequestID()
-					needsReconciliation = userSettings.NeedsReconciliation
-				}
-			} else if operation := taskChangeOperation(c.Request().Method, route); operation != "" {
-				taskID, _ := strconv.ParseInt(c.Param("task"), 10, 64)
-				ctx := c.Request().Context()
-				if origin, internal := humabridge.InternalDispatchRoute(ctx); internal {
-					// This marker is a private server-side context value,
-					// not a request header. A genuine PATCH's internal PUT
-					// must inherit the matching outer receipt context.
-					inherited := healthaudit.TaskChangeCaptureFrom(ctx)
-					if operation != "put" || origin != route || inherited == nil || !inherited.IsPatchFor(taskID) {
-						blocked = true
-					} else {
-						taskChange = inherited
-					}
-				} else {
-					ctx, taskChange = healthaudit.WithTaskChangeCapture(ctx, id, operation, taskID)
-					c.SetRequest(c.Request().WithContext(ctx))
-				}
-				if taskChange != nil {
-					mutationRequestID = taskChange.RequestID()
-					needsReconciliation = taskChange.NeedsReconciliation
-				}
-			}
-			if mutationRequestID != "" {
-				r.Header().Set("X-ADHdo-Audit-Request-ID", mutationRequestID)
+			captures := captureHealthcareRequest(c, id, route, blocked)
+			if captures.mutationRequestID != "" {
+				r.Header().Set("X-ADHdo-Audit-Request-ID", captures.mutationRequestID)
 			}
 			r.ResponseWriter = &healthResponseWriter{
-				ResponseWriter: r.ResponseWriter, response: r, needsReconciliation: needsReconciliation, requestID: mutationRequestID,
+				ResponseWriter: r.ResponseWriter, response: r, needsReconciliation: captures.needsReconciliation, requestID: captures.mutationRequestID,
 				record: func(status int) error {
-					event := healthAccessEvent(c, id, "response_admitted", status)
-					if projectCreate != nil {
-						decision := projectCreate.Decision()
-						if status >= 200 && status < 300 && decision.Outcome != "committed" {
-							return errors.New("project creation commit not confirmed")
-						}
-						event.ProjectCreate = &decision
-						if projectCreate.NeedsReconciliation() && status >= 400 {
-							r.Header().Set("X-ADHdo-Reconcile-Before-Retry", "true")
-						}
-					}
-					if taskCreate != nil {
-						decision := taskCreate.Decision()
-						if status >= 200 && status < 300 && decision.Outcome != "committed" {
-							return errors.New("task creation commit not confirmed")
-						}
-						event.TaskCreate = &decision
-						if taskCreate.NeedsReconciliation() && status >= 400 {
-							r.Header().Set("X-ADHdo-Reconcile-Before-Retry", "true")
-						}
-					}
-					if err := recordUserSettings(userSettings, status, c.Request().Method, &event, r.Header()); err != nil {
-						return err
-					}
-					if err := recordProjectChange(projectChange, status, c.Request().Method, &event, r.Header()); err != nil {
-						return err
-					}
-					if taskChange != nil {
-						decision := taskChange.Decision(status == http.StatusNotModified && c.Request().Method == http.MethodPatch)
-						if status >= 200 && status < 300 && decision.Outcome != "committed" {
-							return errors.New("task change commit not confirmed")
-						}
-						event.TaskChange = &decision
-						if taskChange.NeedsReconciliation() && status >= 400 {
-							r.Header().Set("X-ADHdo-Reconcile-Before-Retry", "true")
-						}
-					}
-					if collection != nil && status >= 200 && status < 300 {
-						// No claim or sensitive response if the typed handler
-						// did not record the actual admitted collection.
-						result, err := collection.Result()
-						if err != nil {
-							return err
-						}
-						event.TaskCollection = result
-					}
-					return ledger.Append(event)
+					return captures.recordResponse(c, id, status, r, ledger)
 				},
 			}
-			if blocked {
+			if captures.blocked {
 				return c.NoContent(http.StatusForbidden)
 			}
 			err = next(c)

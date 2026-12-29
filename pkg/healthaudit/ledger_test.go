@@ -13,7 +13,7 @@ func TestLedgerRejectsMissingAndInsecureFiles(t *testing.T) {
 	if _, err := Open(path); err == nil {
 		t.Fatal("missing file accepted")
 	}
-	if err := os.WriteFile(path, nil, 0644); err != nil {
+	if err := os.WriteFile(path, nil, 0644); err != nil { // #nosec G306 -- Deliberately insecure synthetic fixture must be rejected.
 		t.Fatal(err)
 	}
 	if _, err := Open(path); err == nil {

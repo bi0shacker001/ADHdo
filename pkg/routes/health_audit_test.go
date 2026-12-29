@@ -1,17 +1,18 @@
 package routes
 
 import (
-	"code.vikunja.io/api/pkg/config"
-	"code.vikunja.io/api/pkg/healthaudit"
-	"code.vikunja.io/api/pkg/log"
 	"errors"
-	"github.com/labstack/echo/v5"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"code.vikunja.io/api/pkg/config"
+	"code.vikunja.io/api/pkg/healthaudit"
+	"code.vikunja.io/api/pkg/log"
+	"github.com/labstack/echo/v5"
 )
 
 func TestHealthResponseSuppressesSensitiveBodyWhenAuditFails(t *testing.T) {
