@@ -200,10 +200,17 @@ watch(budget, value => {
 	draftBudget.value = value
 }, {immediate: true})
 const everyWeekday = ref(false)
+// The local link-share budget and unsaved controls belong to the session
+// that created them, even when Home remains mounted through an account switch.
+watch([() => authStore.session?.id, () => authStore.session?.type], () => {
+	localBudget.value = null
+	draftBudget.value = budget.value
+	everyWeekday.value = false
+}, {flush: 'sync'})
 const weekdayName = computed(() => formatDate(now.value, 'dddd'))
 
 const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone
-const {data: plan, error, isFetching} = useQuery(() => ({...taskPlanQuery(budget.value, timezone), refetchInterval: 60_000}))
+const {data: plan, error, isFetching} = useQuery(() => ({...taskPlanQuery(budget.value, timezone, authStore.session), refetchInterval: 60_000}))
 const update = useUpdateTaskMutation()
 const addAssignee = useAddTaskAssigneeMutation()
 const projectList = useProjects()

@@ -1,5 +1,6 @@
 import {queryOptions} from '@tanstack/vue-query'
 import {taskPlanRead, type Task} from '@/client/generated'
+import type {AccountIdentity} from './account'
 
 export type PlanningTask = Task & {
 	effort?: number | null
@@ -31,11 +32,14 @@ interface TaskPlan {
 
 export const taskPlanKey = ['task-plan'] as const
 
-export function taskPlanQuery(budget: number | null, timezone: string) {
+export function taskPlanQuery(budget: number | null, timezone: string, identity: AccountIdentity | null) {
 	return queryOptions({
-		queryKey: [...taskPlanKey, budget, timezone],
-		enabled: budget !== null,
+		// A still-mounted plan must not retain another session's data, even
+		// when the new session has the same budget and timezone.
+		queryKey: [...taskPlanKey, identity?.type ?? null, identity?.id ?? null, budget, timezone],
+		enabled: budget !== null && identity !== null,
 		queryFn: async ({signal}) => {
+			if (identity === null) throw new Error('A task plan requires an account or link-share session.')
 			if (budget === null) throw new Error('Set an effort budget before requesting a task plan.')
 			const {data} = await taskPlanRead({query: {budget, timezone}, signal})
 			return data as TaskPlan
