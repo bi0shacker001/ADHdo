@@ -89,6 +89,7 @@ jobs:
     needs:
       - api-build
     strategy:
+      fail-fast: false
       matrix:
         db:
           - sqlite
@@ -97,14 +98,14 @@ jobs:
           - mysql
     services:
       migration-smoke-db-mariadb:
-        image: ${{ matrix.db == 'mariadb' && 'public.ecr.aws/docker/library/mariadb:12@sha256:f54db0cb3ccfe9431aba6d08c65a1763c499789b116b4cb651dd7fcf325965b3' || '' }}
+        image: ${{ matrix.db == 'mariadb' && 'docker.io/library/mariadb:12@sha256:f54db0cb3ccfe9431aba6d08c65a1763c499789b116b4cb651dd7fcf325965b3' || '' }}
         env:
           MYSQL_ROOT_PASSWORD: vikunjatest
           MYSQL_DATABASE: vikunjatest
         ports:
           - 3306:3306
       migration-smoke-db-mysql:
-        image: ${{ matrix.db == 'mysql' && 'public.ecr.aws/docker/library/mysql:8@sha256:da906917ca4ace3ba55538b7c2ee97a9bc865ef14a4b6920b021f0249d603f3d' || '' }}
+        image: ${{ matrix.db == 'mysql' && 'docker.io/library/mysql:8@sha256:da906917ca4ace3ba55538b7c2ee97a9bc865ef14a4b6920b021f0249d603f3d' || '' }}
         env:
           MYSQL_ROOT_PASSWORD: vikunjatest
           MYSQL_DATABASE: vikunjatest
@@ -166,6 +167,7 @@ jobs:
   test-api:
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
         db:
           - sqlite-in-memory
@@ -179,7 +181,7 @@ jobs:
           - web
     services:
       db-mariadb:
-        image: ${{ matrix.db == 'mariadb' && 'public.ecr.aws/docker/library/mariadb:12@sha256:5b6a1eac15b85b981a61afb89aea2a22bf76b5f58809d05f0bcc13ab6ec44cb8' || '' }}
+        image: ${{ matrix.db == 'mariadb' && 'docker.io/library/mariadb:12@sha256:5b6a1eac15b85b981a61afb89aea2a22bf76b5f58809d05f0bcc13ab6ec44cb8' || '' }}
         env:
           MYSQL_ROOT_PASSWORD: vikunjatest
           MYSQL_DATABASE: vikunjatest
@@ -187,7 +189,7 @@ jobs:
           - 3306:3306
         options: --tmpfs /var/lib/mysql:rw
       db-mysql:
-        image: ${{ matrix.db == 'mysql' && 'public.ecr.aws/docker/library/mysql:8@sha256:da906917ca4ace3ba55538b7c2ee97a9bc865ef14a4b6920b021f0249d603f3d' || '' }}
+        image: ${{ matrix.db == 'mysql' && 'docker.io/library/mysql:8@sha256:da906917ca4ace3ba55538b7c2ee97a9bc865ef14a4b6920b021f0249d603f3d' || '' }}
         env:
           MYSQL_ROOT_PASSWORD: vikunjatest
           MYSQL_DATABASE: vikunjatest
