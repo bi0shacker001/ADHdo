@@ -78,6 +78,14 @@ jobs:
         run: |
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           docker build --tag "adhdo-qualification:$GITHUB_SHA" .
+      - name: Check startup with the default local files directory
+        run: |
+          trap 'docker logs adhdo-ci-default || true; docker rm -f adhdo-ci-default || true' EXIT
+          docker run --detach --name adhdo-ci-default --publish 127.0.0.1:3456:3456 \
+            --env VIKUNJA_SERVICE_PUBLICURL=http://127.0.0.1:3456/ \
+            --env VIKUNJA_DATABASE_TYPE=sqlite \
+            "adhdo-qualification:$GITHUB_SHA"
+          curl --fail --retry 30 --retry-all-errors --retry-delay 2 http://127.0.0.1:3456/api/v1/info
       - name: Smoke test the hosted image
         run: |
           cleanup() {

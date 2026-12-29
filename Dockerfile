@@ -31,6 +31,7 @@ RUN export PATH=$PATH:$GOPATH/bin && \
     (cd build && mage release:xgo vikunja "${TARGETOS}/${TARGETARCH}/${TARGETVARIANT}")
 
 RUN mkdir -p /tmp /db && chmod 1777 /tmp
+RUN mkdir -m 0700 /files
 
 #  ┬─┐┬ ┐┌┐┐┌┐┐┬─┐┬─┐
 #  │┬┘│ │││││││├─ │┬┘
@@ -52,6 +53,7 @@ EXPOSE 3456
 
 COPY --from=apibuilder --chown=1000:1000 --chmod=1777 /tmp /tmp
 COPY --from=apibuilder --chown=1000:1000 /db /db
+COPY --from=apibuilder --chown=1000:1000 --chmod=0700 /files /app/vikunja/files
 
 USER 1000
 
