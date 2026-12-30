@@ -4392,6 +4392,10 @@ export type VikunjaInfos = {
      */
     user_deletion_enabled?: boolean;
     /**
+     * The v2 general user settings endpoint supports partial merge-patch updates.
+     */
+    user_settings_merge_patch?: boolean;
+    /**
      * The Vikunja version this instance runs.
      */
     version?: string;
@@ -6418,6 +6422,10 @@ export type VikunjaInfosWritable = {
      * Whether users may delete their own account.
      */
     user_deletion_enabled?: boolean;
+    /**
+     * The v2 general user settings endpoint supports partial merge-patch updates.
+     */
+    user_settings_merge_patch?: boolean;
     /**
      * The Vikunja version this instance runs.
      */
