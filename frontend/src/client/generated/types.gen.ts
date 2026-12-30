@@ -315,6 +315,10 @@ export type AuthorizeResponse = {
      */
     readonly $schema?: string;
     code?: string;
+    /**
+     * The issuer identifier of this server, only set if service.publicurl is a valid https URL.
+     */
+    iss?: string;
     redirect_uri?: string;
     state?: string;
 };
@@ -4360,6 +4364,14 @@ export type VikunjaInfos = {
      */
     motd?: string;
     /**
+     * The OAuth issuer identifier, only set if service.publicurl is a valid https URL.
+     */
+    oauth_issuer?: string;
+    /**
+     * OAuth refresh refusals carry a numeric domain error code; an uncoded 401 is not proof of session expiry.
+     */
+    oauth_refresh_coded_refusals?: boolean;
+    /**
      * Whether public teams are enabled.
      */
     public_teams_enabled?: boolean;
@@ -4568,6 +4580,10 @@ export type AuthorizeRequestWritable = {
 
 export type AuthorizeResponseWritable = {
     code?: string;
+    /**
+     * The issuer identifier of this server, only set if service.publicurl is a valid https URL.
+     */
+    iss?: string;
     redirect_uri?: string;
     state?: string;
 };
@@ -6374,6 +6390,14 @@ export type VikunjaInfosWritable = {
      * The message of the day, shown to all users.
      */
     motd?: string;
+    /**
+     * The OAuth issuer identifier, only set if service.publicurl is a valid https URL.
+     */
+    oauth_issuer?: string;
+    /**
+     * OAuth refresh refusals carry a numeric domain error code; an uncoded 401 is not proof of session expiry.
+     */
+    oauth_refresh_coded_refusals?: boolean;
     /**
      * Whether public teams are enabled.
      */
