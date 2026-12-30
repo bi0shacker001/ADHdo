@@ -28,6 +28,7 @@ import (
 	"testing"
 	"time"
 
+	"code.vikunja.io/api/pkg/config"
 	"code.vikunja.io/api/pkg/db"
 	"code.vikunja.io/api/pkg/models"
 	"code.vikunja.io/api/pkg/modules/auth"
@@ -132,6 +133,45 @@ func TestOAuth2AuthorizeEndpoint(t *testing.T) {
 		assert.Equal(t, "teststate", resp.State)
 	})
 
+	t.Run("includes configured issuer as iss", func(t *testing.T) {
+		e, err := setupTestEnv()
+		require.NoError(t, err)
+		orig := config.ServicePublicURL.GetString()
+		defer config.ServicePublicURL.Set(orig)
+		config.ServicePublicURL.Set("https://adhdo.example.com/sub/")
+
+		token, err := auth.NewUserJWTAuthtoken(&testuser1, testSessionID(&testuser1))
+		require.NoError(t, err)
+
+		body := authorizeRequestBody("code", "vikunja", "vikunja-flutter://callback", "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM", "S256", "teststate")
+		rec := doAuthorize(e, token, body)
+		require.Equal(t, http.StatusOK, rec.Code)
+
+		var resp oauth2server.AuthorizeResponse
+		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &resp))
+		assert.Equal(t, "https://adhdo.example.com/sub/", resp.Iss)
+	})
+
+	t.Run("omits iss without a valid https public url", func(t *testing.T) {
+		e, err := setupTestEnv()
+		require.NoError(t, err)
+		orig := config.ServicePublicURL.GetString()
+		defer config.ServicePublicURL.Set(orig)
+
+		token, err := auth.NewUserJWTAuthtoken(&testuser1, testSessionID(&testuser1))
+		require.NoError(t, err)
+
+		for _, publicURL := range []string{"", "http://localhost/"} {
+			config.ServicePublicURL.Set(publicURL)
+			body := authorizeRequestBody("code", "vikunja", "vikunja-flutter://callback", "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM", "S256", "teststate")
+			rec := doAuthorize(e, token, body)
+			require.Equal(t, http.StatusOK, rec.Code)
+			var raw map[string]any
+			require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &raw))
+			assert.NotContains(t, raw, "iss", publicURL)
+		}
+	})
+
 	t.Run("rejects invalid redirect_uri", func(t *testing.T) {
 		e, err := setupTestEnv()
 		require.NoError(t, err)
@@ -212,6 +252,16 @@ func getAuthorizationCode(t *testing.T, e http.Handler, codeChallenge, state str
 	require.NotEmpty(t, resp.Code)
 
 	return resp.Code
+}
+
+func TestOAuth2RefreshCodedRefusalV2(t *testing.T) {
+	e, err := setupTestEnv()
+	require.NoError(t, err)
+	rec := humaRequest(t, e, http.MethodPost, "/api/v2/oauth/token", `{"grant_type":"refresh_token","refresh_token":"synthetic-invalid-token"}`, "", "application/json")
+	require.Equal(t, http.StatusUnauthorized, rec.Code, rec.Body.String())
+	var body map[string]any
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
+	assert.EqualValues(t, models.ErrCodeInvalidRefreshToken, body["code"])
 }
 
 func TestOAuth2TokenEndpoint(t *testing.T) {

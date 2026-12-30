@@ -22,6 +22,7 @@ import (
 	"code.vikunja.io/api/pkg/config"
 	"code.vikunja.io/api/pkg/license"
 	"code.vikunja.io/api/pkg/log"
+	"code.vikunja.io/api/pkg/modules/auth/oauth2server"
 	"code.vikunja.io/api/pkg/modules/auth/openid"
 	csvmigrator "code.vikunja.io/api/pkg/modules/migration/csv"
 	"code.vikunja.io/api/pkg/modules/migration/kaneo"
@@ -39,6 +40,8 @@ import (
 type VikunjaInfos struct {
 	Version                    string    `json:"version" doc:"The Vikunja version this instance runs."`
 	FrontendURL                string    `json:"frontend_url" doc:"The publicly configured frontend URL of this instance."`
+	OAuthIssuer                string    `json:"oauth_issuer,omitempty" doc:"The OAuth issuer identifier, only set if service.publicurl is a valid https URL."`
+	OAuthRefreshCodedRefusals bool `json:"oauth_refresh_coded_refusals" doc:"OAuth refresh refusals carry a numeric domain error code; an uncoded 401 is not proof of session expiry."`
 	Motd                       string    `json:"motd" doc:"The message of the day, shown to all users."`
 	LinkSharingEnabled         bool      `json:"link_sharing_enabled" doc:"Whether sharing projects via public links is enabled."`
 	MaxFileSize                string    `json:"max_file_size" doc:"The maximum allowed upload size, as a human-readable string (e.g. 20MB)."`
@@ -145,6 +148,8 @@ func BuildInfo() VikunjaInfos {
 	info := VikunjaInfos{
 		Version:                version.Version,
 		FrontendURL:            config.ServicePublicURL.GetString(),
+		OAuthIssuer:                oauth2server.Issuer(),
+		OAuthRefreshCodedRefusals: true,
 		Motd:                   config.ServiceMotd.GetString(),
 		LinkSharingEnabled:     config.ServiceEnableLinkSharing.GetBool(),
 		MaxFileSize:            config.FilesMaxSize.GetString(),

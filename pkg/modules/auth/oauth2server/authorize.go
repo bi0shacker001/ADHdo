@@ -41,6 +41,8 @@ type AuthorizeResponse struct {
 	Code        string `json:"code"`
 	RedirectURI string `json:"redirect_uri"`
 	State       string `json:"state"`
+	// Iss is the configured issuer (RFC 9207); omitted unless service.publicurl is a valid https URL.
+	Iss string `json:"iss,omitempty" doc:"The issuer identifier of this server, only set if service.publicurl is a valid https URL."`
 }
 
 // HandleAuthorize handles POST /oauth/authorize.
@@ -124,5 +126,6 @@ func Authorize(req *AuthorizeRequest, userID int64) (*AuthorizeResponse, error) 
 		Code:        code,
 		RedirectURI: req.RedirectURI,
 		State:       req.State,
+		Iss:         Issuer(),
 	}, nil
 }

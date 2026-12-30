@@ -20,7 +20,28 @@ import (
 	"net"
 	"net/url"
 	"strings"
+
+	"code.vikunja.io/api/pkg/config"
 )
+
+// Issuer returns the configured service.publicurl as the OAuth issuer
+// identifier, or "" if it is not a syntactically valid absolute https URL with
+// a host and without userinfo, query, fragment or opaque part. The configured
+// value is returned unchanged (including any trailing slash); it is never
+// derived from the request.
+func Issuer() string {
+	return issuerFromPublicURL(config.ServicePublicURL.GetString())
+}
+
+func issuerFromPublicURL(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme != "https" || u.Host == "" || u.Hostname() == "" ||
+		u.User != nil || u.Opaque != "" ||
+		u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || strings.Contains(raw, "#") {
+		return ""
+	}
+	return raw
+}
 
 // ValidateRedirectURI checks that the redirect_uri is either a Vikunja native
 // app scheme (e.g. vikunja-flutter://callback) or a loopback http URL as

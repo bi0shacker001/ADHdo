@@ -22,6 +22,37 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
+func TestIssuerFromPublicURL(t *testing.T) {
+	valid := []string{
+		"https://adhdo.example.com",
+		"https://adhdo.example.com/",
+		"https://example.com/adhdo/",
+		"https://example.com:8443/sub",
+	}
+	for _, in := range valid {
+		assert.Equal(t, in, issuerFromPublicURL(in), in)
+	}
+
+	invalid := []string{
+		"",
+		"http://adhdo.example.com/",
+		"https://",
+		"https:///path",
+		"/relative",
+		"adhdo.example.com",
+		"https://adhdo.example.com/?a=b",
+		"https://adhdo.example.com/?",
+		"https://adhdo.example.com/#frag",
+		"https://adhdo.example.com/#",
+		"https://user@adhdo.example.com/",
+		"https://user:pw@adhdo.example.com/",
+		"https:adhdo.example.com",
+	}
+	for _, in := range invalid {
+		assert.Empty(t, issuerFromPublicURL(in), in)
+	}
+}
+
 func TestValidateRedirectURI(t *testing.T) {
 	t.Run("accepts vikunja-flutter scheme", func(t *testing.T) {
 		assert.True(t, ValidateRedirectURI("vikunja-flutter://callback"))

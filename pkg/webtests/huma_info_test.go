@@ -41,9 +41,37 @@ func TestHumaInfo(t *testing.T) {
 	assert.Contains(t, body, "version")
 	assert.Contains(t, body, "auth")
 	assert.Contains(t, body, "available_migrators")
+	assert.Equal(t, true, body["oauth_refresh_coded_refusals"])
 
 	require.Contains(t, body, "concurrent_writes")
 	assert.Equal(t, config.DatabaseType.GetString() != "sqlite", body["concurrent_writes"])
+}
+
+// The issuer is a separately advertised OAuth capability, never a release version.
+func TestHumaInfoOAuthIssuer(t *testing.T) {
+	e, err := setupTestEnv()
+	require.NoError(t, err)
+	original := config.ServicePublicURL.GetString()
+	defer config.ServicePublicURL.Set(original)
+
+	var runningVersion any
+	for _, publicURL := range []string{"http://localhost/", "https://adhdo.example.com/sub/"} {
+		config.ServicePublicURL.Set(publicURL)
+		rec := humaRequest(t, e, http.MethodGet, "/api/v2/info", "", "", "")
+		require.Equal(t, http.StatusOK, rec.Code)
+		var body map[string]any
+		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
+		if runningVersion == nil {
+			runningVersion = body["version"]
+		} else {
+			assert.Equal(t, runningVersion, body["version"])
+		}
+		if publicURL == "http://localhost/" {
+			assert.NotContains(t, body, "oauth_issuer")
+		} else {
+			assert.Equal(t, publicURL, body["oauth_issuer"])
+		}
+	}
 }
 
 func TestHumaInfoLegalLinks(t *testing.T) {

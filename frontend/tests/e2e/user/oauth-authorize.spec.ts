@@ -45,20 +45,28 @@ test.describe('OAuth 2.0 Authorization Flow', () => {
 		expect(redirectHash).toContain(`code_challenge=${codeChallenge}`)
 		expect(redirectHash).toContain(`state=${state}`)
 
-		// Register the response listener BEFORE clicking Login, because after
-		// login redirectIfSaved() navigates back to /oauth/authorize and the
-		// component immediately POSTs to the API.
-		const authorizeResponsePromise = page.waitForResponse(
-			response => response.url().includes('/api/v2/oauth/authorize') && response.request().method() === 'POST',
-			{timeout: 15000},
-		)
+		// No authorize POST may happen before the user explicitly connects.
+		let authorizeCalls = 0
+		page.on('request', request => {
+			if (request.url().includes('/api/v2/oauth/authorize') && request.method() === 'POST') authorizeCalls++
+		})
 
 		// Log in via the browser UI
 		await page.locator('input[id=username]').fill(username)
 		await page.locator('input[id=password]').fill(TEST_PASSWORD)
 		await page.locator('.button').filter({hasText: 'Login'}).click()
 
-		// Wait for the authorize API call that fires after login redirect
+		// After login redirectIfSaved() returns to /oauth/authorize, which shows explicit consent.
+		const connectButton = page.getByRole('button', {name: 'Connect'})
+		await expect(connectButton).toBeVisible({timeout: 15000})
+		await expect(page.locator('.oauth-consent')).toContainText(username)
+		expect(authorizeCalls).toBe(0)
+
+		const authorizeResponsePromise = page.waitForResponse(
+			response => response.url().includes('/api/v2/oauth/authorize') && response.request().method() === 'POST',
+			{timeout: 15000},
+		)
+		await connectButton.click()
 		const authorizeResponse = await authorizeResponsePromise
 		const authorizeBody = await authorizeResponse.json()
 		expect(authorizeBody.code).toBeTruthy()
@@ -105,12 +113,11 @@ test.describe('OAuth 2.0 Authorization Flow', () => {
 			state,
 		})
 
-		// The component POSTs as soon as it mounts with the existing session, so register the
-		// listener before navigating.
-		const authorizeResponsePromise = page.waitForResponse(
-			response => response.url().includes('/api/v2/oauth/authorize') && response.request().method() === 'POST',
-			{timeout: 15000},
-		)
+		// Register before navigating: no authorize POST may happen before explicit consent.
+		let authorizeCalls = 0
+		page.on('request', request => {
+			if (request.url().includes('/api/v2/oauth/authorize') && request.method() === 'POST') authorizeCalls++
+		})
 
 		// Open the copyable login URL exactly as it would be pasted from another browser
 		// (#redirect= is REDIRECT_HASH_PREFIX from @/constants/redirectHash, inlined here because
@@ -127,7 +134,18 @@ test.describe('OAuth 2.0 Authorization Flow', () => {
 		expect(landed.searchParams.get('code_challenge')).toBe(codeChallenge)
 		expect(landed.searchParams.get('state')).toBe(state)
 
+		// The consent screen names the current account; nothing was issued yet.
+		const connectButton = page.getByRole('button', {name: 'Connect'})
+		await expect(connectButton).toBeVisible()
+		await expect(page.locator('.oauth-consent')).toContainText(currentUser.username)
+		expect(authorizeCalls).toBe(0)
+
 		// The PKCE flow completes with the existing session — no second login.
+		const authorizeResponsePromise = page.waitForResponse(
+			response => response.url().includes('/api/v2/oauth/authorize') && response.request().method() === 'POST',
+			{timeout: 15000},
+		)
+		await connectButton.click()
 		const authorizeResponse = await authorizeResponsePromise
 		const authorizeBody = await authorizeResponse.json()
 		expect(authorizeBody.code).toBeTruthy()
@@ -150,5 +168,26 @@ test.describe('OAuth 2.0 Authorization Flow', () => {
 		expect(tokenBody.refresh_token).toBeTruthy()
 		expect(tokenBody.token_type).toBe('bearer')
 		expect(tokenBody.expires_in).toBeGreaterThan(0)
+	})
+
+	test('Cancelling a consent prompt never issues an authorization code', async ({authenticatedPage, currentUser}) => {
+		const page = authenticatedPage
+		const params = new URLSearchParams({
+			response_type: 'code',
+			client_id: 'vikunja-com.oniimediaworks.adhdo',
+			redirect_uri: 'vikunja-com.oniimediaworks.adhdo://oauth/callback',
+			code_challenge: createHash('sha256').update(randomBytes(32)).digest('base64url'),
+			code_challenge_method: 'S256',
+			state: randomBytes(16).toString('base64url'),
+		})
+		let authorizeCalls = 0
+		page.on('request', request => {
+			if (request.url().includes('/api/v2/oauth/authorize') && request.method() === 'POST') authorizeCalls++
+		})
+		await page.goto(`/oauth/authorize?${params}`)
+		await expect(page.locator('.oauth-consent')).toContainText(currentUser.username)
+		await page.getByRole('button', {name: 'Cancel'}).click()
+		await expect(page.getByRole('button', {name: 'Connect'})).toBeHidden()
+		expect(authorizeCalls).toBe(0)
 	})
 })
