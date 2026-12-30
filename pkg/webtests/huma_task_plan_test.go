@@ -38,12 +38,17 @@ func TestTaskPlanV2(t *testing.T) {
 	projectPath := "/api/v2/projects/1/tasks"
 	const planPath = "/api/v2/task-plan?budget=25&timezone=UTC"
 
+	rec := humaRequest(t, e, http.MethodGet, planPath, "", "", "")
+	require.Equal(t, http.StatusUnauthorized, rec.Code, "%s", rec.Body.String())
+	rec = humaRequest(t, e, http.MethodGet, "/api/v2/task-plan?budget=25&timezone=Local", "", token, "")
+	require.Equal(t, http.StatusUnprocessableEntity, rec.Code, "%s", rec.Body.String())
+
 	for _, invalid := range []string{"21", "-1", "1.5"} {
 		rec := humaRequest(t, e, http.MethodPost, projectPath, fmt.Sprintf(`{"title":"invalid","effort":%s}`, invalid), token, "")
 		require.Equal(t, http.StatusUnprocessableEntity, rec.Code, "%s", rec.Body.String())
 	}
 
-	rec := humaRequest(t, e, http.MethodPost, projectPath, `{"title":"Effort test","effort":1}`, token, "")
+	rec = humaRequest(t, e, http.MethodPost, projectPath, `{"title":"Effort test","effort":1}`, token, "")
 	require.Equal(t, http.StatusCreated, rec.Code, "%s", rec.Body.String())
 	var task models.Task
 	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &task))
@@ -66,6 +71,7 @@ func TestTaskPlanV2(t *testing.T) {
 		t.Helper()
 		rec := humaRequest(t, e, http.MethodGet, planPath, "", authToken, "")
 		require.Equal(t, http.StatusOK, rec.Code, "%s", rec.Body.String())
+		require.Equal(t, "no-store", rec.Header().Get("Cache-Control"))
 		var plan models.TaskPlan
 		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &plan))
 		return plan
@@ -338,6 +344,7 @@ func TestTaskPlanCountsPointsDoneToday(t *testing.T) {
 		t.Helper()
 		rec := humaRequest(t, e, http.MethodGet, fmt.Sprintf("/api/v2/task-plan?budget=%d&timezone=UTC", budget), "", token, "")
 		require.Equal(t, http.StatusOK, rec.Code, "%s", rec.Body.String())
+		require.Equal(t, "no-store", rec.Header().Get("Cache-Control"))
 		var plan models.TaskPlan
 		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &plan))
 		return plan

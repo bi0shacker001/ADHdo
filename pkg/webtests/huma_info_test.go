@@ -44,6 +44,7 @@ func TestHumaInfo(t *testing.T) {
 	assert.Equal(t, true, body["oauth_refresh_coded_refusals"])
 	assert.Equal(t, true, body["user_settings_merge_patch"])
 	assert.InDelta(t, 1, body["task_support_profile_version"], 0)
+	assert.InDelta(t, 1, body["task_plan_version"], 0)
 
 	require.Contains(t, body, "concurrent_writes")
 	assert.Equal(t, config.DatabaseType.GetString() != "sqlite", body["concurrent_writes"])

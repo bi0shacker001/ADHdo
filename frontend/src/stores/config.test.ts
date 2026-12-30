@@ -66,20 +66,23 @@ describe('config store', () => {
 		it('keeps only explicit partial settings support and clears it on a new response', async () => {
 			const store = useConfigStore()
 			expect(store.user_settings_merge_patch).toBe(false)
-			sdk.info.mockResolvedValueOnce({data: {version: '0.1.0', user_settings_merge_patch: true, task_support_profile_version: 1}})
+			sdk.info.mockResolvedValueOnce({data: {version: '0.1.0', user_settings_merge_patch: true, task_support_profile_version: 1, task_plan_version: 1}})
 			await store.update()
 			expect(store.user_settings_merge_patch).toBe(true)
 			expect(store.task_support_profile_version).toBe(1)
+			expect(store.task_plan_version).toBe(1)
 
 			sdk.info.mockResolvedValueOnce({data: {version: '0.1.0'}})
 			await store.update()
 			expect(store.user_settings_merge_patch).toBe(false)
 			expect(store.task_support_profile_version).toBe(0)
+			expect(store.task_plan_version).toBe(0)
 
-			sdk.info.mockResolvedValueOnce({data: {version: '0.1.0', user_settings_merge_patch: 'true', task_support_profile_version: '1'}})
+			sdk.info.mockResolvedValueOnce({data: {version: '0.1.0', user_settings_merge_patch: 'true', task_support_profile_version: '1', task_plan_version: '1'}})
 			await store.update()
 			expect(store.user_settings_merge_patch).toBe(false)
 			expect(store.task_support_profile_version).toBe(0)
+			expect(store.task_plan_version).toBe(0)
 		})
 
 		it('normalizes null collections to empty arrays', async () => {
