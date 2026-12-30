@@ -21,26 +21,35 @@ workbox.setConfig({
 })
 
 import { precacheAndRoute } from 'workbox-precaching'
+import {isApiUrl, isStaticAssetUrl} from './helpers/swRoutes'
+
+// API requests (v1/v2, any origin) always hit the network and are never cached.
+// Registered first so no other route can match them.
+for (const method of ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'] as const) {
+	workbox.routing.registerRoute(
+		({url}: {url: URL}) => isApiUrl(url),
+		new workbox.strategies.NetworkOnly({
+			fetchOptions: {
+				cache: 'no-store',
+			},
+		}),
+		method,
+	)
+}
+
 precacheAndRoute(self.__WB_MANIFEST)
 
-// Cache assets
+// Optional runtime cache for known same-origin static assets only
+const staticCacheName = `adhdo-static-${self.registration.scope}`
 workbox.routing.registerRoute(
-	// This regexp matches all files in precache-manifest
-	new RegExp('.+\\.(css|json|js|svg|woff2|png|html|txt|wav)$'),
-	new workbox.strategies.StaleWhileRevalidate(),
+	({url}: {url: URL}) => isStaticAssetUrl(url, self.location.origin, fullBaseUrl, `workbox-${workboxVersion}`),
+	new workbox.strategies.StaleWhileRevalidate({cacheName: staticCacheName}),
 )
 
-// Construct pattern with full base URL
-const apiRoutePattern = new RegExp(`${fullBaseUrl.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}api\\/v1\\/.*$`)
-// Always send api requests through the network and bypass the browser's HTTP cache
-workbox.routing.registerRoute(
-	apiRoutePattern,
-	new workbox.strategies.NetworkOnly({
-		fetchOptions: {
-			cache: 'no-store',
-		},
-	}),
-)
+// Remove only the old default Workbox runtime cache (it may hold API responses)
+self.addEventListener('activate', (event) => {
+	event.waitUntil(caches.delete(workbox.core.cacheNames.runtime))
+})
 
 // This code listens for the user's confirmation to update the app.
 self.addEventListener('message', (e) => {
