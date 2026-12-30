@@ -306,6 +306,38 @@ func TestHumaUserSettings_Patch(t *testing.T) {
 			"color_schema":  "light",
 		}, settings["frontend_settings"])
 	})
+	t.Run("Advertised task support profile uses existing settings merge and clear", func(t *testing.T) {
+		info := humaRequest(t, e, http.MethodGet, "/api/v2/info", "", "", "")
+		require.Equal(t, http.StatusOK, info.Code)
+		var capabilities map[string]any
+		require.NoError(t, json.Unmarshal(info.Body.Bytes(), &capabilities))
+		require.InDelta(t, 1, capabilities["task_support_profile_version"], 0)
+		require.Equal(t, true, capabilities["user_settings_merge_patch"])
+
+		rec := humaRequest(t, e, http.MethodPatch, path, `{"frontend_settings":{"task_support":{"version":1,"starting":"unanswered","organizing":"unanswered","estimating":"unanswered","presentation":"next","show_effort":true}}}`, token, "application/merge-patch+json")
+		require.Equal(t, http.StatusOK, rec.Code, "body: %s", rec.Body.String())
+		otherToken := humaTokenFor(t, &testuser1)
+		rec = humaRequest(t, e, http.MethodPatch, path, `{"frontend_settings":{"task_support":{"organizing":"harder"}}}`, otherToken, "application/merge-patch+json")
+		require.Equal(t, http.StatusOK, rec.Code, "body: %s", rec.Body.String())
+		rec = humaRequest(t, e, http.MethodPatch, path, `{"frontend_settings":{"task_support":{"version":1,"presentation":"checklist","show_effort":false}}}`, token, "application/merge-patch+json")
+		require.Equal(t, http.StatusOK, rec.Code, "body: %s", rec.Body.String())
+		frontend := readSettings(t)["frontend_settings"].(map[string]any)
+		assert.Equal(t, map[string]any{
+			"version":      float64(1),
+			"starting":     "unanswered",
+			"organizing":   "harder",
+			"estimating":   "unanswered",
+			"presentation": "checklist",
+			"show_effort":  false,
+		}, frontend["task_support"])
+		assert.Equal(t, "light", frontend["color_schema"])
+
+		rec = humaRequest(t, e, http.MethodPatch, path, `{"frontend_settings":{"task_support":null}}`, token, "application/merge-patch+json")
+		require.Equal(t, http.StatusOK, rec.Code, "body: %s", rec.Body.String())
+		frontend = readSettings(t)["frontend_settings"].(map[string]any)
+		assert.NotContains(t, frontend, "task_support")
+		assert.Equal(t, "light", frontend["color_schema"])
+	})
 	t.Run("Unauthenticated", func(t *testing.T) {
 		rec := humaRequest(t, e, http.MethodGet, path, "", "", "")
 		assert.Equal(t, http.StatusUnauthorized, rec.Code, "body: %s", rec.Body.String())
