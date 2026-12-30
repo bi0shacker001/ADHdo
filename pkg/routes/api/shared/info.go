@@ -42,6 +42,7 @@ type VikunjaInfos struct {
 	FrontendURL                string    `json:"frontend_url" doc:"The publicly configured frontend URL of this instance."`
 	OAuthIssuer                string    `json:"oauth_issuer,omitempty" doc:"The OAuth issuer identifier, only set if service.publicurl is a valid https URL."`
 	OAuthRefreshCodedRefusals  bool      `json:"oauth_refresh_coded_refusals" doc:"OAuth refresh refusals carry a numeric domain error code; an uncoded 401 is not proof of session expiry."`
+	UserSettingsMergePatch     bool      `json:"user_settings_merge_patch" doc:"The v2 general user settings endpoint supports partial merge-patch updates."`
 	Motd                       string    `json:"motd" doc:"The message of the day, shown to all users."`
 	LinkSharingEnabled         bool      `json:"link_sharing_enabled" doc:"Whether sharing projects via public links is enabled."`
 	MaxFileSize                string    `json:"max_file_size" doc:"The maximum allowed upload size, as a human-readable string (e.g. 20MB)."`
@@ -150,6 +151,7 @@ func BuildInfo() VikunjaInfos {
 		FrontendURL:               config.ServicePublicURL.GetString(),
 		OAuthIssuer:               oauth2server.Issuer(),
 		OAuthRefreshCodedRefusals: true,
+		UserSettingsMergePatch:    true, // Registered GET + PUT in v2 are paired by EnableAutoPatch.
 		Motd:                      config.ServiceMotd.GetString(),
 		LinkSharingEnabled:        config.ServiceEnableLinkSharing.GetBool(),
 		MaxFileSize:               config.FilesMaxSize.GetString(),

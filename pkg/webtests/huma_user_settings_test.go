@@ -283,6 +283,29 @@ func TestHumaUserSettings_Patch(t *testing.T) {
 			"color_schema":  "dark",
 		}, settings["frontend_settings"])
 	})
+	t.Run("Advertised merge-patch preserves another client's newer settings", func(t *testing.T) {
+		info := humaRequest(t, e, http.MethodGet, "/api/v2/info", "", "", "")
+		require.Equal(t, http.StatusOK, info.Code)
+		var capabilities map[string]any
+		require.NoError(t, json.Unmarshal(info.Body.Bytes(), &capabilities))
+		require.Equal(t, true, capabilities["user_settings_merge_patch"])
+
+		// The first client read before the second changed an unrelated key.
+		stale := readSettings(t)
+		assert.Equal(t, "dark", stale["frontend_settings"].(map[string]any)["color_schema"])
+		otherToken := humaTokenFor(t, &testuser1)
+		rec := humaRequest(t, e, http.MethodPatch, path, `{"frontend_settings":{"color_schema":"light"}}`, otherToken, "application/merge-patch+json")
+		require.Equal(t, http.StatusOK, rec.Code, "body: %s", rec.Body.String())
+
+		// The first client changes only its own field, not the stale snapshot.
+		rec = humaRequest(t, e, http.MethodPatch, path, `{"frontend_settings":{"sidebar_width":500}}`, token, "application/merge-patch+json")
+		require.Equal(t, http.StatusOK, rec.Code, "body: %s", rec.Body.String())
+		settings := readSettings(t)
+		assert.Equal(t, map[string]any{
+			"sidebar_width": float64(500),
+			"color_schema":  "light",
+		}, settings["frontend_settings"])
+	})
 	t.Run("Unauthenticated", func(t *testing.T) {
 		rec := humaRequest(t, e, http.MethodGet, path, "", "", "")
 		assert.Equal(t, http.StatusUnauthorized, rec.Code, "body: %s", rec.Body.String())
