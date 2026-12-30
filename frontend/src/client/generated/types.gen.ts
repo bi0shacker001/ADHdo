@@ -4384,6 +4384,10 @@ export type VikunjaInfos = {
      */
     task_comments_enabled?: boolean;
     /**
+     * Version of the authenticated v2 task-plan read contract (budget and IANA timezone, ordered selected tasks).
+     */
+    task_plan_version?: number;
+    /**
      * The ADHdo Home task-support profile version stored in account frontend_settings.task_support.
      */
     task_support_profile_version?: number;
@@ -6418,6 +6422,10 @@ export type VikunjaInfosWritable = {
      * Whether task comments are enabled.
      */
     task_comments_enabled?: boolean;
+    /**
+     * Version of the authenticated v2 task-plan read contract (budget and IANA timezone, ordered selected tasks).
+     */
+    task_plan_version?: number;
     /**
      * The ADHdo Home task-support profile version stored in account frontend_settings.task_support.
      */

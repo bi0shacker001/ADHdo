@@ -1,5 +1,7 @@
 import {describe, expect, it} from 'vitest'
-import {budgetForDay, DEFAULT_DAY_BUDGET, localDateKey, lowDayBudget, weekdayBudget} from './dayBudget'
+import {budgetForDay, DEFAULT_DAY_BUDGET, localDateKey, lowDayBudget, weekdayBudget, type BudgetSettings} from './dayBudget'
+import {normalizeTaskSupport, presentedTasks} from '@/helpers/taskSupport'
+import planVectors from './taskPlanPresentation.v1.json'
 
 const thursday = new Date(2026, 11, 10, 9, 0)
 
@@ -24,4 +26,21 @@ describe('day budget', () => {
 		expect(lowDayBudget(1)).toBe(1)
 		expect(lowDayBudget(0)).toBe(1)
 	})
+})
+
+// This JSON corpus is also read by ADHdo-Mobile. It specifies the shared
+// presentation of the server's ordered selection, not a second planner.
+describe('native and web plan presentation contract v1', () => {
+	for (const vector of planVectors) {
+		it(`keeps server order on ${vector.day} (${vector.presentation}, ${vector.budget}, done ${vector.done_today})`, () => {
+			const day = new Date(`${vector.day}T09:00:00`)
+			const {budget} = budgetForDay(vector.settings as BudgetSettings, day)
+			expect(budget).toBe(vector.budget)
+			const dayComplete = vector.done_today > 0 && budget <= vector.done_today
+			expect(dayComplete).toBe(vector.day_complete)
+			const profile = normalizeTaskSupport({version: 1, presentation: vector.presentation})
+			const visible = dayComplete ? [] : presentedTasks(vector.selected, profile)
+			expect(visible).toEqual(vector.visible)
+		})
+	}
 })
