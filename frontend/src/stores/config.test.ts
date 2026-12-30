@@ -66,7 +66,7 @@ describe('config store', () => {
 		it('keeps only explicit partial settings support and clears it on a new response', async () => {
 			const store = useConfigStore()
 			expect(store.user_settings_merge_patch).toBe(false)
-			sdk.info.mockResolvedValueOnce({data: {user_settings_merge_patch: true}})
+			sdk.info.mockResolvedValueOnce({data: {version: '0.1.0', user_settings_merge_patch: true}})
 			await store.update()
 			expect(store.user_settings_merge_patch).toBe(true)
 
@@ -74,7 +74,7 @@ describe('config store', () => {
 			await store.update()
 			expect(store.user_settings_merge_patch).toBe(false)
 
-			sdk.info.mockResolvedValueOnce({data: {user_settings_merge_patch: 'true'}})
+			sdk.info.mockResolvedValueOnce({data: {version: '0.1.0', user_settings_merge_patch: 'true'}})
 			await store.update()
 			expect(store.user_settings_merge_patch).toBe(false)
 		})
