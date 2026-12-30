@@ -153,7 +153,7 @@ func BuildInfo() VikunjaInfos {
 		OAuthIssuer:               oauth2server.Issuer(),
 		OAuthRefreshCodedRefusals: true,
 		UserSettingsMergePatch:    true, // Registered GET + PUT in v2 are paired by EnableAutoPatch.
-		TaskSupportProfileVersion: 1, // Existing ADHdo Home profile in frontend_settings.task_support.
+		TaskSupportProfileVersion: 1,
 		Motd:                      config.ServiceMotd.GetString(),
 		LinkSharingEnabled:        config.ServiceEnableLinkSharing.GetBool(),
 		MaxFileSize:               config.FilesMaxSize.GetString(),

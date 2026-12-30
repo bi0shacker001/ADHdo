@@ -4384,6 +4384,10 @@ export type VikunjaInfos = {
      */
     task_comments_enabled?: boolean;
     /**
+     * The ADHdo Home task-support profile version stored in account frontend_settings.task_support.
+     */
+    task_support_profile_version?: number;
+    /**
      * Whether TOTP two-factor authentication is enabled.
      */
     totp_enabled?: boolean;
@@ -6414,6 +6418,10 @@ export type VikunjaInfosWritable = {
      * Whether task comments are enabled.
      */
     task_comments_enabled?: boolean;
+    /**
+     * The ADHdo Home task-support profile version stored in account frontend_settings.task_support.
+     */
+    task_support_profile_version?: number;
     /**
      * Whether TOTP two-factor authentication is enabled.
      */
