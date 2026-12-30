@@ -41,7 +41,7 @@ type VikunjaInfos struct {
 	Version                    string    `json:"version" doc:"The Vikunja version this instance runs."`
 	FrontendURL                string    `json:"frontend_url" doc:"The publicly configured frontend URL of this instance."`
 	OAuthIssuer                string    `json:"oauth_issuer,omitempty" doc:"The OAuth issuer identifier, only set if service.publicurl is a valid https URL."`
-	OAuthRefreshCodedRefusals bool `json:"oauth_refresh_coded_refusals" doc:"OAuth refresh refusals carry a numeric domain error code; an uncoded 401 is not proof of session expiry."`
+	OAuthRefreshCodedRefusals  bool      `json:"oauth_refresh_coded_refusals" doc:"OAuth refresh refusals carry a numeric domain error code; an uncoded 401 is not proof of session expiry."`
 	Motd                       string    `json:"motd" doc:"The message of the day, shown to all users."`
 	LinkSharingEnabled         bool      `json:"link_sharing_enabled" doc:"Whether sharing projects via public links is enabled."`
 	MaxFileSize                string    `json:"max_file_size" doc:"The maximum allowed upload size, as a human-readable string (e.g. 20MB)."`
@@ -146,26 +146,26 @@ func BuildInfo() VikunjaInfos {
 	}
 
 	info := VikunjaInfos{
-		Version:                version.Version,
-		FrontendURL:            config.ServicePublicURL.GetString(),
-		OAuthIssuer:                oauth2server.Issuer(),
+		Version:                   version.Version,
+		FrontendURL:               config.ServicePublicURL.GetString(),
+		OAuthIssuer:               oauth2server.Issuer(),
 		OAuthRefreshCodedRefusals: true,
-		Motd:                   config.ServiceMotd.GetString(),
-		LinkSharingEnabled:     config.ServiceEnableLinkSharing.GetBool(),
-		MaxFileSize:            config.FilesMaxSize.GetString(),
-		MaxItemsPerPage:        config.ServiceMaxItemsPerPage.GetInt(),
-		TaskAttachmentsEnabled: config.ServiceEnableTaskAttachments.GetBool(),
-		TotpEnabled:            config.ServiceEnableTotp.GetBool(),
-		CaldavEnabled:          config.ServiceEnableCaldav.GetBool(),
-		EmailRemindersEnabled:  config.ServiceEnableEmailReminders.GetBool(),
-		UserDeletionEnabled:    config.ServiceEnableUserDeletion.GetBool(),
-		TaskCommentsEnabled:    config.ServiceEnableTaskComments.GetBool(),
-		DemoModeEnabled:        config.ServiceDemoMode.GetBool(),
-		WebhooksEnabled:        config.WebhooksEnabled.GetBool(),
-		PublicTeamsEnabled:     config.ServiceEnablePublicTeams.GetBool(),
-		AllowIconChanges:       config.ServiceAllowIconChanges.GetBool(),
-		ConcurrentWrites:       config.DatabaseType.GetString() != "sqlite",
-		EnabledProFeatures:     proFeatureNames,
+		Motd:                      config.ServiceMotd.GetString(),
+		LinkSharingEnabled:        config.ServiceEnableLinkSharing.GetBool(),
+		MaxFileSize:               config.FilesMaxSize.GetString(),
+		MaxItemsPerPage:           config.ServiceMaxItemsPerPage.GetInt(),
+		TaskAttachmentsEnabled:    config.ServiceEnableTaskAttachments.GetBool(),
+		TotpEnabled:               config.ServiceEnableTotp.GetBool(),
+		CaldavEnabled:             config.ServiceEnableCaldav.GetBool(),
+		EmailRemindersEnabled:     config.ServiceEnableEmailReminders.GetBool(),
+		UserDeletionEnabled:       config.ServiceEnableUserDeletion.GetBool(),
+		TaskCommentsEnabled:       config.ServiceEnableTaskComments.GetBool(),
+		DemoModeEnabled:           config.ServiceDemoMode.GetBool(),
+		WebhooksEnabled:           config.WebhooksEnabled.GetBool(),
+		PublicTeamsEnabled:        config.ServiceEnablePublicTeams.GetBool(),
+		AllowIconChanges:          config.ServiceAllowIconChanges.GetBool(),
+		ConcurrentWrites:          config.DatabaseType.GetString() != "sqlite",
+		EnabledProFeatures:        proFeatureNames,
 		AvailableMigrators: []string{
 			(&vikunja_file.FileMigrator{}).Name(),
 			(&ticktick.Migrator{}).Name(),
