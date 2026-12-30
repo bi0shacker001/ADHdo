@@ -76,6 +76,7 @@ function defaultConfig(): ConfigState {
 		motd: '',
 		oauth_issuer: '',
 		oauth_refresh_coded_refusals: false,
+		user_settings_merge_patch: false,
 		link_sharing_enabled: true,
 		max_file_size: '20MB',
 		max_items_per_page: 50,
@@ -125,6 +126,7 @@ export const useConfigStore = defineStore('config', () => {
 		Object.assign(state, wire, {
 			oauth_issuer: config.oauth_issuer ?? '',
 			oauth_refresh_coded_refusals: config.oauth_refresh_coded_refusals ?? false,
+			user_settings_merge_patch: config.user_settings_merge_patch === true,
 			available_migrators: config.available_migrators ?? [],
 			enabled_background_providers: config.enabled_background_providers ?? [],
 			enabled_pro_features: config.enabled_pro_features ?? [],
