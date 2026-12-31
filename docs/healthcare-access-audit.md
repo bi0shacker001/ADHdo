@@ -40,6 +40,15 @@ provider exports are denied in both modes until a genuine fresh IdP proof exists
 Do not remove this restriction until both request and download validate step-up
 and snapshot access/revocation.
 
+Link sharing must be disabled in healthcare mode. A link-share token issued
+before that is not accepted by the v1 or v2 API, and neither the v1 nor the v2
+renewal endpoint (`POST /api/v{1,2}/user/token`) issues a new one while link
+sharing is disabled; both answer 401 and the ledger records the refusal without
+the token. Project user and team shares, and their removal, remain permitted
+but are not receipted mutations; removal is enforced by the normal per-request
+permission lookup. Before enabling healthcare mode, the operator must review
+existing user, team and link shares and revoke any that should not carry over.
+
 Healthcare-mode operational HTTP logs omit remote IP, user agent and reflected
 errors; the independent ledger remains authoritative for access events.
 

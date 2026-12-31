@@ -89,6 +89,13 @@ func RenewToken(c *echo.Context) (err error) {
 		return echo.NewHTTPError(http.StatusBadRequest, "Invalid token type.")
 	}
 
+	// A disabled instance (always the case in healthcare mode) must not keep
+	// issuing link-share credentials. v2 refuses the same token with 401
+	// because its auth lookup already rejects link shares when disabled.
+	if !config.ServiceEnableLinkSharing.GetBool() {
+		return echo.NewHTTPError(http.StatusUnauthorized, "Link sharing is disabled.")
+	}
+
 	s := db.NewSession()
 	defer s.Close()
 
