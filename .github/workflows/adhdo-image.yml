@@ -1,0 +1,114 @@
+name: ADHdo container image
+
+# Publishes the exact container image that "ADHdo container qualification"
+# built and smoke-tested for an unstable commit, once that run and ci both
+# passed for the same commit on unstable. Whichever of the two finishes last
+# triggers the publish. Nothing is rebuilt: the saved qualification image is
+# loaded, given ADHdo's source label and pushed to GitHub's registry as
+# ghcr.io/<owner>/adhdo:unstable and ghcr.io/<owner>/adhdo:<commit>.
+#
+# A manual run publishes a chosen unstable commit (its full SHA) under the same
+# checks, for example one that passed before this workflow existed. The
+# qualification image is kept for three days, so older commits cannot be
+# published without a new qualification run.
+
+on:
+  workflow_run:
+    workflows: [ci, ADHdo container qualification]
+    types: [completed]
+    branches: [unstable]
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: Full commit SHA on unstable to publish
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: adhdo-image
+  cancel-in-progress: false
+
+jobs:
+  check:
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'unstable') }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      ready: ${{ steps.runs.outputs.ready }}
+      sha: ${{ steps.runs.outputs.sha }}
+      qualification_run: ${{ steps.runs.outputs.qualification_run }}
+    steps:
+      - name: Find passing ci and qualification runs for the commit on unstable
+        id: runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.event.workflow_run.head_sha || inputs.sha }}
+        run: |
+          set -euo pipefail
+          if ! printf '%s' "$SHA" | grep -Eq '^[0-9a-f]{40}$'; then
+            echo "::error::A full 40-character commit SHA is required."
+            exit 1
+          fi
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+          latest() {
+            gh api "repos/$REPO/actions/workflows/$1/runs?head_sha=$SHA&branch=unstable&event=push&per_page=20" \
+              --jq '[.workflow_runs[]] | sort_by(.run_number) | last // empty | "\(.id) \(.status) \(.conclusion)"'
+          }
+          read -r ci_id ci_status ci_conclusion <<<"$(latest ci.yml)" || true
+          read -r q_id q_status q_conclusion <<<"$(latest adhdo-review-image.yml)" || true
+          echo "ci: ${ci_id:-none} ${ci_status:-} ${ci_conclusion:-}"
+          echo "qualification: ${q_id:-none} ${q_status:-} ${q_conclusion:-}"
+          if [ "${ci_conclusion:-}" = success ] && [ "${q_conclusion:-}" = success ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+            echo "qualification_run=$q_id" >> "$GITHUB_OUTPUT"
+          elif [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            echo "::error::ci and the container qualification must both have passed for this commit on unstable."
+            exit 1
+          else
+            echo "Waiting for the other run; it publishes when it finishes."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  publish:
+    needs: check
+    if: ${{ needs.check.outputs.ready == 'true' }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: adhdo-image-${{ needs.check.outputs.sha }}
+          run-id: ${{ needs.check.outputs.qualification_run }}
+          github-token: ${{ github.token }}
+      - name: Push the qualified image
+        env:
+          SHA: ${{ needs.check.outputs.sha }}
+          OWNER: ${{ github.repository_owner }}
+          REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+          TOKEN: ${{ github.token }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          set -euo pipefail
+          image="ghcr.io/${OWNER,,}/adhdo"
+          gunzip -c adhdo-image.tar.gz | docker load
+          # Only labels change (no filesystem layer), so the pushed image is
+          # the one that was tested. The source label links the package to
+          # this repository.
+          echo "FROM adhdo-qualification:$SHA" | docker build \
+            --label "org.opencontainers.image.source=$REPO_URL" \
+            --label "org.opencontainers.image.revision=$SHA" \
+            --label "org.opencontainers.image.title=ADHdo" \
+            --tag "$image:$SHA" --tag "$image:unstable" -
+          printf '%s' "$TOKEN" | docker login ghcr.io --username "$ACTOR" --password-stdin
+          docker push "$image:$SHA"
+          docker push "$image:unstable"
+          echo "Published $image:unstable and $image:$SHA" >> "$GITHUB_STEP_SUMMARY"
