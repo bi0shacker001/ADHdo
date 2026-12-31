@@ -15,6 +15,8 @@ on:
       # whose passing build is published to the apt repository.
       - develop
       - unstable
+  # Manual qualification of any branch or tag, as for the container check.
+  workflow_dispatch:
 
 concurrency:
   # main merges use a unique run_id so they don't cancel each other
